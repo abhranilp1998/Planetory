@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#080810" />
+    <meta
+      name="description"
+      content="Fly through galaxies, star systems and planets, explore cosmological models, and read the latest solar-wind observations."
+    />
+    <title>Deep Sky · Orbital Atlas</title>
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="./assets/fonts/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="./cosmos.css" />
+  </head>
+  <body>
+    <div class="observatory">
+      <header class="sky-mast">
+        <a class="sky-brand" href="#milky-way" aria-label="Deep Sky home"
+          ><span class="sky-logo"><i data-icon="systems"></i></span
+          ><span>Deep <b>Sky</b></span></a
+        >
+        <span class="mast-divider"></span
+        ><a class="back-atlas" id="exit-atlas" href="./#/explorer"
+          >Planet explorer</a
+        >
+        <div class="mast-end">
+          <button class="index-open" id="index-open">
+            <i data-icon="scope"></i><span>Object index</span
+            ><kbd>/</kbd></button
+          ><button
+            class="plain-icon"
+            id="full"
+            aria-label="Enter fullscreen"
+            title="Enter fullscreen"
+          >
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+      </header>
+      <main id="sky-stage" aria-label="Interactive cosmic map" tabindex="-1">
+        <div class="deep-field"></div>
+        <canvas id="sky-canvas" aria-hidden="true"></canvas
+        ><canvas id="globe-canvas" aria-hidden="true"></canvas>
+        <div class="scene-matte"></div>
+        <div id="sky-pins" aria-label="Map destinations"></div>
+        <nav id="ancestry" aria-label="Location"></nav>
+        <button id="signal" aria-label="Open solar-wind observations">
+          <span class="signal-heading"
+            ><i></i> Solar telemetry
+            <strong id="signal-state">Connecting</strong></span
+          ><span class="signal-main"
+            ><b id="signal-speed">—</b> km/s
+            <canvas
+              id="sparkline"
+              width="100"
+              height="32"
+              aria-hidden="true"
+            ></canvas></span
+          ><span class="signal-stamp" id="signal-stamp"
+            >NOAA · Solar wind at L1</span
+          >
+        </button>
+        <section id="subject" aria-labelledby="sky-title">
+          <div class="object-type">
+            <span></span><b id="sky-kind">Barred spiral galaxy</b>
+          </div>
+          <h1 id="sky-title">Milky Way</h1>
+          <p id="sky-desc"></p>
+          <div class="object-actions">
+            <a
+              id="enter-object"
+              class="primary-action"
+              href="#solar-neighborhood"
+              ><i data-icon="scope"></i><span>Explore star systems</span></a
+            ><button id="notes-open" class="sub-action">
+              <i data-icon="book"></i> Field notes
+            </button>
+          </div>
+        </section>
+        <section class="model-time" id="model-time" hidden>
+          <label for="epoch"
+            >Model time <output id="epoch-value"></output></label
+          ><input
+            type="range"
+            id="epoch"
+            min="0.2"
+            max="2.5"
+            step="0.01"
+            value="1"
+          />
+          <div><span>Scale factor</span><output id="factor">1.00</output></div>
+        </section>
+        <div class="view-hint" id="view-hint">
+          Drag to pan <span>·</span> Scroll to travel
+        </div>
+      </main>
+      <footer class="scale-bar">
+        <div class="scale-name"><i data-icon="layers"></i> Cosmic scale</div>
+        <nav id="scale-path" aria-label="Travel between scales"></nav>
+        <div class="zoom-buttons">
+          <button id="wider" aria-label="Zoom out" title="Zoom out">
+            <i data-icon="minus"></i></button
+          ><button id="center" aria-label="Center view" title="Center view">
+            <i data-icon="scope"></i></button
+          ><button id="closer" aria-label="Zoom in" title="Zoom in">
+            <i data-icon="plus"></i>
+          </button>
+        </div>
+      </footer>
+    </div>
+    <dialog id="sky-dialog" aria-labelledby="sheet-title">
+      <div class="sheet-bar">
+        <span class="sheet-mark"><i data-icon="layers"></i> Deep Sky</span
+        ><button id="close-sheet" class="plain-icon" aria-label="Close panel">
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <div id="sheet-content"></div>
+    </dialog>
+    <div class="sr-only" role="status" id="sky-status"></div>
+    <script type="module" src="./cosmos.js"></script>
+  </body>
+</html>

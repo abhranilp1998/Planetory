@@ -709,3 +709,7 @@ clock();
 setInterval(clock, 1000);
 window.addEventListener("hashchange", () => transition());
 transition(true);
+
+$(".brand").addEventListener("click", () => {
+  try { sessionStorage.setItem("atlas-explorer-location", location.hash || "#/explorer"); } catch {}
+});
