@@ -54,6 +54,7 @@ const starMap = [
 import { polarMap, polarStars } from "./polar-sky.js";
 const charts = {
   "star-chart": polarStars,
+  "night-sky": objects.get("night-sky").children.map((id) => [id]),
   universe: sky,
   galaxies: galaxyMap,
   stars: starMap,
@@ -115,13 +116,15 @@ charts["solar-neighborhood"] = sheet(
   objects.get("solar-neighborhood").children,
   (n) => 0.1 + 0.008 * n.system.planets.length,
 );
+charts.moons = sheet(objects.get("moons").children, () => 0.101);
+charts.asteroids = sheet(objects.get("asteroids").children, () => 0.15);
 charts.worlds = sheet(objects.get("worlds").children, (n) =>
   n.id === "saturn"
     ? 0.142
     : Math.min(0.108, 0.058 + 0.012 * Math.sqrt(n.body.diameterKm / 12756)),
 );
 export function pageCount(id) {
-  if (id === "star-chart") return 1;
+  if (id === "star-chart" || id === "night-sky") return 1;
   return Math.ceil((charts[id]?.length || 0) / batchSize);
 }
 export function chartFor(id) {
@@ -153,10 +156,38 @@ export function measure(n) {
 }
 // Preserve clear sightlines between the field, annotations and the lower title.
 export function projectChart(id, w, h, page = 0) {
+  if (id === "night-sky") return []; // Requires a time and observing location.
   if (id === "star-chart") return polarMap(w, h);
   const vertical = w / h < 1.13;
   const mobile = w < 600;
   const items = charts[id].slice(page * batchSize, (page + 1) * batchSize);
+  if ((id === "moons" || id === "asteroids") && w >= 550 && h < 560) {
+    const cols = id === "moons" ? 5 : 3,
+      rows = items.length / cols;
+    const top = w <= 730 ? 83 : 63,
+      cell = (h - top - 71) / rows;
+    return items.map(([key], i) => ({
+      id: key,
+      x: w * (0.34 + (0.635 * ((i % cols) + 0.5)) / cols),
+      y: top + (Math.floor(i / cols) + 0.37) * cell,
+      width: Math.max(25, Math.min((w * 0.55) / cols, cell - 26)),
+      depth: 1,
+    }));
+  }
+  if (id === "asteroids") {
+    const cols = vertical ? 2 : 3,
+      rows = 6 / cols;
+    const top = mobile ? 125 : 148,
+      bottom = h - (mobile ? (h < 715 ? 175 : 198) : 205);
+    const cell = Math.max(57, (bottom - top) / rows);
+    return items.map(([key], i) => ({
+      id: key,
+      x: (w * ((i % cols) + 0.5)) / cols,
+      y: top + (Math.floor(i / cols) + 0.42) * cell,
+      width: Math.min((w / cols) * 0.76, cell * 0.84),
+      depth: 1,
+    }));
+  }
   if (id === "black-holes" && vertical) {
     const d = Math.min(w, h * 0.55);
     return [

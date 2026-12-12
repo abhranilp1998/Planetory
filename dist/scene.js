@@ -843,5 +843,6 @@ export class Scene {
     }
     for (const [key, el] of this.tagNodes)
       if (!this.used.has(key)) el.hidden = true;
+    this.onDraw?.(now);
   }
 }

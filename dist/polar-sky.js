@@ -3,6 +3,16 @@
 import { objects } from "./cosmic-objects.js";
 export const polarStars = objects.get("star-chart").children.map((id) => [id]);
 export function disks(w, h) {
+  if (w >= 550 && h < 560) {
+    const top = w <= 730 ? 80 : 58;
+    const radius = Math.min(w * 0.134, (h - top - 65) / 2 - 17);
+    return [1, -1].map((pole) => ({
+      pole,
+      x: w * 0.67 - pole * radius * 1.13,
+      y: (h + top - 65) * 0.5,
+      radius,
+    }));
+  }
   const compact = w < 600,
     vertical = w / h < 0.85;
   const top = compact ? 123 : 135,
@@ -40,6 +50,9 @@ export function polarMap(w, h) {
     id,
     ...projectStar(objects.get(id).coordinates, pair),
   }));
+  return withSeparation(stars);
+}
+export function withSeparation(stars) {
   // Let each target expand to a comfortable size as its neighbors separate.
   for (const s of stars) {
     let separation = Infinity;
@@ -95,4 +108,16 @@ export function drawGrid(c, w, h, x, y, zoom) {
     c.stroke();
   }
   c.restore();
+}
+
+// Use final screen positions, even while a pinch or pan is settling.
+// Include the whole link if the tap lands at a corner of its hit box.
+export function nearbyTargets(points, x, y, width, height, radius, directId) {
+  const found = [];
+  for (const [id, p] of points) {
+    if (!(p.px >= 0 && p.px <= width && p.py >= 0 && p.py <= height)) continue;
+    const distance = Math.hypot(x - p.px, y - p.py);
+    if (distance <= radius || id === directId) found.push({ id, distance });
+  }
+  return found.sort((a, b) => a.distance - b.distance).map((hit) => hit.id);
 }

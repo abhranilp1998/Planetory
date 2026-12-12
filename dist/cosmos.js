@@ -12,6 +12,9 @@ import { ObjectInfo } from "./object-info.js";
 import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
 import { infoLabel, groupOf, displayName } from "./object-details.js";
+import { frameCheck } from "./frame-check.js";
+import { nightControls } from "./night-controls.js";
+import { direction } from "./horizon.js";
 import { CosmicScene } from "./cosmic-scene.js";
 import {
   chartFor,
@@ -67,6 +70,13 @@ const scene = new CosmicScene(
   },
   showObject,
 );
+const checkButton = frameCheck(scene, dialog);
+const night = nightControls({ scene, showPanel, dialog, title, make });
+let selection;
+scene.chooseStars = (ids, x, y) => {
+  selection = { ids, x, y };
+  showPanel("nearby");
+};
 let tour = null,
   tourFrame = 0;
 const routes = {
@@ -79,6 +89,8 @@ const routes = {
     "betelgeuse",
     "fomalhaut",
   ],
+  moons: objects.get("moons").children,
+  asteroids: objects.get("asteroids").children,
   "black-holes": ["milky-way", "galactic-center", "sgr-a", "m87", "m87-star"],
   universe: [
     "whirlpool",
@@ -133,7 +145,17 @@ const routes = {
   ],
 };
 applyIcons();
-installPreviews(showObject);
+installPreviews(showObject, (n) => {
+  const target = scene.night && scene.points.get(n.id);
+  if (target)
+    return [
+      ["Altitude", target.altitude.toFixed(1) + "°"],
+      [
+        "Azimuth",
+        ((Math.round(target.azimuth * 10) % 3600) / 10).toFixed(1) + "°",
+      ],
+    ];
+});
 setupFeedback(() => {
   endTour();
   info.close(true);
@@ -151,7 +173,7 @@ try {
 for (const [id, label] of modelNames)
   $("#model-picks").append(link(label, "#" + id));
 function preferred(id) {
-  if (objects.get(id)?.body) return undefined;
+  if (id === "night-sky" || objects.get(id)?.body) return undefined;
   const last = visited.get(id);
   if (objects.get(id)?.system && objects.get(last)?.starType)
     return defaultChild(id);
@@ -167,11 +189,7 @@ function go(id) {
 function travel(direction, target) {
   if (!current) return;
   endTour();
-  if (
-    current.id === "star-chart" &&
-    !target &&
-    (direction > 0 || scene.goalZoom > 1)
-  ) {
+  if (scene.polar && !target && (direction > 0 || scene.goalZoom > 1)) {
     scene.changeZoom(
       direction > 0 ? 1.6 : 1 / 1.6,
       undefined,
@@ -191,7 +209,14 @@ function travel(direction, target) {
 function labelFor(n) {
   if (n.scaleFactor) return "Model";
   if (
-    ["worlds", "black-holes", "star-chart"].includes(n.id) ||
+    [
+      "worlds",
+      "moons",
+      "asteroids",
+      "black-holes",
+      "star-chart",
+      "night-sky",
+    ].includes(n.id) ||
     n.category === "black-holes"
   )
     return n.name;
@@ -221,9 +246,20 @@ function labelFor(n) {
 }
 function channel(n) {
   if (
-    ["worlds", "black-holes", "star-chart"].includes(n.id) ||
+    [
+      "worlds",
+      "moons",
+      "asteroids",
+      "black-holes",
+      "star-chart",
+      "night-sky",
+    ].includes(n.id) ||
     n.category === "black-holes" ||
-    ["worlds", "star-chart"].includes(origins.get(n.id))
+    n.asteroid ||
+    n.satellite ||
+    ["worlds", "moons", "asteroids", "star-chart", "night-sky"].includes(
+      origins.get(n.id),
+    )
   )
     return "universe";
   if (n.scaleFactor) return "lambda-cdm";
@@ -244,7 +280,14 @@ function navigation(n) {
   crumbs.replaceChildren();
   if (!chartFor(n.id) && !n.scaleFactor) {
     const chart = origins.get(n.id);
-    const short = ["worlds", "black-holes", "star-chart"].includes(chart)
+    const short = [
+      "worlds",
+      "moons",
+      "asteroids",
+      "black-holes",
+      "star-chart",
+      "night-sky",
+    ].includes(chart)
       ? [path[0], objects.get(chart), n]
       : path.length > 4
         ? [path[0], ...path.slice(-3)]
@@ -290,7 +333,8 @@ function relatedTo(n) {
   if (n.category === "stars") return starIds;
   if (n.category === "galaxies") return galaxyIds;
   if (n.category === "fields") return fieldIds;
-  if (n.satellite) return [];
+  if (n.satellite) return objects.get("moons").children;
+  if (n.asteroid) return objects.get("asteroids").children;
   if (n.body) return objects.get(n.parent).system.planets.map((p) => p.id);
   if (n.system) return objects.get(n.parent).children;
   if (["ngc-206", "ngc-604", "tarantula", "galactic-center"].includes(n.id))
@@ -310,6 +354,8 @@ function refreshSheets(n) {
   $("#collections").hidden = ![
     "universe",
     "worlds",
+    "moons",
+    "asteroids",
     "black-holes",
     "star-chart",
   ].includes(n.id);
@@ -370,14 +416,15 @@ function paintRoute(n) {
     universe: "13.8 billion years",
     galaxies: galaxyIds.length + " destinations",
     stars: starIds.length + " stars · Milky Way",
-    worlds: objects.get("worlds").children.length - 1 + " planets · 1 moon",
+    worlds: objects.get("worlds").children.length + " planets",
+    moons: objects.get("moons").children.length + " moons · 6 host planets",
+    asteroids: "Near-Earth and main-belt",
     "black-holes": "Event Horizon Telescope",
     "star-chart":
       objects.get("star-chart").children.length + " bright stars · J2000",
     fields: "Hubble & Webb",
     "solar-neighborhood":
-      objects.get("worlds").children.length -
-      1 +
+      objects.get("worlds").children.length +
       " planets · " +
       objects.get("solar-neighborhood").children.length +
       " systems",
@@ -387,27 +434,37 @@ function paintRoute(n) {
   $("#sky-title").textContent = n.id === "universe" ? "The Universe" : n.name;
   $("#sky-title").classList.toggle("long", n.name.length > 14);
   const distance = n.facts.find(([k]) => /distance/i.test(k))?.[1];
-  const kind = n.id === "milky-way" ? "Barred spiral galaxy" : n.kind;
+  const kind = n.body?.letter
+    ? "Exoplanet · Artist’s view"
+    : n.id === "milky-way"
+      ? "Barred spiral galaxy"
+      : n.kind;
   $("#sky-kind").textContent =
     intro[n.id] || kind + (distance && !n.body ? "   ·   " + measure(n) : "");
   $("#sky-desc").textContent = n.description;
   $("#sky-desc").hidden = chart && !tour;
-  $("#tour-start").hidden = !chart;
+  $("#tour-start").hidden = !chart || scene.night;
+  night.route();
   const action = $("#enter-object");
-  action.hidden = chart || !!n.scaleFactor || (!dest && !n.body && !!n.image);
+  action.hidden =
+    chart ||
+    !!n.scaleFactor ||
+    (!dest && !n.body && !!n.image && !n.satellite && !n.asteroid);
   action.href =
     n.body && !n.satellite ? "./#/planet/" + n.id : "#" + (dest || n.parent);
   action.querySelector("span").textContent = n.satellite
-    ? "Return to Earth"
-    : n.body
-      ? "Open planet page"
-      : n.id === "milky-way" && dest === "solar-neighborhood"
-        ? "Explore star systems"
-        : dest
-          ? "Enter " + objects.get(dest).name
-          : n.starType && objects.get(n.parent).system
-            ? displayName(objects.get(n.parent))
-            : "All stars";
+    ? "Return to " + objects.get(n.parent).name
+    : n.asteroid
+      ? "All asteroids"
+      : n.body
+        ? "Open planet page"
+        : n.id === "milky-way" && dest === "solar-neighborhood"
+          ? "Explore star systems"
+          : dest
+            ? "Enter " + objects.get(dest).name
+            : n.starType && objects.get(n.parent).system
+              ? displayName(objects.get(n.parent))
+              : "All stars";
   $("#notes-open").innerHTML =
     icon(groupOf(n) ? "info" : "book") + "<span>" + infoLabel(n) + "</span>";
   $("#notes-open").title = "Information (I)";
@@ -415,7 +472,7 @@ function paintRoute(n) {
     action.hidden && !chart && groupOf(n) ? "primary-action" : "sub-action";
   $("#inspect").hidden = !n.image;
   $("#model-time").hidden = !n.scaleFactor;
-  $("#labels").hidden = !scene.points.size;
+  $("#labels").hidden = !scene.night && !scene.points.size;
   if (n.scaleFactor) {
     for (const a of $("#model-picks").children) {
       if (a.hash === "#" + n.id) a.setAttribute("aria-current", "page");
@@ -431,7 +488,13 @@ function paintRoute(n) {
   const credit = $("#credits");
   credit.replaceChildren();
   const medium =
-    (n.id === "star-chart" ? "HYG · J2000" : n.medium) ||
+    (scene.night
+      ? "Sky model"
+      : n.body?.letter
+        ? "Artist’s view"
+        : n.id === "star-chart"
+          ? "HYG · J2000"
+          : n.medium) ||
     (n.scaleFactor
       ? "Expansion model"
       : n.starType
@@ -527,10 +590,10 @@ function inspect(enabled) {
 }
 function beginTour() {
   info.close(true);
-  if (!routes[current.id]) return;
   const route = ["stars", "worlds", "solar-neighborhood"].includes(current.id)
     ? [...scene.points.keys()]
     : routes[current.id];
+  if (!route?.length) return;
   tour = { route, i: 0, paused: false };
   app.classList.add("touring");
   scene.touring = true;
@@ -646,6 +709,7 @@ function showPanel(kind) {
   returnFocus = document.activeElement;
   panel = kind;
   renderPanel();
+  if (kind === "credits") sheet.querySelector("h2").after(checkButton);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   if (kind === "index") $("#object-query").focus();
@@ -667,6 +731,8 @@ function creditsFor(n) {
       sources([[obj.name + " · " + obj.medium, obj.imageSource]]),
       make("p", "", obj.credit),
     );
+    if (obj.previewSource)
+      fragment.append(sources([[obj.name + " · preview", obj.previewSource]]));
     if (obj.acknowledgments)
       fragment.append(make("p", "", obj.acknowledgments));
   }
@@ -689,8 +755,64 @@ function creditsFor(n) {
   );
   return fragment;
 }
+function targetList(ids) {
+  const list = make("div", "index-list target-list");
+  for (const id of ids) {
+    const obj = objects.get(id);
+    const a = link(displayName(obj), "#" + id);
+    a.style.setProperty(
+      "--target-color",
+      obj.color || obj.body?.color || "#ffcf8d",
+    );
+    const mag = obj.coordinates?.mag;
+    const detail =
+      scene.night && scene.points.has(id)
+        ? direction(scene.points.get(id))
+        : Number.isFinite(mag)
+          ? "Mag " + mag.toFixed(2)
+          : obj.kind;
+    a.append(make("small", "", detail));
+    a.onclick = () => dialog.close();
+    list.append(a);
+  }
+  return list;
+}
 function renderPanel() {
   const n = current;
+  if (panel === "location") return night.locationSheet(sheet);
+  if (panel === "overhead") {
+    const ids = [...scene.points.keys()].sort(
+      (a, b) => scene.points.get(b).altitude - scene.points.get(a).altitude,
+    );
+    sheet.replaceChildren(
+      title("Above the horizon"),
+      make("p", "", night.stamp()),
+      make(
+        "p",
+        "",
+        "Highest first. The second angle is the compass bearing from north. Daylight and weather can hide these objects.",
+      ),
+      targetList(ids),
+    );
+    return;
+  }
+  if (panel === "nearby") {
+    const { ids, x, y } = selection;
+    sheet.replaceChildren(
+      title(scene.night ? "Choose an object" : "Choose a star"),
+      make("p", "", ids.length + " nearby · closest to your tap first"),
+      targetList(ids),
+    );
+    if (scene.goalZoom < 6) {
+      const zoom = make("button", "chart-action", "Zoom in here");
+      zoom.onclick = () => {
+        dialog.close();
+        scene.changeZoom(2.2, x, y, false);
+      };
+      sheet.append(zoom);
+    }
+    return;
+  }
   if (panel === "telemetry") {
     const d = telemetry.details();
     sheet.replaceChildren(
@@ -699,6 +821,14 @@ function renderPanel() {
       table(d.facts),
       make("p", "", d.note),
       sources(d.links),
+    );
+    return;
+  }
+  if (panel === "credits" && scene.night) {
+    sheet.replaceChildren(
+      title("Sky calculations"),
+      make("p", "", n.evidence + "."),
+      sources([[n.sourceLabel, n.source], ...n.additionalSources]),
     );
     return;
   }

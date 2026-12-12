@@ -15,7 +15,7 @@ function record(el) {
       : el.hash?.split("/").at(-1));
   return objects.get(id);
 }
-export function installPreviews(openInfo) {
+export function installPreviews(openInfo, contextFacts) {
   const popup = document.createElement("aside");
   popup.className = "quick-look";
   popup.id = "preview";
@@ -75,10 +75,13 @@ export function installPreviews(openInfo) {
       return;
     held = pin;
     active = n;
-    popup.querySelector(".peek-type").textContent = n.kind;
+    popup.querySelector(".peek-type").textContent = n.body?.letter
+      ? "Exoplanet · Artist’s view"
+      : n.kind;
     popup.querySelector("strong").textContent = displayName(n);
     popup.querySelector(".peek-data").replaceChildren();
-    for (const [label, value] of n.facts.slice(0, 2)) {
+    const rows = contextFacts?.(n) || n.facts.slice(0, 2);
+    for (const [label, value] of rows) {
       const row = document.createElement("div"),
         dt = document.createElement("span"),
         dd = document.createElement("b");

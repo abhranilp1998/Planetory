@@ -114,6 +114,8 @@ export class SkyPhotos {
     image.src = url;
   }
   object(n, large = false) {
+    if (n.satellite || n.asteroid)
+      return (large && this.get(n.image)) || this.get(n.thumb);
     if (large || !n.thumb)
       return this.get(n.image, true) || this.get(n.thumb, true);
     return this.get(n.thumb, true);
@@ -124,12 +126,16 @@ export class SkyPhotos {
       glow(c, x, y, width * 0.3, "#bacbea", 0.42);
       return;
     }
+    // Titan’s preview shows the disk against a wide black field. Preserve
+    // the separate Cassini observation with Saturn in the detail view.
+    if (n.previewSource && !large) width *= 1.85;
     const mw = n.id === "milky-way";
     const height = ((width * photo.height) / photo.width) * (mw ? 0.72 : 1);
     c.save();
     c.translate(x, y);
     c.rotate(angle + (mw ? -0.33 : 0));
-    c.globalCompositeOperation = "source-over";
+    c.globalCompositeOperation =
+      n.satellite || n.asteroid ? "lighten" : "source-over";
     c.drawImage(photo, -width / 2, -height / 2, width, height);
     c.restore();
   }

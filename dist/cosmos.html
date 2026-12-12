@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-DwSpwLwanGYcJpgEN2OGUaW6oZ56gR8+PKv1h51lTWc='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-75wEtgzxOqf7eUwka2OGCpTFr5MHYJb8xFwIH/ioE24='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -29,10 +29,10 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./cosmos.css?v=survey-5" />
-    <link rel="stylesheet" href="./object-info.css?v=survey-5" />
-    <link rel="stylesheet" href="./feedback.css?v=survey-5" />
-    <link rel="stylesheet" href="./explore.css?v=survey-5" />
+    <link rel="stylesheet" href="./cosmos.css?v=atlas-8" />
+    <link rel="stylesheet" href="./object-info.css?v=atlas-8" />
+    <link rel="stylesheet" href="./feedback.css?v=atlas-8" />
+    <link rel="stylesheet" href="./explore.css?v=atlas-8" />
   </head>
   <body>
     <div class="observatory">
@@ -55,6 +55,7 @@
           ><a href="#fields">Telescope</a><a href="#lambda-cdm">Cosmology</a>
         </nav>
         <div class="mast-end">
+          <a id="night-open" aria-label="Night sky" href="#night-sky" title="Night sky for your location"><i data-icon="night"></i><span>Night sky</span></a>
           <button
             class="index-open"
             id="index-open"
@@ -91,7 +92,21 @@
         </button>
         <div id="sky-pins" aria-label="Map destinations"></div>
         <nav id="collections" aria-label="Universe collections" hidden>
-          <a href="#universe">Highlights</a><a href="#worlds">Worlds</a><a href="#star-chart">Star chart</a><a href="#black-holes">Black holes</a>
+          <a href="#universe">Highlights</a>
+          <a href="#worlds">Worlds</a>
+          <a href="#moons">Moons</a>
+          <a href="#asteroids">Asteroids</a>
+          <a href="#star-chart">Star chart</a>
+          <a href="#black-holes">Black holes</a>
+        </nav>
+        <nav id="night-tools" aria-label="Observing location and time" hidden>
+          <div class="night-row">
+            <button id="night-place" aria-haspopup="dialog" title="Choose observing location"><i data-icon="scope"></i><span>Kolkata</span></button>
+            <button id="night-prev" aria-label="One hour earlier">−1h</button>
+            <button id="night-now" aria-label="Return to current time">Now</button>
+            <button id="night-next" aria-label="One hour later">+1h</button>
+          </div>
+          <span id="night-time" role="status"></span>
         </nav>
         <nav id="sheets" aria-label="Browse map" hidden>
           <button id="sheet-back" aria-label="Previous map page"><i data-icon="back"></i></button>
@@ -104,6 +119,7 @@
           <h1 id="sky-title"></h1>
           <p id="sky-desc"></p>
           <div class="object-actions">
+            <button id="night-list" class="primary-action" hidden>Above horizon</button>
             <button id="tour-start" class="primary-action">
               <i data-icon="play"></i>Start tour
             </button>
@@ -260,37 +276,43 @@
     <script type="importmap">
       {
         "imports": {
-          "./astronomy.js": "./astronomy.js?v=survey-5",
-          "./bright-stars.js": "./bright-stars.js?v=survey-5",
-          "./cosmic-catalog.js": "./cosmic-catalog.js?v=survey-5",
-          "./cosmic-objects.js": "./cosmic-objects.js?v=survey-5",
-          "./cosmic-scene.js": "./cosmic-scene.js?v=survey-5",
-          "./cosmic-sky.js": "./cosmic-sky.js?v=survey-5",
-          "./discoveries.js": "./discoveries.js?v=survey-5",
-          "./feedback.js": "./feedback.js?v=survey-5",
-          "./fields.js": "./fields.js?v=survey-5",
-          "./galaxies.js": "./galaxies.js?v=survey-5",
-          "./globes.js": "./globes.js?v=survey-5",
-          "./icons.js": "./icons.js?v=survey-5",
-          "./materials.js": "./materials.js?v=survey-5",
-          "./measured-systems.js": "./measured-systems.js?v=survey-5",
-          "./object-details.js": "./object-details.js?v=survey-5",
-          "./object-info.js": "./object-info.js?v=survey-5",
-          "./observations.js": "./observations.js?v=survey-5",
-          "./orientation.js": "./orientation.js?v=survey-5",
-          "./polar-sky.js": "./polar-sky.js?v=survey-5",
-          "./preview.js": "./preview.js?v=survey-5",
-          "./scene.js": "./scene.js?v=survey-5",
-          "./simulation-clock.js": "./simulation-clock.js?v=survey-5",
-          "./sky-layout.js": "./sky-layout.js?v=survey-5",
-          "./software-globe.js": "./software-globe.js?v=survey-5",
-          "./solar-telemetry.js": "./solar-telemetry.js?v=survey-5",
-          "./stars.js": "./stars.js?v=survey-5",
-          "./stellar-disc.js": "./stellar-disc.js?v=survey-5"
+          "./astronomy.js": "./astronomy.js?v=atlas-8",
+          "./bright-stars.js": "./bright-stars.js?v=atlas-8",
+          "./cosmic-catalog.js": "./cosmic-catalog.js?v=atlas-8",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=atlas-8",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=atlas-8",
+          "./cosmic-sky.js": "./cosmic-sky.js?v=atlas-8",
+          "./discoveries.js": "./discoveries.js?v=atlas-8",
+          "./feedback.js": "./feedback.js?v=atlas-8",
+          "./fields.js": "./fields.js?v=atlas-8",
+          "./frame-check.js": "./frame-check.js?v=atlas-8",
+          "./galaxies.js": "./galaxies.js?v=atlas-8",
+          "./globes.js": "./globes.js?v=atlas-8",
+          "./horizon.js": "./horizon.js?v=atlas-8",
+          "./icons.js": "./icons.js?v=atlas-8",
+          "./materials.js": "./materials.js?v=atlas-8",
+          "./measured-systems.js": "./measured-systems.js?v=atlas-8",
+          "./night-controls.js": "./night-controls.js?v=atlas-8",
+          "./object-details.js": "./object-details.js?v=atlas-8",
+          "./object-info.js": "./object-info.js?v=atlas-8",
+          "./observations.js": "./observations.js?v=atlas-8",
+          "./observer.js": "./observer.js?v=atlas-8",
+          "./orientation.js": "./orientation.js?v=atlas-8",
+          "./polar-sky.js": "./polar-sky.js?v=atlas-8",
+          "./preview.js": "./preview.js?v=atlas-8",
+          "./scene.js": "./scene.js?v=atlas-8",
+          "./simulation-clock.js": "./simulation-clock.js?v=atlas-8",
+          "./sky-layout.js": "./sky-layout.js?v=atlas-8",
+          "./small-bodies.js": "./small-bodies.js?v=atlas-8",
+          "./software-globe.js": "./software-globe.js?v=atlas-8",
+          "./solar-telemetry.js": "./solar-telemetry.js?v=atlas-8",
+          "./stars.js": "./stars.js?v=atlas-8",
+          "./stellar-disc.js": "./stellar-disc.js?v=atlas-8",
+          "./transit.js": "./transit.js?v=atlas-8"
         }
       }
     </script>
-    <script type="module" src="./navigation.js?v=survey-5"></script>
-    <script type="module" src="./cosmos.js?v=survey-5"></script>
+    <script type="module" src="./navigation.js?v=atlas-8"></script>
+    <script type="module" src="./cosmos.js?v=atlas-8"></script>
   </body>
 </html>

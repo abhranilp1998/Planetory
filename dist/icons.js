@@ -1,4 +1,6 @@
 const paths = {
+  night:
+    '<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><path d="M17 2v6m-3-3h6m.5 3v4m-2-2h4"/>',
   feedback:
     '<path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 3v-3.2A3 3 0 0 1 3 15V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8m-8 4h5"/>',
   mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 6 8.5 7 8.5-7"/>',

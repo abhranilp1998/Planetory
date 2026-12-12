@@ -653,3 +653,58 @@ dialog.oi-dialog.oi-leave::backdrop {
     transition: none !important;
   }
 }
+
+.oi-transit {
+  margin: 8px 0 16px;
+  padding: 0 13px;
+  background: #050b14;
+  border-radius: 12px;
+  border: 1px solid #374252;
+}
+.oi-transit summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-size: 15px;
+  font-weight: 520;
+  color: #ffd49a;
+}
+.oi-transit > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.oi-transit > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oi-dialog .oi-transit button {
+  padding: 5px 10px;
+  border: 1px solid #675741;
+  border-radius: 21px;
+  color: #ffda9e;
+  min-width: 62px;
+  min-height: 40px;
+  justify-content: center;
+}
+.oi-transit input {
+  min-width: 0;
+  padding: 0;
+  flex: 1;
+  accent-color: #ffd49a;
+  min-height: 44px;
+  cursor: ew-resize;
+}
+.oi-transit strong {
+  display: block;
+  font-size: 14px;
+  color: #ffda9e;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0;
+}
+.oi-dialog .oi-content .oi-transit p {
+  font-size: 13px;
+  margin: 7px 0 13px;
+  line-height: 1.44;
+}

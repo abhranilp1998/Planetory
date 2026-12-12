@@ -1,5 +1,11 @@
 import { figure, turn, homePose, ringTarget } from "./orientation.js";
-import { drawGrid } from "./polar-sky.js";
+import {
+  horizonMap,
+  drawHorizon,
+  drawBodyMarker,
+  direction,
+} from "./horizon.js";
+import { drawGrid, nearbyTargets } from "./polar-sky.js";
 import { icon } from "./icons.js";
 import { groupOf, displayName } from "./object-details.js";
 import { objects } from "./cosmic-objects.js";
@@ -153,7 +159,9 @@ export class CosmicScene {
     this.inspecting = false;
     this.hovered = null;
     this.node = n;
-    this.polar = n.id === "star-chart";
+    this.night = n.id === "night-sky";
+    this.polar = this.night || n.id === "star-chart";
+    this.stage.classList.toggle("night", this.night);
     this.stage.classList.toggle("polar", this.polar);
     this.chartPages ??= new Map();
     this.center();
@@ -165,6 +173,10 @@ export class CosmicScene {
     this.subjectTarget.setAttribute(
       "aria-label",
       "Info about " + displayName(n),
+    );
+    this.stage.classList.toggle(
+      "compact-collection",
+      this.polar || n.id === "moons" || n.id === "asteroids",
     );
     this.stage.dataset.chart = String(!!chartFor(n.id));
     this.stage.dataset.model = String(!!n.scaleFactor);
@@ -242,7 +254,9 @@ export class CosmicScene {
           : shortName(obj);
       const info = document.createElement("span");
       info.className = "pin-info";
-      info.textContent = measure(obj);
+      info.textContent = this.night
+        ? direction(this.points.get(id))
+        : measure(obj);
       label.append(info);
       link.append(label);
       pin.append(link);
@@ -286,14 +300,17 @@ export class CosmicScene {
     this.points.clear();
     if (chartFor(n.id)) {
       this.focus = { x: w * 0.5, y: h * 0.46, width: Math.min(w, h * 1.5) };
-      for (const p of projectChart(n.id, w, h, this.chartPages.get(n.id) || 0))
-        this.points.set(p.id, p);
+      const projected = this.night
+        ? horizonMap(this.sky?.targets || [], w, h)
+        : projectChart(n.id, w, h, this.chartPages.get(n.id) || 0);
+      for (const p of projected) this.points.set(p.id, p);
     } else if (n.system) {
       this.focus = { x: cx, y: cy, width: span * 0.94 };
       this.orbits = null;
       this.computeOrbits();
     } else if (n.image) {
-      const ratio = n.id === "milky-way" ? 1.24 : 1.12;
+      const ratio =
+        n.asteroid || n.satellite ? 0.83 : n.id === "milky-way" ? 1.24 : 1.12;
       this.focus.width = Math.min(span * ratio, w * (portrait ? 1.04 : 0.765));
       n.children.forEach((id, i) => {
         const [dx, dy] = landmarks[n.id]?.[i] || [0, 0];
@@ -314,6 +331,30 @@ export class CosmicScene {
             : n.companion
               ? 0.49
               : 0.635);
+      // Moon targets are a navigation layout. They stay clear of the body
+      // and its rings as the user turns the camera.
+      if (n.body && n.id !== "earth" && n.children.length) {
+        this.focus.width *= 0.77;
+        const rowCount = Math.ceil(n.children.length / 2);
+        n.children.forEach((id, i) => {
+          const col = i % 2 === 0 ? -1 : 1,
+            row = Math.floor(i / 2);
+          const radius = Math.min(
+            span * 0.408,
+            w * 0.29 + (portrait ? w * 0.099 : 0),
+          );
+          this.points.set(id, {
+            x: cx + radius * col,
+            y:
+              cy +
+              (row - (rowCount - 1) * 0.5) * Math.min(h * 0.125, span * 0.275) -
+              12 +
+              (rowCount === 1 ? col * span * 0.12 : 0),
+            width: Math.min(75, span * 0.135),
+            depth: 1,
+          });
+        });
+      }
       if (n.id === "earth") {
         const d = this.focus.width;
         this.points.set("moon", {
@@ -394,6 +435,7 @@ export class CosmicScene {
       this.driftX = mix(this.driftX, this.pointerX, blend * 0.4);
       this.driftY = mix(this.driftY, this.pointerY, blend * 0.4);
       this.draw(t);
+      this.onDraw?.(t);
     }
     this.resume();
   }
@@ -504,7 +546,8 @@ export class CosmicScene {
     this.width = base.width * zoom;
     c.save();
     c.globalAlpha = cam.alpha;
-    if (this.polar) drawGrid(c, w, h, x, y, zoom);
+    if (this.night) drawHorizon(c, w, h, x, y, zoom, this.sky?.light);
+    else if (this.polar) drawGrid(c, w, h, x, y, zoom);
     else if (n.body) this.renderPlanet(c, cam.alpha);
     else if (n.starType) this.drawStar(c, n, x, y, this.width * 0.5, clock);
     else if (n.image) this.photos.paint(c, n, x, y, this.width, true);
@@ -525,8 +568,12 @@ export class CosmicScene {
         const d =
           point.width * Math.sqrt(zoom) * (this.hovered === id ? 1.65 : 1);
         if (px > -d && px < w + d && py > -d && py < h + d)
-          flare(c, px, py, d, obj.color);
+          if (this.night && !obj.coordinates)
+            drawBodyMarker(c, px, py, d, obj.color || obj.body.color);
+          else flare(c, px, py, d, obj.color);
       } else if (chartFor(n.id)) this.drawTarget(c, obj, px, py, size, clock);
+      else if (obj.satellite && obj.image)
+        this.photos.paint(c, obj, px, py, size);
       else if (n.system || obj.satellite)
         this.drawOrbiter(c, obj, px, py, size);
       else {
@@ -860,8 +907,8 @@ export class CosmicScene {
       const show =
         x > half + 4 &&
         x < this.w - half - 4 &&
-        y > 124 &&
-        y < this.h - 184 &&
+        y > (this.h < 560 ? 84 : this.night ? 154 : 124) &&
+        y < this.h - (this.h < 560 ? 95 : 184) &&
         occupied.length < (this.w < 600 ? 9 : 20) &&
         !occupied.some(
           (u) =>
@@ -910,22 +957,24 @@ export class CosmicScene {
         this.w * 0.247,
       );
       const dy =
-        target && n.body
-          ? Math.min(34, size * 0.36) + (small ? 12 : 16)
-          : target
-            ? Math.max(
-                small ? 16 : 20,
-                size *
-                  (n.starType
-                    ? 0.34
-                    : n.system
-                      ? 0.335
-                      : n.id === "sombrero" || n.id === "sculptor"
-                        ? 0.159
-                        : 0.285) +
-                  (small ? 3 : 6),
-              )
-            : Math.max(19, d * 0.54 + 6);
+        target && (n.asteroid || (n.satellite && n.image))
+          ? size * 0.45 + 9
+          : target && n.body
+            ? Math.min(34, size * 0.36) + (small ? 12 : 16)
+            : target
+              ? Math.max(
+                  small ? 16 : 20,
+                  size *
+                    (n.starType
+                      ? 0.34
+                      : n.system
+                        ? 0.335
+                        : n.id === "sombrero" || n.id === "sculptor"
+                          ? 0.159
+                          : 0.285) +
+                    (small ? 3 : 6),
+                )
+              : Math.max(19, d * 0.54 + 6);
       const fitX = (center) => clamp(center - w / 2, 6, this.w - w - 6);
       let left = fitX(x),
         labelY = y + dy;
@@ -1174,6 +1223,34 @@ export class CosmicScene {
       if (dragged) {
         e.preventDefault();
         dragged = false;
+        return;
+      }
+      if (
+        this.polar &&
+        !this.flight &&
+        !this.touring &&
+        !e.defaultPrevented &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        (!e.target.closest("a") || e.target.closest(".pin-link"))
+      ) {
+        const direct = e.target.closest(".map-pin")?.dataset.id;
+        const radius = e.pointerType === "touch" || this.w < 650 ? 25 : 16;
+        const hits = nearbyTargets(
+          this.points,
+          e.clientX,
+          e.clientY,
+          this.w,
+          this.h,
+          radius,
+          direct,
+        );
+        if (hits.length > 1) {
+          e.preventDefault();
+          this.chooseStars(hits, e.clientX, e.clientY);
+        } else if (!direct && hits.length) this.travel(1, hits[0]);
         return;
       }
       if (

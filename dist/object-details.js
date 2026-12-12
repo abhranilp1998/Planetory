@@ -1,4 +1,11 @@
-import { objects, galaxyIds, starIds, holeIds } from "./cosmic-objects.js";
+import {
+  objects,
+  galaxyIds,
+  starIds,
+  holeIds,
+  moonIds,
+  asteroidIds,
+} from "./cosmic-objects.js";
 import { orbitalPosition, SOURCES } from "./astronomy.js";
 
 // NASA's metric Planetary Fact Sheet. Average orbital speed (km/s),
@@ -141,29 +148,36 @@ export const systems = [...objects.values()]
   .filter((o) => o.system)
   .map((o) => o.id);
 export const groups = {
-  Planets: [...planets, "moon"],
+  Planets: planets,
+  Moons: moonIds,
+  Asteroids: asteroidIds,
   Stars: starIds,
   Galaxies: galaxyIds,
   Systems: systems,
   "Black holes": holeIds,
 };
 export const groupOf = (n) =>
-  n.category === "black-holes"
-    ? "Black holes"
-    : n.body
-      ? "Planets"
-      : n.system
-        ? "Systems"
-        : n.starType
-          ? "Stars"
-          : n.category === "galaxies"
-            ? "Galaxies"
-            : null;
+  n.satellite
+    ? "Moons"
+    : n.asteroid
+      ? "Asteroids"
+      : n.category === "black-holes"
+        ? "Black holes"
+        : n.body
+          ? "Planets"
+          : n.system
+            ? "Systems"
+            : n.starType
+              ? "Stars"
+              : n.category === "galaxies"
+                ? "Galaxies"
+                : null;
 export const infoLabel = (n) =>
   n.satellite
     ? "Moon info"
     : {
         Planets: "Planet info",
+        Asteroids: "Asteroid info",
         Systems: "System info",
         Galaxies: n.id === "stephans-quintet" ? "Group info" : "Galaxy info",
         Stars: "Star info",
@@ -240,10 +254,20 @@ export function referencesFor(n) {
       ["Planet texture credits", "./assets/textures/credits.html"],
     );
   if (n.body?.letter)
-    refs.push([
-      "NASA Exoplanet Archive · " + objects.get(n.parent).name,
-      objects.get(n.parent).source,
-    ]);
+    refs.push(
+      [
+        "NASA Exoplanet Archive · " + objects.get(n.parent).name,
+        objects.get(n.parent).source,
+      ],
+      [
+        "Transit depths and light curves · University of Nebraska–Lincoln",
+        "https://astro.unl.edu/newRTs/Transits/background/Transit1.html",
+      ],
+      [
+        "Mean solar and Earth radii · NASA",
+        "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html",
+      ],
+    );
   if (n.id === "milky-way" || n.id === "sol")
     refs.push(["NASA · The Sun’s location", objects.get("sun").source]);
   if (n.id === "milky-way")
@@ -283,7 +307,7 @@ export function notesFor(n) {
   }
   if (n.body?.letter)
     notes.push(
-      "Estimated size uses the measured radius relative to Earth. The light time uses the orbital semimajor axis.",
+      "Diameter uses the catalog radius in Earth units. Light time uses the orbital semimajor axis. The transit model compares the area of the planet with that of the star, assuming a central crossing and uniform stellar brightness.",
     );
   if (n.system)
     notes.push(
@@ -328,13 +352,23 @@ export function relatedObjects(n) {
       ...systems.filter((id) => id !== n.id),
     ];
   if (n.satellite)
-    return ["earth", "sol", "sun", ...planets.slice(0, 2), "mars"];
+    return [
+      n.parent,
+      ...moonIds.filter(
+        (id) => id !== n.id && objects.get(id).parent === n.parent,
+      ),
+      "sol",
+      "sun",
+      ...moonIds.filter((id) => objects.get(id).parent !== n.parent),
+    ];
+  if (n.asteroid)
+    return ["sol", "sun", ...asteroidIds.filter((id) => id !== n.id)];
   if (n.body) {
     const system = objects.get(n.parent);
     return [
       n.parent,
       system.starId,
-      ...(n.id === "earth" ? ["moon"] : []),
+      ...n.children.filter((id) => objects.get(id).satellite),
       ...system.system.planets.map((p) => p.id).filter((id) => id !== n.id),
     ];
   }
@@ -358,6 +392,8 @@ export function relatedObjects(n) {
   ];
 }
 export function defaultPeer(o) {
+  if (o.satellite) return o.id === "moon" ? "europa" : "moon";
+  if (o.asteroid) return o.id === "bennu" ? "vesta" : "bennu";
   if (o.category === "black-holes")
     return o.id === "sgr-a" ? "m87-star" : "sgr-a";
   if (o.body) return o.id === "earth" ? "mars" : "earth";
@@ -366,6 +402,15 @@ export function defaultPeer(o) {
   return o.id === "andromeda" ? "whirlpool" : "andromeda";
 }
 export function comparisonRows(n) {
+  if (n.asteroid) return n.facts;
+  if (n.satellite)
+    return [
+      ["Diameter", fmt(n.sizeKm) + " km"],
+      ["Orbits", objects.get(n.parent).name],
+      ["Orbital period", fmt(n.period, 5) + " days"],
+      ["Semimajor axis", fmt(n.axis) + " km"],
+      ["Direction", n.id === "triton" ? "Retrograde" : "Prograde"],
+    ];
   if (n.category === "black-holes") return n.facts;
   if (n.body) {
     const p = n.body;
@@ -433,6 +478,19 @@ function distanceLy(n) {
 export function comparisonText(a, b) {
   const ratio = (x, y) =>
     (x / y).toLocaleString("en-US", { maximumSignificantDigits: 3 });
+  if (a.satellite || a.asteroid) {
+    const [big, small] = [a, b].sort((x, y) => y.sizeKm - x.sizeKm);
+    return (
+      big.name +
+      " has about " +
+      ratio(big.sizeKm, small.sizeKm) +
+      " times the " +
+      (a.asteroid ? "effective " : "") +
+      "diameter of " +
+      small.name +
+      ". The images use different scales."
+    );
+  }
   if (a.body) {
     const [big, small] = [a, b].sort(
       (x, y) => y.body.diameterKm - x.body.diameterKm,

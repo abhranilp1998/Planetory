@@ -5,9 +5,11 @@ import {
   activeShowers,
 } from "./astronomy.js";
 import { applyIcons, icon } from "./icons.js";
+import { objects } from "./cosmic-objects.js";
 import { ObjectInfo } from "./object-info.js";
 import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
+import { frameCheck } from "./frame-check.js";
 import { SimulationClock } from "./simulation-clock.js";
 import { figure } from "./orientation.js";
 import { Scene, localSystem } from "./scene.js";
@@ -98,6 +100,7 @@ function selectBody(id) {
   else navigate("/planet/" + id);
 }
 const scene = new Scene($("#main"), selectBody, onZoom, simulation);
+$("#credits h2").after(frameCheck(scene, $("#credits")));
 let explorerPath = "/explorer";
 let calendarDay;
 let hoveredPlanet = "",
@@ -308,6 +311,18 @@ function renderUI(v) {
   $("#main").classList.toggle("map-mode", kind === "map");
   $("#system-crumb").textContent = system.name;
   $("#system-crumb").setAttribute("aria-label", system.name + " info");
+  const companions = $("#companions");
+  const count = objects.get(body.id)?.children.length || 0;
+  const asteroids = kind === "map" && system.id === "sol";
+  companions.hidden = !asteroids && !(kind === "profile" && count);
+  companions.textContent = asteroids
+    ? "Asteroids"
+    : count === 1
+      ? "Moon"
+      : "Moons · " + count;
+  companions.href =
+    "./cosmos.html#" +
+    (asteroids ? "asteroids" : body.id === "earth" ? "moon" : body.id);
   const secondary = $("#hero-secondary");
   secondary.hidden = kind === "shower";
   const [secondIcon, secondText] =
@@ -384,19 +399,19 @@ function renderUI(v) {
         (system.planets.indexOf(body) + 1) +
         " of " +
         system.planets.length +
-        " around a " +
-        system.starType.toLowerCase() +
-        " " +
+        " orbiting " +
+        system.name +
+        ", " +
         fmt(system.distanceLy, 1) +
-        " light-years away. Its surface is an artist’s interpretation.",
+        " light-years away. Open Planet info to model a transit.",
     ];
     setHero({
       name: body.name,
-      kicker: exo ? "Exoplanet · " + system.name : body.type,
+      kicker: exo ? "Exoplanet · Artist’s view" : body.type,
       sub,
       copy: local ? copy : body.description || copy,
       facts: [
-        fact("Diameter", fmt(body.diameterKm) + " km"),
+        fact(exo ? "Est. diameter" : "Diameter", fmt(body.diameterKm) + " km"),
         fact(
           "Orbit period",
           fmt(body.periodDays, body.periodDays < 100 ? 2 : 1) + " days",

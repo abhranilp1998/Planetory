@@ -33,6 +33,8 @@ test("Every named body, star, galaxy and system has a searchable profile and sou
         .filter(
           (o) =>
             o.body ||
+            o.satellite ||
+            o.asteroid ||
             o.starType ||
             o.system ||
             o.category === "galaxies" ||
@@ -70,6 +72,8 @@ test("Every named body, star, galaxy and system has a searchable profile and sou
 test("Star and galaxy maps expose the same destinations as object search", () => {
   for (const [map, group] of [
     ["stars", "Stars"],
+    ["moons", "Moons"],
+    ["asteroids", "Asteroids"],
     ["galaxies", "Galaxies"],
     ["solar-neighborhood", "Systems"],
   ]) {
@@ -145,4 +149,30 @@ test("Light time follows the simulated epoch for planets and uses the tabulated 
           b.seconds < 509,
       );
   }
+});
+
+test("satellite and asteroid destinations include attributed local spacecraft imagery and routes", () => {
+  assert.deepEqual([groups.Moons.length, groups.Asteroids.length], [15, 6]);
+  const hosts = new Set();
+  for (const id of [...groups.Moons, ...groups.Asteroids]) {
+    const record = objects.get(id);
+    const parent = objects.get(record.parent);
+    assert.ok(parent.children.includes(id));
+    if (record.satellite) hosts.add(parent.id);
+    assert.ok(record.sizeKm > 0 && record.period > 0);
+    if (id === "moon") continue;
+    assert.ok(
+      record.mission &&
+        record.credit &&
+        record.imageSource.startsWith("https://"),
+    );
+    for (const [path, limit] of [
+      [record.thumb, 64 * 1024],
+      [record.image, 500000],
+    ]) {
+      const size = statSync(new URL("../dist/" + path, import.meta.url)).size;
+      assert.ok(size > 1000 && size <= limit, id + " " + path + " " + size);
+    }
+  }
+  assert.equal(hosts.size, 6);
 });

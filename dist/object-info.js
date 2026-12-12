@@ -1,3 +1,4 @@
+import { makeTransit } from "./transit.js";
 import { icon } from "./icons.js";
 import { objects } from "./cosmic-objects.js";
 import {
@@ -265,7 +266,14 @@ export class ObjectInfo {
     const hero = node("div", "oi-heading");
     if (n) {
       const intro = node("div");
-      intro.append(node("span", "oi-type", n.kind), title);
+      intro.append(
+        node(
+          "span",
+          "oi-type",
+          n.body?.letter ? "Exoplanet · Artist’s view" : n.kind,
+        ),
+        title,
+      );
       hero.append(intro, portrait(n));
     } else hero.append(title);
     this.content = node("div", "oi-content");
@@ -452,6 +460,8 @@ export class ObjectInfo {
   }
   overview(n) {
     this.content.append(node("p", "oi-description", n.description));
+    if (n.body?.letter)
+      this.content.append(makeTransit(n.body, byId(n.parent).system));
     if (n.body && !n.satellite) this.sunlight(n);
     if (n.system) {
       const lineup = node("div", "oi-lineup");
@@ -482,7 +492,12 @@ export class ObjectInfo {
     }
     this.content.append(facts);
     if (n.id === "earth") this.list([byId("moon"), byId("sun")]);
-    else if (n.body) this.list([byId(n.parent)]);
+    else if (n.asteroid) this.list([byId("sol"), byId("sun")]);
+    else if (n.body || n.satellite)
+      this.list([
+        ...n.children.filter((id) => byId(id).satellite).map(byId),
+        byId(n.parent),
+      ]);
     else if (n.starType || n.category === "galaxies")
       this.list(relatedObjects(n).slice(0, 2).map(byId));
   }
@@ -548,7 +563,7 @@ export class ObjectInfo {
         const figure = node("div"),
           holder = node("div", "oi-holder"),
           disc = portrait(item);
-        if (n.body) {
+        if (n.body && !n.satellite) {
           const relative =
             item.body.diameterKm /
             Math.max(n.body.diameterKm, peer.body.diameterKm);

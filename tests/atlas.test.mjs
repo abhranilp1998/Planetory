@@ -41,6 +41,8 @@ test("All map pages offer distinct, reachable targets at mobile and desktop size
   for (const [id, group] of [
     ["stars", "Stars"],
     ["worlds", "Planets"],
+    ["moons", "Moons"],
+    ["asteroids", "Asteroids"],
     ["black-holes", "Black holes"],
     ["galaxies", "Galaxies"],
     ["solar-neighborhood", "Systems"],

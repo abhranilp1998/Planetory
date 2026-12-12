@@ -467,6 +467,7 @@ function exoplanet(
 export const EXOPLANET_SYSTEMS = [
   {
     id: "trappist-1",
+    radius: 0.12,
     name: "TRAPPIST-1",
     distanceLy: 40.5,
     starType: "Ultracool red dwarf",
@@ -542,6 +543,7 @@ export const EXOPLANET_SYSTEMS = [
   },
   {
     id: "kepler-186",
+    radius: 0.52,
     name: "Kepler-186",
     distanceLy: 579.2,
     starType: "Red dwarf",

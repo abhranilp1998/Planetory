@@ -1,3 +1,4 @@
+import { satellites, asteroids } from "./small-bodies.js";
 import { blackHoles, chartStars } from "./discoveries.js";
 import { galaxies } from "./galaxies.js";
 import { stars } from "./stars.js";
@@ -172,6 +173,8 @@ export const fieldIds = fields.map((f) => f.id);
 // The edit link should open the source record, including for objects
 // that are assembled into the map from several different catalogs.
 export function sourceFileFor(record) {
+  if (record.asteroid || (record.satellite && record.id !== "moon"))
+    return "small-bodies.js";
   if (record.hip) return "bright-stars.js";
   if (record.category === "black-holes") return "discoveries.js";
   const host = record.system || at(record.parent)?.system;
@@ -281,7 +284,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
         : "Kepler watched this cool star dim in five repeating patterns. Four planets circle close to the star. The fifth, Kepler-186 f, takes about 130 days to complete an orbit.",
       facts: [
         ["Distance from Earth", system.distanceLy + " light-years"],
-        ["Radius", isTrappist ? "≈0.12 solar radii" : "≈0.52 solar radii"],
+        ["Radius", "≈" + system.radius + " solar radii"],
         isTrappist
           ? ["Mass", "≈0.09 solar masses"]
           : ["Effective temperature", "≈3,880 K"],
@@ -367,7 +370,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       sourceLabel: isSolar ? "NASA · Planet record" : "NASA · Exoplanet record",
       evidence: isSolar
         ? "Textured globe · illustrative lighting"
-        : "Measured orbit and size · illustrative surface",
+        : "The radius and orbital period come from transit data. Surface colors and features are artistic interpretations",
     });
   }
 }
@@ -379,6 +382,9 @@ add({
   parent: "earth",
   children: [],
   satellite: true,
+  sizeKm: 3475,
+  axis: 384400,
+  period: 27.32166,
   body: {
     id: "moon",
     name: "Moon",
@@ -420,7 +426,50 @@ for (const hole of blackHoles) {
   add(hole);
   at(hole.parent).children.push(hole.id);
 }
-const worldIds = [...objects.values()].filter((o) => o.body).map((o) => o.id);
+for (const satellite of satellites) {
+  add(satellite);
+  at(satellite.parent).children.push(satellite.id);
+}
+for (const asteroid of asteroids) add(asteroid);
+export const moonIds = ["moon", ...satellites.map((x) => x.id)];
+export const asteroidIds = asteroids.map((x) => x.id);
+add({
+  id: "moons",
+  name: "Moons",
+  kind: "Natural satellites",
+  parent: "universe",
+  children: moonIds,
+  description:
+    "Explore selected moons of six planets in our Solar System. Choose a moon to see its host, orbital period and source data.",
+  source: "https://ssd.jpl.nasa.gov/sats/phys_par/",
+  sourceLabel: "JPL · Satellite physical parameters",
+  facts: [
+    ["Moons in this atlas", String(moonIds.length)],
+    ["Host planets", "6"],
+  ],
+  evidence:
+    "Earth’s Moon is an interactive globe. The other moons use spacecraft observations at different scales",
+});
+add({
+  id: "asteroids",
+  name: "Asteroids",
+  kind: "Small bodies",
+  parent: "universe",
+  children: asteroidIds,
+  description:
+    "Six spacecraft encounters. Open an image to examine its surface, then compare effective diameters and rotation periods.",
+  source: "https://science.nasa.gov/solar-system/asteroids/",
+  sourceLabel: "NASA · Asteroids",
+  facts: [
+    ["Main-belt objects", "4"],
+    ["Near-Earth objects", "2"],
+  ],
+  evidence:
+    "Spacecraft images use different scales. The shapes of these bodies are irregular. Catalog diameters describe effective sizes",
+});
+const worldIds = [...objects.values()]
+  .filter((o) => o.body && !o.satellite)
+  .map((o) => o.id);
 add({
   id: "worlds",
   name: "Worlds",
@@ -433,8 +482,7 @@ add({
   sourceLabel: "NASA Exoplanet Archive · Composite Data",
   facts: [
     ["Solar planets", "8"],
-    ["Moons in this view", "1"],
-    ["Exoplanets", String(worldIds.length - 9)],
+    ["Exoplanets", String(worldIds.length - 8)],
   ],
   evidence:
     "Illustrations at different scales. Exoplanet surfaces, spins and colors are unknown",
@@ -504,7 +552,52 @@ add({
   evidence:
     "Selected HYG v4.0 data by David Nash · CC BY-SA 4.0. Positions use the J2000 epoch. Flare size approximates apparent brightness. This chart shows the whole sky independent of your location",
 });
-at("universe").children.push("worlds", "black-holes", "star-chart");
+add({
+  id: "night-sky",
+  name: "Night sky",
+  kind: "Local horizon",
+  parent: "universe",
+  children: [
+    "sun",
+    "moon",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune",
+    ...at("star-chart").children,
+  ],
+  description:
+    "Look up with north at the top and east on the left. The rim is the horizon. The center is directly overhead. Tap a light to visit it or choose from a close group.",
+  facts: [
+    ["Catalog", chartStars.length + " stars, Sun, Moon and 7 planets"],
+    ["Altitude rings", "30° and 60°"],
+    ["Compass bearings", "0° north · 90° east"],
+    ["Refresh", "Every minute · UTC"],
+  ],
+  source: "https://github.com/cosinekitty/astronomy",
+  sourceLabel: "Astronomy Engine 2.1.19 · Don Cross · MIT",
+  additionalSources: [
+    [at("star-chart").sourceLabel, at("star-chart").source],
+    at("star-chart").additionalSources[0],
+    [
+      "Twilight definitions · US Naval Observatory",
+      "https://aa.usno.navy.mil/faq/RST_defs",
+    ],
+  ],
+  evidence:
+    "Calculated for a level horizon at sea level with standard refraction. The Sun’s geometric altitude sets the light level. Targets above the horizon may be hidden by daylight, terrain, weather or light pollution. Ringed dots mark Solar System objects. Symbols are enlarged. Stars use HYG v4.0 J2000 directions rotated to the time of observation, without individual proper motions. The atlas keeps your chosen location in this tab until reload",
+});
+at("universe").children.push(
+  "worlds",
+  "moons",
+  "asteroids",
+  "black-holes",
+  "star-chart",
+  "night-sky",
+);
 export const defaultChild = (id) =>
   ({
     universe: "local-group",
