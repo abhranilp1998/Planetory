@@ -1,7 +1,7 @@
 import { icon } from "./icons.js";
 
 const email = "abhranilpaul00@gmail.com";
-const repo = "https://github.com/abhranilp1998/orbital-atlas";
+const repo = "https://github.com/abhranilp1998/Planetory";
 
 // Only catalog labels and fixed source filenames leave the page, never the
 // location, search parameters, or any text the visitor typed into the atlas.

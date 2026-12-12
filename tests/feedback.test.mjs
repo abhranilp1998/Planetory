@@ -5,7 +5,7 @@ import { objects, sourceFileFor } from "../dist/cosmic-objects.js";
 import { displayName } from "../dist/object-details.js";
 import { feedbackLinks } from "../dist/feedback.js";
 
-const base = "https://github.com/abhranilp1998/orbital-atlas";
+const base = "https://github.com/abhranilp1998/Planetory";
 test("Feedback opens the relevant source file for every catalog entry", () => {
   const examples = {
     earth: "astronomy.js",
@@ -27,7 +27,14 @@ test("Feedback opens the relevant source file for every catalog entry", () => {
       "utf8",
     );
     assert.ok(
-      source.includes(record.id) ||
+      (file === "measured-systems.js" &&
+        source.includes(
+          (record.system || objects.get(record.parent).system).name.replace(
+            "Kepler-90",
+            "KOI-351",
+          ),
+        )) ||
+        source.includes(record.id) ||
         source.includes(record.name) ||
         (record.starType && record.id === record.parent + "-star") ||
         (record.body?.letter && source.includes(record.parent)),

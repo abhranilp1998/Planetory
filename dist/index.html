@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-O7JyqPc8NuqfcEo36aTnI0Nfoon4EpPc99n/eIFaZII='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-H4q0MMijQ+tHWtGiEvNId/afky9h3sJSh2ILuSui8u4='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -28,9 +28,10 @@
       as="image"
       fetchpriority="high"
     />
-    <link rel="stylesheet" href="./style.css?v=feedback-2" />
-    <link rel="stylesheet" href="./object-info.css?v=info-5" />
-    <link rel="stylesheet" href="./feedback.css?v=2" />
+    <link rel="stylesheet" href="./style.css?v=survey-4" />
+    <link rel="stylesheet" href="./object-info.css?v=survey-4" />
+    <link rel="stylesheet" href="./feedback.css?v=survey-4" />
+    <link rel="stylesheet" href="./explore.css?v=survey-4" />
   </head>
   <body>
     <a href="#main" class="skip">Skip to explorer</a>
@@ -124,6 +125,7 @@
           </section>
         </div>
         <section id="profile-extra" class="profile-extra" hidden></section>
+        <button id="angle" hidden><i data-icon="orbit"></i><span>Pole view</span></button>
         <div class="view-tools" id="view-tools">
           <button id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">
             <i data-icon="plus"></i></button
@@ -135,7 +137,7 @@
         </div>
         <div class="scene-footer" id="scene-footer">
           <div class="interaction-guide">
-            <span><i data-icon="drag"></i> Drag to rotate</span><b>·</b
+            <span><i data-icon="drag"></i> Drag to rotate</span><span class="hold-hint">Hold for info</span><b>·</b
             ><span><i data-icon="mouse"></i> Scroll to zoom</span>
           </div>
           <div class="switches">
@@ -261,17 +263,37 @@
     <script type="importmap">
       {
         "imports": {
-          "./icons.js": "./icons.js?v=feedback-1",
-          "./feedback.js": "./feedback.js?v=2",
-          "./galaxies.js": "./galaxies.js?v=info-5",
-          "./object-info.js": "./object-info.js?v=info-5",
-          "./object-details.js": "./object-details.js?v=info-5",
-          "./cosmic-objects.js": "./cosmic-objects.js?v=feedback-1",
-          "./scene.js": "./scene.js?v=info-5"
+          "./astronomy.js": "./astronomy.js?v=survey-4",
+          "./bright-stars.js": "./bright-stars.js?v=survey-4",
+          "./cosmic-catalog.js": "./cosmic-catalog.js?v=survey-4",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=survey-4",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=survey-4",
+          "./cosmic-sky.js": "./cosmic-sky.js?v=survey-4",
+          "./discoveries.js": "./discoveries.js?v=survey-4",
+          "./feedback.js": "./feedback.js?v=survey-4",
+          "./fields.js": "./fields.js?v=survey-4",
+          "./galaxies.js": "./galaxies.js?v=survey-4",
+          "./globes.js": "./globes.js?v=survey-4",
+          "./icons.js": "./icons.js?v=survey-4",
+          "./materials.js": "./materials.js?v=survey-4",
+          "./measured-systems.js": "./measured-systems.js?v=survey-4",
+          "./object-details.js": "./object-details.js?v=survey-4",
+          "./object-info.js": "./object-info.js?v=survey-4",
+          "./observations.js": "./observations.js?v=survey-4",
+          "./orientation.js": "./orientation.js?v=survey-4",
+          "./polar-sky.js": "./polar-sky.js?v=survey-4",
+          "./preview.js": "./preview.js?v=survey-4",
+          "./scene.js": "./scene.js?v=survey-4",
+          "./simulation-clock.js": "./simulation-clock.js?v=survey-4",
+          "./sky-layout.js": "./sky-layout.js?v=survey-4",
+          "./software-globe.js": "./software-globe.js?v=survey-4",
+          "./solar-telemetry.js": "./solar-telemetry.js?v=survey-4",
+          "./stars.js": "./stars.js?v=survey-4",
+          "./stellar-disc.js": "./stellar-disc.js?v=survey-4"
         }
       }
     </script>
-    <script type="module" src="./navigation.js?v=1"></script>
-    <script type="module" src="./app.js?v=feedback-1"></script>
+    <script type="module" src="./navigation.js?v=survey-4"></script>
+    <script type="module" src="./app.js?v=survey-4"></script>
   </body>
 </html>

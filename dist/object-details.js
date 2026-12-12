@@ -1,4 +1,4 @@
-import { objects, galaxyIds, starIds } from "./cosmic-objects.js";
+import { objects, galaxyIds, starIds, holeIds } from "./cosmic-objects.js";
 import { orbitalPosition, SOURCES } from "./astronomy.js";
 
 // NASA's metric Planetary Fact Sheet. Average orbital speed (km/s),
@@ -145,17 +145,20 @@ export const groups = {
   Stars: starIds,
   Galaxies: galaxyIds,
   Systems: systems,
+  "Black holes": holeIds,
 };
 export const groupOf = (n) =>
-  n.body
-    ? "Planets"
-    : n.system
-      ? "Systems"
-      : n.starType
-        ? "Stars"
-        : n.category === "galaxies"
-          ? "Galaxies"
-          : null;
+  n.category === "black-holes"
+    ? "Black holes"
+    : n.body
+      ? "Planets"
+      : n.system
+        ? "Systems"
+        : n.starType
+          ? "Stars"
+          : n.category === "galaxies"
+            ? "Galaxies"
+            : null;
 export const infoLabel = (n) =>
   n.satellite
     ? "Moon info"
@@ -164,6 +167,7 @@ export const infoLabel = (n) =>
         Systems: "System info",
         Galaxies: n.id === "stephans-quintet" ? "Group info" : "Galaxy info",
         Stars: "Star info",
+        "Black holes": "Black hole info",
       }[groupOf(n)] || "Field notes";
 export const displayName = (n) =>
   n.system && n.id !== "sol" ? n.name + " system" : n.name;
@@ -188,6 +192,7 @@ export function factsFor(n) {
     );
   } else if (p?.letter) {
     const system = objects.get(n.parent).system;
+    if (p.year) rows.push(["Discovery year", String(p.year)]);
     rows.push(
       ["Radius", fmt(p.radiusEarth, 3) + " Earth radii"],
       ["Host distance", fmt(system.distanceLy) + " light-years"],
@@ -220,6 +225,14 @@ export function referencesFor(n) {
     refs.push(
       ["NASA · Planetary fact sheet", SOURCES.facts],
       ["JPL · Planet positions", SOURCES.orbits],
+    );
+  if (["saturn", "uranus", "neptune", "jupiter"].includes(n.id))
+    refs.push(
+      ["JPL · Planet radii", "https://ssd.jpl.nasa.gov/planets/phys_par.html"],
+      [
+        "Ring structure · " + n.name,
+        "https://en.wikipedia.org/wiki/Rings_of_" + n.name,
+      ],
     );
   if (n.body)
     refs.push(
@@ -257,6 +270,10 @@ export function notesFor(n) {
     notes.push(
       "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
     );
+    if (["saturn", "uranus", "neptune", "jupiter"].includes(n.id))
+      notes.push(
+        "The rings share the planet’s equator. Drag to change your viewing angle. The model shows the main bands and enhances faint rings for visibility. Lighting and starting angle are illustrative.",
+      );
     if (n.id === "earth")
       notes.push("The model uses the Earth–Moon barycenter.");
     if (["Gas giant", "Ice giant"].includes(n.kind))
@@ -300,6 +317,10 @@ export function orbitReading(n, epoch) {
   return { au, km: au * 149597870.7, seconds: sec, duration };
 }
 export function relatedObjects(n) {
+  if (n.category === "black-holes")
+    return n.id === "sgr-a"
+      ? ["milky-way", "m87-star", "m87"]
+      : ["m87", "sgr-a", "milky-way"];
   if (n.system)
     return [
       n.starId,
@@ -328,17 +349,24 @@ export function relatedObjects(n) {
     ];
   }
   return [
-    ...(n.id === "milky-way" ? [...systems, "sun"] : []),
+    ...(n.id === "milky-way"
+      ? ["sgr-a", ...systems, "sun"]
+      : n.id === "m87"
+        ? ["m87-star"]
+        : []),
     ...galaxyIds.filter((id) => id !== n.id),
   ];
 }
 export function defaultPeer(o) {
+  if (o.category === "black-holes")
+    return o.id === "sgr-a" ? "m87-star" : "sgr-a";
   if (o.body) return o.id === "earth" ? "mars" : "earth";
   if (o.system) return o.id === "sol" ? "trappist-1" : "sol";
   if (o.starType) return o.id === "sirius" ? "betelgeuse" : "sirius";
   return o.id === "andromeda" ? "whirlpool" : "andromeda";
 }
 export function comparisonRows(n) {
+  if (n.category === "black-holes") return n.facts;
   if (n.body) {
     const p = n.body;
     return [
@@ -431,6 +459,8 @@ export function comparisonText(a, b) {
       "."
     );
   }
+  if (a.category === "black-holes")
+    return "M87* is about 1,600 times as massive as Sagittarius A*. Its much greater distance makes their rings appear similar in size.";
   const d1 = distanceLy(a),
     d2 = distanceLy(b);
   if (!d1 || !d2)

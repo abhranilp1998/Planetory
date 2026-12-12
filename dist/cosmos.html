@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-2b7xWBePixHlIxJHy6eXjV4geEBLvsYCZwgUrbxNpas='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-H4q0MMijQ+tHWtGiEvNId/afky9h3sJSh2ILuSui8u4='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -29,9 +29,10 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./cosmos.css?v=feedback-2" />
-    <link rel="stylesheet" href="./object-info.css?v=info-5" />
-    <link rel="stylesheet" href="./feedback.css?v=2" />
+    <link rel="stylesheet" href="./cosmos.css?v=survey-4" />
+    <link rel="stylesheet" href="./object-info.css?v=survey-4" />
+    <link rel="stylesheet" href="./feedback.css?v=survey-4" />
+    <link rel="stylesheet" href="./explore.css?v=survey-4" />
   </head>
   <body>
     <div class="observatory">
@@ -89,6 +90,14 @@
           <span><i data-icon="info"></i>Info</span>
         </button>
         <div id="sky-pins" aria-label="Map destinations"></div>
+        <nav id="collections" aria-label="Universe collections" hidden>
+          <a href="#universe">Highlights</a><a href="#worlds">Worlds</a><a href="#star-chart">Star chart</a><a href="#black-holes">Black holes</a>
+        </nav>
+        <nav id="sheets" aria-label="Browse map" hidden>
+          <button id="sheet-back" aria-label="Previous map page"><i data-icon="back"></i></button>
+          <span id="sheet-count" aria-live="polite"></span>
+          <button id="sheet-next" aria-label="Next map page"><i data-icon="back"></i></button>
+        </nav>
         <nav id="ancestry" aria-label="Location"></nav>
         <section id="subject" aria-labelledby="sky-title">
           <div class="object-type"><span></span><b id="sky-kind"></b></div>
@@ -251,18 +260,37 @@
     <script type="importmap">
       {
         "imports": {
-          "./icons.js": "./icons.js?v=feedback-1",
-          "./feedback.js": "./feedback.js?v=2",
-          "./galaxies.js": "./galaxies.js?v=info-5",
-          "./object-info.js": "./object-info.js?v=info-5",
-          "./object-details.js": "./object-details.js?v=info-5",
-          "./cosmic-objects.js": "./cosmic-objects.js?v=feedback-1",
-          "./cosmic-scene.js": "./cosmic-scene.js?v=info-5",
-          "./sky-layout.js": "./sky-layout.js?v=info-5"
+          "./astronomy.js": "./astronomy.js?v=survey-4",
+          "./bright-stars.js": "./bright-stars.js?v=survey-4",
+          "./cosmic-catalog.js": "./cosmic-catalog.js?v=survey-4",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=survey-4",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=survey-4",
+          "./cosmic-sky.js": "./cosmic-sky.js?v=survey-4",
+          "./discoveries.js": "./discoveries.js?v=survey-4",
+          "./feedback.js": "./feedback.js?v=survey-4",
+          "./fields.js": "./fields.js?v=survey-4",
+          "./galaxies.js": "./galaxies.js?v=survey-4",
+          "./globes.js": "./globes.js?v=survey-4",
+          "./icons.js": "./icons.js?v=survey-4",
+          "./materials.js": "./materials.js?v=survey-4",
+          "./measured-systems.js": "./measured-systems.js?v=survey-4",
+          "./object-details.js": "./object-details.js?v=survey-4",
+          "./object-info.js": "./object-info.js?v=survey-4",
+          "./observations.js": "./observations.js?v=survey-4",
+          "./orientation.js": "./orientation.js?v=survey-4",
+          "./polar-sky.js": "./polar-sky.js?v=survey-4",
+          "./preview.js": "./preview.js?v=survey-4",
+          "./scene.js": "./scene.js?v=survey-4",
+          "./simulation-clock.js": "./simulation-clock.js?v=survey-4",
+          "./sky-layout.js": "./sky-layout.js?v=survey-4",
+          "./software-globe.js": "./software-globe.js?v=survey-4",
+          "./solar-telemetry.js": "./solar-telemetry.js?v=survey-4",
+          "./stars.js": "./stars.js?v=survey-4",
+          "./stellar-disc.js": "./stellar-disc.js?v=survey-4"
         }
       }
     </script>
-    <script type="module" src="./navigation.js?v=1"></script>
-    <script type="module" src="./cosmos.js?v=feedback-1"></script>
+    <script type="module" src="./navigation.js?v=survey-4"></script>
+    <script type="module" src="./cosmos.js?v=survey-4"></script>
   </body>
 </html>

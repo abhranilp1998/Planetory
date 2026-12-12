@@ -1,3 +1,4 @@
+import { objects, starIds } from "./cosmic-objects.js";
 // The wide views are navigable montages, not angular sky coordinates.
 // Each entry specifies a projected center, apparent width and a depth plane.
 const sky = [
@@ -50,7 +51,9 @@ const starMap = [
   ["trappist-1-star", 0.535, 0.766, 0.039, 0.75],
   ["kepler-186-star", 0.889, 0.175, 0.034, 0.69],
 ];
+import { polarMap, polarStars } from "./polar-sky.js";
 const charts = {
+  "star-chart": polarStars,
   universe: sky,
   galaxies: galaxyMap,
   stars: starMap,
@@ -60,10 +63,11 @@ const charts = {
     ["triangulum", 0.267, 0.295, 0.18, 0.85],
     ["lmc", 0.644, 0.746, 0.161, 0.87],
   ],
-  "solar-neighborhood": [
-    ["sol", 0.505, 0.426, 0.21, 1.1],
-    ["trappist-1", 0.221, 0.29, 0.134, 0.92],
-    ["kepler-186", 0.813, 0.573, 0.161, 0.83],
+  "solar-neighborhood": [],
+  worlds: [],
+  "black-holes": [
+    ["sgr-a", 0.395, 0.38, 0.38, 1],
+    ["m87-star", 0.775, 0.41, 0.55, 1],
   ],
   fields: [
     ["smacs-0723", 0.531, 0.432, 0.383, 1.15],
@@ -72,8 +76,56 @@ const charts = {
     ["veil", 0.717, 0.715, 0.168, 1],
   ],
 };
+// Keep each map legible. Each additional sheet has a separate set of
+// objects, with navigation back to the exact sheet the visitor left.
+const slots = [
+  [0.1, 0.265],
+  [0.3, 0.24],
+  [0.49, 0.255],
+  [0.69, 0.245],
+  [0.88, 0.26],
+  [0.155, 0.45],
+  [0.35, 0.458],
+  [0.545, 0.455],
+  [0.74, 0.46],
+  [0.91, 0.49],
+  [0.35, 0.68],
+  [0.49, 0.72],
+  [0.63, 0.68],
+  [0.764, 0.725],
+  [0.91, 0.69],
+];
+export const batchSize = 15;
+function sheet(ids, scale) {
+  return ids.map((id, i) => [
+    id,
+    ...slots[i % batchSize],
+    scale(objects.get(id), i),
+    0.87 + 0.15 * Math.sin(i),
+  ]);
+}
+charts.stars = sheet(
+  [
+    ...starMap.map((x) => x[0]),
+    ...starIds.filter((id) => !starMap.some((x) => x[0] === id)),
+  ],
+  (n) => (n.starType === "giant" ? 0.075 : n.hip ? 0.048 : 0.057),
+);
+charts["solar-neighborhood"] = sheet(
+  objects.get("solar-neighborhood").children,
+  (n) => 0.1 + 0.008 * n.system.planets.length,
+);
+charts.worlds = sheet(objects.get("worlds").children, (n) =>
+  n.id === "saturn"
+    ? 0.142
+    : Math.min(0.108, 0.058 + 0.012 * Math.sqrt(n.body.diameterKm / 12756)),
+);
+export function pageCount(id) {
+  if (id === "star-chart") return 1;
+  return Math.ceil((charts[id]?.length || 0) / batchSize);
+}
 export function chartFor(id) {
-  return charts[id];
+  return Object.hasOwn(charts, id) ? charts[id] : undefined;
 }
 export function shortName(n) {
   return (
@@ -100,19 +152,34 @@ export function measure(n) {
     .replace("light-minutes", "light-min");
 }
 // Preserve clear sightlines between the field, annotations and the lower title.
-export function projectChart(id, w, h) {
+export function projectChart(id, w, h, page = 0) {
+  if (id === "star-chart") return polarMap(w, h);
   const vertical = w / h < 1.13;
   const mobile = w < 600;
-  const items = charts[id];
-  const dense = items.length > 8;
+  const items = charts[id].slice(page * batchSize, (page + 1) * batchSize);
+  if (id === "black-holes" && vertical) {
+    const d = Math.min(w, h * 0.55);
+    return [
+      { id: "sgr-a", x: w * 0.31, y: h * 0.328, width: d * 0.58, depth: 1 },
+      { id: "m87-star", x: w * 0.68, y: h * 0.535, width: d * 0.73, depth: 1 },
+    ];
+  }
+  const dense = charts[id].length > 8;
   const usable = Math.min(w, 1.82 * h);
-  if (mobile && dense) {
+  if ((mobile || vertical) && dense) {
     const rows = Math.ceil(items.length / 3),
-      start = 130,
-      limit = h - Math.min(h * 0.3, 204);
+      start = mobile ? (h < 715 ? 120 : 142) : 148,
+      limit = h - (mobile ? (h < 715 ? 173 : 205) : 248);
     return items.map((entry, i) => {
       const [key, , , size, depth] = entry;
-      const slot = i === 0 ? 4 : i === 4 ? 0 : i;
+      const slot =
+        id === "universe" || id === "galaxies"
+          ? i === 0
+            ? 4
+            : i === 4
+              ? 0
+              : i
+          : i;
       const col = slot % 3,
         row = Math.floor(slot / 3);
       const x = w * ([0.178, 0.5, 0.82][col] + Math.sin(row * 2.9) * 0.017);

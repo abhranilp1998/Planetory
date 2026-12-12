@@ -1,5 +1,6 @@
 // Star colors and the relative size of each rendered companion are illustrative.
 // Distances are rounded, with the Sun given in light-minutes for readability.
+import { brightStars } from "./discoveries.js";
 export const stars = [
   {
     id: "sun",
@@ -266,4 +267,5 @@ export const stars = [
     starType: "binary",
     companion: { color: "#b9d6ff", ratio: 0.34 },
   },
+  ...brightStars,
 ];

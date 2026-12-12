@@ -1,3 +1,4 @@
+import { figure, turn, homePose, ringTarget } from "./orientation.js";
 import { Globes } from "./globes.js";
 import {
   PLANETS,
@@ -49,8 +50,7 @@ export class Scene {
     this.target = 0;
     this.close = 1;
     this.targetClose = 1;
-    this.yaw = 0.35;
-    this.lat = 0.27;
+    Object.assign(this, homePose(this.body.id));
     this.mapYaw = -0.45;
     this.mapTilt = 0.6;
     this.labels = true;
@@ -99,6 +99,7 @@ export class Scene {
   setView(system, body, isMap, profile, shower = null) {
     const changed = body.id !== this.body.id || this.system.id !== system.id;
     this.toolBounds = null;
+    this.swing = null;
     this.system = system;
     this.body = body;
     this.profile = profile;
@@ -106,8 +107,7 @@ export class Scene {
     this.target = isMap ? 1 : 0;
     this.targetClose = 1;
     if (changed) {
-      this.yaw = 0.35;
-      this.lat = 0.27;
+      Object.assign(this, homePose(this.body.id));
       this.entry = this.reduced.matches ? 1 : 0;
       this.meteors = [];
     }
@@ -131,10 +131,29 @@ export class Scene {
   }
   reset(isMap) {
     this.target = isMap ? 1 : 0;
-    this.yaw = 0.35;
-    this.lat = 0.27;
+    this.swing = null;
+    Object.assign(this, homePose(this.body.id));
     this.mapYaw = -0.45;
     this.mapTilt = 0.6;
+    this.targetClose = 1;
+  }
+  viewRings(mode) {
+    const initial = homePose(this.body.id);
+    const opening =
+      mode === "pole"
+        ? Math.PI / 2 - 0.001
+        : mode === "edge"
+          ? 0.013
+          : initial.lat;
+    const heading = mode === "home" ? initial.roll : 0;
+    const delta = heading - this.roll;
+    this.swing = {
+      start: performance.now(),
+      lat: this.lat,
+      roll: this.roll,
+      opening,
+      delta: Math.atan2(Math.sin(delta), Math.cos(delta)),
+    };
     this.targetClose = 1;
   }
   bind() {
@@ -145,7 +164,7 @@ export class Scene {
         this.inLibrary ||
         (article && article.scrollHeight > article.clientHeight + 1) ||
         !!e.target.closest(
-          ".hero button,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
+          ".hero button,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
         )
       );
     };
@@ -162,6 +181,7 @@ export class Scene {
     );
     el.addEventListener("pointerdown", (e) => {
       if (disallowed(e) || e.button !== 0) return;
+      this.swing = null;
       this.pointers.set(e.pointerId, {
         x: e.clientX,
         y: e.clientY,
@@ -196,15 +216,16 @@ export class Scene {
         this.mapYaw += dx * 0.005;
         this.mapTilt = limit(this.mapTilt + dy * 0.003, 0.2, 0.94);
       } else {
-        this.yaw -= dx * 0.006;
-        this.lat = limit(this.lat + dy * 0.005, -1.36, 1.36);
+        const scale = 1 / Math.max(90, this.localGeometry().r);
+        Object.assign(this, turn(this, dx * scale, dy * scale));
       }
     });
     const end = (e, cancel) => {
       const p = this.pointers.get(e.pointerId);
       if (!p) return;
       this.pointers.delete(e.pointerId);
-      if (!cancel && !this.dragged && p.hit) this.onBody(p.hit);
+      if (!cancel && !e.defaultPrevented && !this.dragged && p.hit)
+        this.onBody(p.hit);
     };
     el.addEventListener("pointerup", (e) => end(e, false));
     el.addEventListener("pointercancel", (e) => end(e, true));
@@ -231,10 +252,15 @@ export class Scene {
       : compact
         ? Math.min(this.w * 0.226, this.h * 0.32)
         : Math.min(this.w * 0.197, this.h * 0.367);
+    const { outer } = figure(this.body.id);
+    // Reserve room for the full ring ellipse, even at polar inclinations.
+    const span = mobile
+      ? Math.min(1.52 * r, this.h * 0.235)
+      : Math.min(1.52 * r, this.h * 0.46);
     return {
       x: this.w * (mobile ? 0.5 : compact ? 0.63 : 0.602),
-      y: this.h * (mobile ? 0.285 : compact ? 0.432 : 0.495),
-      r: r * this.close * (this.body.id === "saturn" ? 0.7 : 1),
+      y: this.h * (mobile ? (outer ? 0.303 : 0.285) : compact ? 0.432 : 0.495),
+      r: (outer ? span / outer : r) * this.close,
     };
   }
   mapGeometry() {
@@ -663,13 +689,18 @@ export class Scene {
     const hint = detail
       ? "Info about " + body.name
       : "Open " + body.name + " profile";
-    if (el.title !== hint) {
-      el.title = hint;
+    if (el.getAttribute("aria-label") !== hint) {
       el.setAttribute("aria-label", hint);
     }
     el.toggleAttribute("data-highlighted", this.highlightId === body.id);
-    el.classList.toggle("ringed-target", body.id === "saturn" && r >= 15);
-    const area = Math.max(15, r);
+    ringTarget(
+      el,
+      body.id,
+      this.lat,
+      this.roll,
+      r > 28 && this.z < 0.5 && body === this.body,
+    );
+    const area = Math.max(this.z > 0.6 ? 16 : 19, r);
     el.hidden = false;
     el.style.left = x - area + "px";
     el.style.top = y - area + "px";
@@ -678,7 +709,17 @@ export class Scene {
   frame(now) {
     requestAnimationFrame((stamp) => this.frame(stamp));
     if (document.hidden || this.w < 2) return;
+    if (this.swing) {
+      const { start, lat, roll, opening, delta } = this.swing;
+      const k = this.reduced.matches
+        ? 1
+        : smooth(limit((now - start) / 850, 0, 1));
+      this.lat = mix(lat, opening, k);
+      this.roll = roll + delta * k;
+      if (k === 1) this.swing = null;
+    }
     const moving =
+      this.swing ||
       Math.abs(this.z - this.target) > 0.001 ||
       this.pointers.size ||
       Math.abs(this.close - this.targetClose) > 0.001 ||
@@ -779,6 +820,7 @@ export class Scene {
       this.yaw + rotation,
       this.lat,
       entryOpacity,
+      this.roll,
     );
     if (!this.inLibrary) {
       this.hit(this.body, x, y, r);
@@ -787,7 +829,12 @@ export class Scene {
         this.tag(
           this.body.id,
           this.body.name,
-          x + r * (tight ? 0.56 : 0.9) + 5,
+          tight
+            ? Math.min(
+                x + r * 0.56 + 5,
+                this.w - 78 - this.body.name.length * 6.6,
+              )
+            : x + r * 0.9 + 5,
           y + r * (tight ? 0.84 : 0.405),
           true,
           false,

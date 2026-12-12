@@ -2,9 +2,9 @@
 
 ## Suggest a change
 
-Open **Feedback** in the Explorer footer or the Deep Sky header. **Suggest a change** starts a [public GitHub issue](https://github.com/abhranilp1998/orbital-atlas/issues/new) with the current view filled in. Describe what you saw, what you expected and how to reproduce it. For a data correction, include the source, units and observation date where relevant.
+Open **Feedback** in the Explorer footer or the Deep Sky header. **Suggest a change** starts a [public GitHub issue](https://github.com/abhranilp1998/Planetory/issues/new) with the current view filled in. Describe what you saw, what you expected and how to reproduce it. For a data correction, include the source, units and observation date where relevant.
 
-For a private message, use the developer email in **Feedback**. For security issues, use [private vulnerability reporting](https://github.com/abhranilp1998/orbital-atlas/security/advisories/new). Keep credentials and personal details out of issues and pull requests.
+For a private message, use the developer email in **Feedback**. For security issues, use [private vulnerability reporting](https://github.com/abhranilp1998/Planetory/security/advisories/new). Keep credentials and personal details out of issues and pull requests.
 
 ## Propose an edit
 

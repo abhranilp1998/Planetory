@@ -11,7 +11,7 @@ const fragment = `
 precision highp float;
 varying vec2 point;
 uniform vec3 tint;
-uniform float clockTime, longitude, latitude, cellSize;
+uniform float clockTime, longitude, latitude, cellSize, phase;
 float hash(vec3 v){
   v=fract(v*.1031);
   v+=dot(v,v.zyx+31.32);
@@ -29,7 +29,7 @@ float fbm(vec3 v){
   return .53*noise(v)+.27*noise(v*2.17)+.135*noise(v*4.81)+.065*noise(v*10.2);
 }
 void main(){
-  float d=length(point),t=clockTime*.23;
+  float d=length(point),t=clockTime*.23+phase;
   if(d>1.41)discard;
   if(d>1.){
     float edge=d-1.;
@@ -48,7 +48,7 @@ void main(){
   normal.yz=mat2(c,-s,s,c)*normal.yz;
   s=sin(longitude);c=cos(longitude);
   normal.xz=mat2(c,-s,s,c)*normal.xz;
-  vec3 drift=vec3(t*.21,t*.15,-t*.23);
+  vec3 drift=vec3(t*.21,t*.15,-t*.23)+vec3(phase,.5*phase,-phase);
   float large=fbm(normal*cellSize+drift);
   vec3 flow=normal*(cellSize*3.2)+3.4*large+drift;
   float roil=fbm(flow);
@@ -113,6 +113,7 @@ export class StellarDisc {
       "longitude",
       "latitude",
       "cellSize",
+      "phase",
     ])
       this.u[name] = gl.getUniformLocation(program, name);
     this.gl = gl;
@@ -123,13 +124,22 @@ export class StellarDisc {
     const color = [1, 3, 5].map(
       (i) => parseInt(n.color.slice(i, i + 2), 16) / 255,
     );
+    const seed = [...n.id].reduce(
+      (x, c) => (Math.imul(31, x) + c.charCodeAt(0)) >>> 0,
+      0,
+    );
+    gl.uniform1f(u.phase, (seed % 1000) / 37);
     gl.uniform3fv(u.tint, color);
     gl.uniform1f(u.longitude, yaw + t * 0.052);
     gl.uniform1f(u.latitude, lat);
     gl.uniform1f(u.clockTime, t);
     gl.uniform1f(
       u.cellSize,
-      n.starType === "giant" ? 3.6 : n.starType === "pulsar" ? 26 : 10,
+      n.starType === "giant"
+        ? 3 + (seed % 24) * 0.08
+        : n.starType === "pulsar"
+          ? 26
+          : 7 + (seed % 71) * 0.09,
     );
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

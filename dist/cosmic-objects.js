@@ -1,3 +1,4 @@
+import { blackHoles, chartStars } from "./discoveries.js";
 import { galaxies } from "./galaxies.js";
 import { stars } from "./stars.js";
 import { fields } from "./fields.js";
@@ -171,6 +172,10 @@ export const fieldIds = fields.map((f) => f.id);
 // The edit link should open the source record, including for objects
 // that are assembled into the map from several different catalogs.
 export function sourceFileFor(record) {
+  if (record.hip) return "bright-stars.js";
+  if (record.category === "black-holes") return "discoveries.js";
+  const host = record.system || at(record.parent)?.system;
+  if (host?.temp) return "measured-systems.js";
   if (Object.hasOwn(COSMIC_CATALOG, record.id)) return "cosmic-catalog.js";
   if (
     (record.body && !record.satellite) ||
@@ -190,10 +195,10 @@ add({
   parent: "milky-way",
   children: ["sol", ...EXOPLANET_SYSTEMS.map((s) => s.id)],
   description:
-    "Travel from the Sun to two planetary systems in our galaxy. Their distances are measured from Earth.",
+    "Explore planetary systems in the Milky Way. Their distances are measured from Earth.",
   facts: [
     ["Home arm", "Orion Spur"],
-    ["Systems in this view", "3"],
+    ["Systems in this view", String(1 + EXOPLANET_SYSTEMS.length)],
   ],
   source: "https://science.nasa.gov/solar-system/solar-system-facts/",
   sourceLabel: "NASA · Solar system facts",
@@ -235,7 +240,32 @@ const solar = {
 for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
   const isSolar = system === solar;
   const starId = isSolar ? "sun" : system.id + "-star";
-  if (!isSolar) {
+  if (system.temp) {
+    add({
+      id: starId,
+      name: system.name,
+      kind: system.starType,
+      starType: "star",
+      color: system.color,
+      parent: system.id,
+      children: [],
+      category: "stars",
+      description: system.description,
+      facts: [
+        ["Distance from Earth", "≈" + system.distanceLy + " light-years"],
+        ["Effective temperature", system.temp + " K"],
+        ["Radius", system.radius + " solar radii"],
+        ["Mass", system.mass + " solar masses"],
+        ["Known planets", String(system.planets.length)],
+        ["Detection method", "Transit"],
+      ],
+      source: system.source,
+      sourceLabel: "NASA Exoplanet Archive · " + system.name,
+      evidence:
+        "Illustrated stellar disk · catalog parameters from the Planetary Systems Composite Data table",
+    });
+    starIds.push(starId);
+  } else if (!isSolar) {
     const isTrappist = system.id === "trappist-1";
     add({
       id: starId,
@@ -334,7 +364,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
         ["Host star", isSolar ? "Sun" : system.name],
       ],
       source: p.source,
-      sourceLabel: "NASA · Planet record",
+      sourceLabel: isSolar ? "NASA · Planet record" : "NASA · Exoplanet record",
       evidence: isSolar
         ? "Textured globe · illustrative lighting"
         : "Measured orbit and size · illustrative surface",
@@ -385,6 +415,96 @@ for (const [id, kind] of [
   ["lmc", "Dwarf irregular galaxy"],
 ])
   at(id).kind = kind;
+export const holeIds = blackHoles.map((h) => h.id);
+for (const hole of blackHoles) {
+  add(hole);
+  at(hole.parent).children.push(hole.id);
+}
+const worldIds = [...objects.values()].filter((o) => o.body).map((o) => o.id);
+add({
+  id: "worlds",
+  name: "Worlds",
+  kind: "Planet atlas",
+  parent: "universe",
+  children: worldIds,
+  description:
+    "Select a world to inspect it. Exoplanets use transit measurements and illustrative surfaces.",
+  source: "https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html",
+  sourceLabel: "NASA Exoplanet Archive · Composite Data",
+  facts: [
+    ["Solar planets", "8"],
+    ["Moons in this view", "1"],
+    ["Exoplanets", String(worldIds.length - 9)],
+  ],
+  evidence:
+    "Illustrations at different scales. Exoplanet surfaces, spins and colors are unknown",
+});
+add({
+  id: "black-holes",
+  name: "Black holes",
+  kind: "EHT observations",
+  parent: "universe",
+  children: holeIds,
+  description:
+    "Two galaxies, two black holes. Select an image to inspect the glowing gas around the shadow.",
+  source: "https://www.eso.org/public/news/eso2208-eht-mw/",
+  sourceLabel: "ESO · Event Horizon Telescope",
+  facts: [
+    ["Instrument", "Event Horizon Telescope"],
+    ["Radio wavelength", "1.3 mm"],
+    ["Observed", "April 2017"],
+  ],
+  evidence:
+    "EHT Collaboration. Reconstructed radio brightness in false color. Images shown at different scales",
+});
+for (const id of ["vega", "fomalhaut"])
+  at(id).evidence =
+    "Stellar illustration with a compressed debris disk. The star is greatly enlarged relative to the dust. Belt colors and brightness are illustrative";
+for (const star of chartStars) {
+  const entry = at(star.id);
+  if (entry.hip) continue;
+  entry.coordinates = star.coordinates;
+  entry.facts = [
+    ...entry.facts,
+    ...star.facts.filter(
+      ([label]) => label.includes("J2000") || label === "Hipparcos ID",
+    ),
+  ];
+  entry.additionalSources = [
+    ...(entry.additionalSources || []),
+    ...star.additionalSources,
+  ];
+}
+add({
+  id: "star-chart",
+  name: "Star chart",
+  kind: "Equatorial coordinates",
+  parent: "universe",
+  children: chartStars.map((s) => s.id),
+  description:
+    "The north and south celestial poles sit at the centers of the two disks. Their rims meet at the celestial equator. Zoom in and drag to separate nearby stars.",
+  facts: [
+    ["Named stars", String(chartStars.length)],
+    ["Coordinates", "J2000.0"],
+    ["Projection", "Azimuthal equidistant"],
+    ["Grid", "2 hours × 30°"],
+  ],
+  source: "https://github.com/astronexus/HYG-Database/blob/main/hyg/README.md",
+  sourceLabel: "HYG v4.0 · David Nash",
+  additionalSources: [
+    [
+      "Catalog extract · CC BY-SA 4.0",
+      "https://creativecommons.org/licenses/by-sa/4.0/",
+    ],
+    [
+      "Reading an equatorial chart",
+      "https://en.wikipedia.org/wiki/Equatorial_coordinate_system",
+    ],
+  ],
+  evidence:
+    "Selected HYG v4.0 data by David Nash · CC BY-SA 4.0. Positions use the J2000 epoch. Flare size approximates apparent brightness. This chart shows the whole sky independent of your location",
+});
+at("universe").children.push("worlds", "black-holes", "star-chart");
 export const defaultChild = (id) =>
   ({
     universe: "local-group",

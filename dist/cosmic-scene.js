@@ -1,3 +1,5 @@
+import { figure, turn, homePose, ringTarget } from "./orientation.js";
+import { drawGrid } from "./polar-sky.js";
 import { icon } from "./icons.js";
 import { groupOf, displayName } from "./object-details.js";
 import { objects } from "./cosmic-objects.js";
@@ -85,8 +87,7 @@ export class CosmicScene {
   center() {
     this.panX = this.panY = this.goalX = this.goalY = 0;
     this.zoom = this.goalZoom = 1;
-    this.yaw = 0.22;
-    this.latitude = 0.09;
+    Object.assign(this, homePose(this.node?.id));
     this.wheelTarget = null;
     this.lastWheel = 0;
     this.zoomState(1);
@@ -151,12 +152,15 @@ export class CosmicScene {
     }
     this.inspecting = false;
     this.hovered = null;
+    this.node = n;
+    this.polar = n.id === "star-chart";
+    this.stage.classList.toggle("polar", this.polar);
+    this.chartPages ??= new Map();
     this.center();
     this.orbits = null;
-    this.node = n;
     this.prepare(n);
     this.glCanvas.hidden = !n.body;
-    this.subjectTarget.classList.toggle("ringed-target", n.id === "saturn");
+
     this.subjectTarget.hidden = !(n.body || n.starType || n.image || n.system);
     this.subjectTarget.setAttribute(
       "aria-label",
@@ -201,6 +205,21 @@ export class CosmicScene {
     this.stage.classList.toggle("flying", !!this.flight);
     this.draw(performance.now());
   }
+  changeSheet(index) {
+    this.chartPages.set(this.node.id, index);
+    this.hovered = null;
+    this.set(this.node);
+    if (!this.reduced.matches) {
+      for (const el of [this.canvas, this.pins])
+        el.animate(
+          [
+            { opacity: 0.3, transform: "scale(.982)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 360, easing: "ease-out" },
+        );
+    }
+  }
   buildPins() {
     this.labelWidthsDirty = true;
     this.pinsById.clear();
@@ -227,12 +246,12 @@ export class CosmicScene {
       label.append(info);
       link.append(label);
       pin.append(link);
-      if (groupOf(obj)) {
+      if (!this.polar && groupOf(obj)) {
         const more = document.createElement("button");
         more.className = "pin-quick";
         more.innerHTML = icon("info");
         more.setAttribute("aria-label", "Info about " + displayName(obj));
-        more.title = "Info about " + displayName(obj);
+
         more.onclick = () => this.showDetails(id);
         pin.append(more);
       }
@@ -267,7 +286,8 @@ export class CosmicScene {
     this.points.clear();
     if (chartFor(n.id)) {
       this.focus = { x: w * 0.5, y: h * 0.46, width: Math.min(w, h * 1.5) };
-      for (const p of projectChart(n.id, w, h)) this.points.set(p.id, p);
+      for (const p of projectChart(n.id, w, h, this.chartPages.get(n.id) || 0))
+        this.points.set(p.id, p);
     } else if (n.system) {
       this.focus = { x: cx, y: cy, width: span * 0.94 };
       this.orbits = null;
@@ -287,8 +307,8 @@ export class CosmicScene {
     } else if (n.body || n.starType) {
       this.focus.width =
         span *
-        (n.id === "saturn"
-          ? 0.37
+        (figure(n.id).outer
+          ? 0.85 / figure(n.id).outer
           : n.starType === "pulsar"
             ? 0.21
             : n.companion
@@ -453,7 +473,10 @@ export class CosmicScene {
         return;
       }
     }
-    this.background.draw(c, w, h, clock, cam, !!chartFor(n.id));
+    if (this.polar) {
+      c.fillStyle = "#02060c";
+      c.fillRect(0, 0, w, h);
+    } else this.background.draw(c, w, h, clock, cam, !!chartFor(n.id));
     if (f?.snapshot && cam.alpha < 1) {
       c.save();
       c.globalAlpha = 1 - cam.alpha;
@@ -468,7 +491,7 @@ export class CosmicScene {
       c.restore();
     }
     const base = this.focus;
-    const drift = this.reduced.matches ? 0 : 1;
+    const drift = this.reduced.matches || this.polar ? 0 : 1;
     const driftX = drift * (Math.sin(clock * 0.16) * 2.2 + this.driftX * 8),
       driftY = drift * (Math.cos(clock * 0.13) * 1.5 + this.driftY * 6);
     const breathe =
@@ -481,7 +504,8 @@ export class CosmicScene {
     this.width = base.width * zoom;
     c.save();
     c.globalAlpha = cam.alpha;
-    if (n.body) this.renderPlanet(c, cam.alpha);
+    if (this.polar) drawGrid(c, w, h, x, y, zoom);
+    else if (n.body) this.renderPlanet(c, cam.alpha);
     else if (n.starType) this.drawStar(c, n, x, y, this.width * 0.5, clock);
     else if (n.image) this.photos.paint(c, n, x, y, this.width, true);
     else if (n.scaleFactor) this.drawExpansion(c, zoom);
@@ -497,7 +521,12 @@ export class CosmicScene {
       point.px = px;
       point.py = py;
       point.size = size;
-      if (chartFor(n.id)) this.drawTarget(c, obj, px, py, size, clock);
+      if (this.polar) {
+        const d =
+          point.width * Math.sqrt(zoom) * (this.hovered === id ? 1.65 : 1);
+        if (px > -d && px < w + d && py > -d && py < h + d)
+          flare(c, px, py, d, obj.color);
+      } else if (chartFor(n.id)) this.drawTarget(c, obj, px, py, size, clock);
       else if (n.system || obj.satellite)
         this.drawOrbiter(c, obj, px, py, size);
       else {
@@ -512,12 +541,14 @@ export class CosmicScene {
     }
     c.restore();
     if (!f) {
-      this.placePins(labels);
+      if (this.polar) this.placeStars(labels, zoom);
+      else this.placePins(labels);
       if (!this.subjectTarget.hidden) {
         const wide = n.companion ? 1.92 : 1;
         const high = n.system ? 0.64 : n.image ? 0.78 : 1;
         const tw = Math.round(this.width * wide),
           th = Math.round(this.width * high);
+        ringTarget(this.subjectTarget, n.id, this.lat, this.roll, tw > 56);
         const style = this.subjectTarget.style;
         style.width = tw + "px";
         style.height = th + "px";
@@ -526,6 +557,10 @@ export class CosmicScene {
     }
   }
   drawTarget(c, obj, x, y, size, t) {
+    if (obj.body) {
+      this.drawOrbiter(c, obj, x, y, size * 1.24);
+      return;
+    }
     if (obj.id === "local-group") {
       for (const [id, dx, dy, s] of [
         ["milky-way", -0.156, -0.09, 0.74],
@@ -586,7 +621,62 @@ export class CosmicScene {
       this.photos.paint(c, obj, x, y, size, large);
     }
   }
+  // The stellar radius is enlarged relative to the debris. Project the
+  // near and far halves separately so a drag moves the belts past the star.
+  debris(c, n, x, y, r, front) {
+    const outer = figure(n.id).outer;
+    const axis = Math.sin(this.lat);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-this.roll);
+    c.scale(r * outer, r * outer * Math.max(0.007, Math.abs(axis)));
+    const grad = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    const bands =
+      n.id === "vega"
+        ? [
+            [0, 0],
+            [0.37, 0],
+            [0.52, 0.22],
+            [0.59, 0.13],
+            [0.74, 0.34],
+            [0.9, 0.14],
+            [1, 0],
+          ]
+        : [
+            [0, 0],
+            [0.38, 0],
+            [0.48, 0.38],
+            [0.54, 0.22],
+            [0.56, 0.03],
+            [0.62, 0.08],
+            [0.67, 0.43],
+            [0.72, 0.05],
+            [0.835, 0.02],
+            [0.875, 0.48],
+            [0.91, 0.76],
+            [0.955, 0.21],
+            [1, 0],
+          ];
+    for (const [s, a] of bands)
+      grad.addColorStop(
+        s,
+        "rgba(" +
+          (n.id === "vega" ? "200,223,255" : "255,185,126") +
+          "," +
+          a +
+          ")",
+      );
+    c.fillStyle = grad;
+    c.fillRect(-1, axis >= 0 === front ? 0 : -1, 2, 1);
+    c.restore();
+  }
   drawStar(c, n, x, y, r, t) {
+    const dusty = n.id === "fomalhaut" || n.id === "vega";
+    if (dusty) this.debris(c, n, x, y, r, false);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-this.roll);
+    c.translate(-x, -y);
     const pulse = n.starType === "variable" ? 1 + 0.044 * Math.sin(t * 1.6) : 1;
     r *= pulse;
     glow(c, x, y, r * 2.75, n.color, 0.47, 0.24);
@@ -611,7 +701,7 @@ export class CosmicScene {
       }
       c.restore();
     }
-    if (!this.star?.draw(c, n, x, y, r, t, this.yaw, this.latitude)) {
+    if (!this.star?.draw(c, n, x, y, r, t, this.yaw, this.lat)) {
       c.save();
       c.beginPath();
       c.arc(x, y, r, 0, TAU);
@@ -632,6 +722,8 @@ export class CosmicScene {
       }
       c.restore();
     }
+    c.restore();
+    if (dusty) this.debris(c, n, x, y, r, true);
     if (n.companion) {
       const a = t * 0.08 + 0.28;
       const px = x + r * 1.66 * Math.cos(a),
@@ -659,9 +751,11 @@ export class CosmicScene {
         this.x,
         this.y,
         this.width / 2,
-        this.yaw + this.clock * 0.022,
-        this.latitude,
+        this.yaw +
+          this.clock * 0.022 * (this.node.body.rotationHours < 0 ? -1 : 1),
+        this.lat,
         alpha,
+        this.roll,
       );
     } else glow(c, this.x, this.y, this.width * 0.36, this.node.body.color);
   }
@@ -741,6 +835,48 @@ export class CosmicScene {
     c.font = "13px Geist, sans-serif";
     c.fillText(f.toFixed(2) + " × spacing", x, y - 24);
   }
+  placeStars(items, zoom) {
+    const occupied = [];
+    for (const { id, x, y } of items) {
+      const el = this.pinsById.get(id);
+      const visible = x >= 0 && y >= 0 && x <= this.w && y <= this.h;
+      if (el.hidden === visible) el.hidden = !visible;
+      if (!visible) continue;
+      const point = this.points.get(id);
+      const d = clamp(point.separation * zoom, 4, 44);
+      const style = el.style;
+      const box = Math.floor(d);
+      if (el.size !== box) {
+        el.size = box;
+        style.width = style.height = box + "px";
+      }
+      style.transform =
+        "translate3d(" +
+        (x - box * 0.5).toFixed(1) +
+        "px," +
+        (y - box * 0.5).toFixed(1) +
+        "px,0)";
+      const half = objects.get(id).name.length * 3.35 + 4;
+      const show =
+        x > half + 4 &&
+        x < this.w - half - 4 &&
+        y > 124 &&
+        y < this.h - 184 &&
+        occupied.length < (this.w < 600 ? 9 : 20) &&
+        !occupied.some(
+          (u) =>
+            Math.abs(y - u.y) < 32 && Math.abs(x - u.x) < half + u.half + 8,
+        ) &&
+        !items.some(
+          (p) =>
+            p.id !== id &&
+            Math.abs(p.x - x) < half + 3 &&
+            Math.abs(p.y - y - 14) < 10,
+        );
+      if (show) occupied.push({ x, y, half });
+      el.classList.toggle("named", show);
+    }
+  }
   placePins(items) {
     const used = [],
       small = this.w < 600;
@@ -770,23 +906,26 @@ export class CosmicScene {
       const target = chartFor(this.node.id);
       const d = clamp(
         size * (target ? 0.66 : 1),
-        small ? 32 : 38,
+        small ? 44 : 46,
         this.w * 0.247,
       );
-      const dy = target
-        ? Math.max(
-            small ? 16 : 20,
-            size *
-              (n.starType
-                ? 0.34
-                : n.system
-                  ? 0.335
-                  : n.id === "sombrero" || n.id === "sculptor"
-                    ? 0.159
-                    : 0.285) +
-              (small ? 3 : 6),
-          )
-        : Math.max(19, d * 0.54 + 6);
+      const dy =
+        target && n.body
+          ? Math.min(34, size * 0.36) + (small ? 12 : 16)
+          : target
+            ? Math.max(
+                small ? 16 : 20,
+                size *
+                  (n.starType
+                    ? 0.34
+                    : n.system
+                      ? 0.335
+                      : n.id === "sombrero" || n.id === "sculptor"
+                        ? 0.159
+                        : 0.285) +
+                  (small ? 3 : 6),
+              )
+            : Math.max(19, d * 0.54 + 6);
       const fitX = (center) => clamp(center - w / 2, 6, this.w - w - 6);
       let left = fitX(x),
         labelY = y + dy;
@@ -876,7 +1015,8 @@ export class CosmicScene {
       chosen;
     for (const [id, p] of this.points) {
       const distance = Math.hypot(p.px - px, p.py - py);
-      const score = 1 - distance / Math.max(37, p.size * 0.52);
+      const score =
+        1 - distance / (this.polar ? 21 : Math.max(37, p.size * 0.52));
       if (score > hit) {
         hit = score;
         chosen = id;
@@ -895,12 +1035,18 @@ export class CosmicScene {
     const root = this.node.id === "universe",
       inspection = this.inspecting;
     const before = this.goalZoom;
-    const limit = inspection
-      ? 6
-      : (!this.node.body && this.node.children.length) || chartFor(this.node.id)
-        ? 1.85
-        : 3.5;
-    this.goalZoom = clamp(before * factor, inspection || root ? 1 : 0.6, limit);
+    const limit =
+      inspection || this.polar
+        ? 6
+        : (!this.node.body && this.node.children.length) ||
+            chartFor(this.node.id)
+          ? 1.85
+          : 3.5;
+    this.goalZoom = clamp(
+      before * factor,
+      inspection || root || this.polar ? 1 : 0.6,
+      limit,
+    );
     this.zoomState(this.goalZoom, limit);
     const ratio = this.goalZoom / before;
     if (!this.node.body && !this.node.starType) {
@@ -916,9 +1062,9 @@ export class CosmicScene {
         this.h * 2.5,
       );
     }
-    if ((root || inspection) && this.goalZoom === 1 && before > 1)
+    if ((root || inspection || this.polar) && this.goalZoom === 1 && before > 1)
       this.goalX = this.goalY = 0;
-    if (inspection || !cross) return;
+    if (inspection || this.polar || !cross) return;
     const now = performance.now();
     if (inward && (now - this.lastWheel > 330 || !this.wheelTarget))
       this.wheelTarget = this.nearest(px, py) || this.hovered;
@@ -997,8 +1143,8 @@ export class CosmicScene {
       const dx = e.clientX - prev[0],
         dy = e.clientY - prev[1];
       if (this.node.body || this.node.starType) {
-        this.yaw += dx * 0.008;
-        this.latitude = clamp(this.latitude + dy * 0.005, -1.25, 1.25);
+        const scale = 1 / Math.max(90, this.width / 2);
+        Object.assign(this, turn(this, dx * scale, dy * scale));
       } else {
         const bound = Math.max(0.54, this.zoom * 0.53);
         this.panX = this.goalX = clamp(

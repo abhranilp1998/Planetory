@@ -9,10 +9,17 @@ import {
   fieldIds,
 } from "./cosmic-objects.js";
 import { ObjectInfo } from "./object-info.js";
+import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
 import { infoLabel, groupOf, displayName } from "./object-details.js";
 import { CosmicScene } from "./cosmic-scene.js";
-import { chartFor, measure, shortName } from "./sky-layout.js";
+import {
+  chartFor,
+  measure,
+  shortName,
+  pageCount,
+  batchSize,
+} from "./sky-layout.js";
 import { SolarTelemetry } from "./solar-telemetry.js";
 import { applyIcons, icon } from "./icons.js";
 
@@ -63,6 +70,16 @@ const scene = new CosmicScene(
 let tour = null,
   tourFrame = 0;
 const routes = {
+  "star-chart": [
+    "polaris",
+    "vega",
+    "rigel",
+    "antares",
+    "sirius",
+    "betelgeuse",
+    "fomalhaut",
+  ],
+  "black-holes": ["milky-way", "galactic-center", "sgr-a", "m87", "m87-star"],
   universe: [
     "whirlpool",
     "sombrero",
@@ -116,6 +133,7 @@ const routes = {
   ],
 };
 applyIcons();
+installPreviews(showObject);
 setupFeedback(() => {
   endTour();
   info.close(true);
@@ -149,6 +167,19 @@ function go(id) {
 function travel(direction, target) {
   if (!current) return;
   endTour();
+  if (
+    current.id === "star-chart" &&
+    !target &&
+    (direction > 0 || scene.goalZoom > 1)
+  ) {
+    scene.changeZoom(
+      direction > 0 ? 1.6 : 1 / 1.6,
+      undefined,
+      undefined,
+      false,
+    );
+    return;
+  }
   const id =
     direction > 0
       ? target || preferred(current.id)
@@ -159,6 +190,11 @@ function travel(direction, target) {
 }
 function labelFor(n) {
   if (n.scaleFactor) return "Model";
+  if (
+    ["worlds", "black-holes", "star-chart"].includes(n.id) ||
+    n.category === "black-holes"
+  )
+    return n.name;
   if (n.body) return n.name;
   if (n.starType)
     return n.id !== "sun" && objects.get(n.parent)?.system
@@ -184,6 +220,12 @@ function labelFor(n) {
   );
 }
 function channel(n) {
+  if (
+    ["worlds", "black-holes", "star-chart"].includes(n.id) ||
+    n.category === "black-holes" ||
+    ["worlds", "star-chart"].includes(origins.get(n.id))
+  )
+    return "universe";
   if (n.scaleFactor) return "lambda-cdm";
   if (n.body || n.system || n.id === "solar-neighborhood")
     return "solar-neighborhood";
@@ -201,7 +243,12 @@ function navigation(n) {
   const crumbs = $("#ancestry");
   crumbs.replaceChildren();
   if (!chartFor(n.id) && !n.scaleFactor) {
-    const short = path.length > 4 ? [path[0], ...path.slice(-3)] : path;
+    const chart = origins.get(n.id);
+    const short = ["worlds", "black-holes", "star-chart"].includes(chart)
+      ? [path[0], objects.get(chart), n]
+      : path.length > 4
+        ? [path[0], ...path.slice(-3)]
+        : path;
     for (const item of short)
       crumbs.append(
         item === n
@@ -239,6 +286,7 @@ function navigation(n) {
       active.offsetLeft - rail.clientWidth / 2 + active.offsetWidth / 2;
 }
 function relatedTo(n) {
+  if (n.category === "black-holes") return objects.get("black-holes").children;
   if (n.category === "stars") return starIds;
   if (n.category === "galaxies") return galaxyIds;
   if (n.category === "fields") return fieldIds;
@@ -253,6 +301,40 @@ function sibling(step) {
   const i = related.indexOf(current.id);
   if (i >= 0) go(related[(i + step + related.length) % related.length]);
 }
+function refreshSheets(n) {
+  const count = pageCount(n.id);
+  const page = scene.chartPages.get(n.id) || 0;
+  $("#sheets").hidden = count < 2;
+  $("#sheets").classList.toggle("alongside", n.id === "worlds");
+  $("#sheet-count").textContent = page + 1 + " / " + count;
+  $("#collections").hidden = ![
+    "universe",
+    "worlds",
+    "black-holes",
+    "star-chart",
+  ].includes(n.id);
+  for (const a of $("#collections").children) {
+    if (a.hash === "#" + n.id) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+}
+function changeSheet(delta) {
+  const id = current.id,
+    count = pageCount(id);
+  if (count < 2) return;
+  info.close(true);
+  const next = ((scene.chartPages.get(id) || 0) + count + delta) % count;
+  scene.changeSheet(next);
+  refreshSheets(current);
+  $("#sky-status").textContent =
+    current.name +
+    " · " +
+    (next * batchSize + 1) +
+    " to " +
+    Math.min(chartFor(id).length, (next + 1) * batchSize);
+}
+$("#sheet-next").onclick = () => changeSheet(1);
+$("#sheet-back").onclick = () => changeSheet(-1);
 function paintRoute(n) {
   const previous = current;
   current = n;
@@ -263,20 +345,42 @@ function paintRoute(n) {
     chartFor(previous.id).some(([id]) => id === n.id)
   )
     origins.set(n.id, previous.id);
+  else if (
+    previous &&
+    !chartFor(n.id) &&
+    origins.has(previous.id) &&
+    chartFor(origins.get(previous.id))?.some(([id]) => id === n.id)
+  )
+    origins.set(n.id, origins.get(previous.id));
   else origins.delete(n.id);
+  const origin = origins.get(n.id);
+  if (origin && pageCount(origin) > 1) {
+    const index = chartFor(origin).findIndex(([id]) => id === n.id);
+    if (index >= 0) scene.chartPages.set(origin, Math.floor(index / batchSize));
+  }
   if (previous?.scaleFactor && n.scaleFactor)
     scene.epoch = Number($("#epoch").value);
   else scene.epoch = 1;
   scene.set(n);
   navigation(n);
+  refreshSheets(n);
   const chart = Boolean(chartFor(n.id)),
     dest = preferred(n.id);
   const intro = {
     universe: "13.8 billion years",
     galaxies: galaxyIds.length + " destinations",
-    stars: "Inside the Milky Way",
+    stars: starIds.length + " stars · Milky Way",
+    worlds: objects.get("worlds").children.length - 1 + " planets · 1 moon",
+    "black-holes": "Event Horizon Telescope",
+    "star-chart":
+      objects.get("star-chart").children.length + " bright stars · J2000",
     fields: "Hubble & Webb",
-    "solar-neighborhood": "20 planets · 3 systems",
+    "solar-neighborhood":
+      objects.get("worlds").children.length -
+      1 +
+      " planets · " +
+      objects.get("solar-neighborhood").children.length +
+      " systems",
     "local-group": "Our galactic neighborhood",
   };
   document.title = n.name + " · Deep Sky · Orbital Atlas";
@@ -327,7 +431,7 @@ function paintRoute(n) {
   const credit = $("#credits");
   credit.replaceChildren();
   const medium =
-    n.medium ||
+    (n.id === "star-chart" ? "HYG · J2000" : n.medium) ||
     (n.scaleFactor
       ? "Expansion model"
       : n.starType
@@ -337,7 +441,13 @@ function paintRoute(n) {
           : n.system
             ? "UTC orbit model"
             : "Schematic map");
-  const button = make("button", "", medium + " · Credits");
+  const button = make(
+    "button",
+    "",
+    (n.category === "black-holes" || n.id === "black-holes"
+      ? "EHT Collaboration"
+      : medium) + " · Credits",
+  );
   button.onclick = () => showPanel("credits");
   credit.append(button);
   $("#sky-status").textContent = "Viewing " + n.name;
@@ -418,7 +528,10 @@ function inspect(enabled) {
 function beginTour() {
   info.close(true);
   if (!routes[current.id]) return;
-  tour = { route: routes[current.id], i: 0, paused: false };
+  const route = ["stars", "worlds", "solar-neighborhood"].includes(current.id)
+    ? [...scene.points.keys()]
+    : routes[current.id];
+  tour = { route, i: 0, paused: false };
   app.classList.add("touring");
   scene.touring = true;
   tourStep(0);
@@ -540,7 +653,11 @@ function showPanel(kind) {
 }
 function creditsFor(n) {
   const fragment = document.createDocumentFragment();
-  const ids = new Set([n.id, ...scene.points.keys(), "jades", "veil"]);
+  const ids = new Set(
+    n.id === "star-chart"
+      ? []
+      : [n.id, ...scene.points.keys(), "jades", "veil"],
+  );
   if (ids.has("local-group"))
     for (const id of objects.get("local-group").children) ids.add(id);
   for (const id of ids) {
@@ -555,6 +672,14 @@ function creditsFor(n) {
   }
   fragment.append(
     sources([
+      [
+        "HYG v4.0 star data · David Nash",
+        "https://www.astronexus.com/projects/hyg",
+      ],
+      [
+        "Selected and rounded under CC BY-SA 4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/",
+      ],
       ["Planet textures and attribution", "./assets/textures/credits.html"],
       [
         "Creative Commons Attribution 4.0",
@@ -583,8 +708,10 @@ function renderPanel() {
       make(
         "p",
         "",
-        n.evidence +
-          ". The atlas overlays and resizes telescope images for navigation. The background combines the JADES field and the Veil Nebula. For individual observations, Full image opens the original framing.",
+        n.id === "star-chart"
+          ? n.evidence + "."
+          : n.evidence +
+              ". The atlas overlays and resizes telescope images for navigation. The background combines the JADES field and the Veil Nebula. For individual observations, Full image opens the original framing.",
       ),
       creditsFor(n),
     );
@@ -733,7 +860,8 @@ document.addEventListener("keydown", (e) => {
     const step = e.key === "ArrowRight" ? 1 : -1;
     if (tour) {
       if (tour.i + step >= 0) tourStep(step);
-    } else sibling(step);
+    } else if (pageCount(current.id) > 1) changeSheet(step);
+    else sibling(step);
   }
 });
 const telemetry = new SolarTelemetry(() => {

@@ -1,4 +1,5 @@
 // Reference data is bundled so that the simulation works without a network request.
+import { moreSystems } from "./discoveries.js";
 export const SOURCES = {
   orbits: "https://ssd.jpl.nasa.gov/planets/approx_pos.html",
   facts: "https://nssdc.gsfc.nasa.gov/planetary/factsheet/",
@@ -596,6 +597,7 @@ export const EXOPLANET_SYSTEMS = [
       ),
     ],
   },
+  ...moreSystems,
 ];
 
 export function exoplanetPosition(body, date = Date.now()) {

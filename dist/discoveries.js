@@ -1,0 +1,261 @@
+import measurements from "./measured-systems.js";
+import starData from "./bright-stars.js";
+
+const descriptions = {
+  "TOI-700":
+    "This cool red dwarf hosts four transiting worlds. Planet e orbits between c and d despite its later discovery.",
+  "HD 110067":
+    "The six known planets form a resonant chain. The innermost circles its star about six times for each orbit of the outermost.",
+  "Kepler-444":
+    "Five planets smaller than Earth orbit this star. Even the slowest completes a circuit in under ten days.",
+  "Kepler-102":
+    "The five known worlds all orbit within about 0.17 AU. The smallest are closer in size to Mercury than Earth.",
+  "K2-138":
+    "Five inner worlds have successive periods close to a three-to-two ratio. A wider gap separates the outer planet g.",
+  "Kepler-62":
+    "Three inner planets circle in less than 20 days. The outer two take about 122 and 267 days.",
+  "Kepler-32":
+    "This red dwarf’s innermost known planet completes an orbit in less than 18 hours.",
+  "Kepler-18":
+    "Planet c takes about half as long to orbit as planet d. Both are much larger than the inner planet b.",
+  "Kepler-11":
+    "The first five planets orbit closer to their star than Mercury does to the Sun. Planet g takes about 118 days to orbit.",
+  "Kepler-90":
+    "Also called KOI-351, this star has eight confirmed planets. The last to be identified, i, is third in orbital order.",
+  "Kepler-33":
+    "Five worlds transit a star nearly twice the Sun’s radius. Their years range from under six days to just over forty.",
+  "Kepler-223":
+    "Four planets form a chain with orbital periods close to the ratio 3 to 4 to 6 to 8.",
+};
+
+export const moreSystems = measurements.map(
+  ([host, distanceLy, temp, radius, mass, rows]) => {
+    const name = host === "KOI-351" ? "Kepler-90" : host;
+    const id = name.toLowerCase().replaceAll(" ", "-");
+    const source =
+      "https://exoplanetarchive.ipac.caltech.edu/overview/" +
+      encodeURIComponent(host);
+    const starType =
+      temp <= 3900
+        ? "Red dwarf"
+        : temp < 5300
+          ? "Cool host star"
+          : temp < 6000
+            ? "Sun-like temperature"
+            : "Warm host star";
+    const planets = rows.map(
+      (
+        [letter, periodDays, distanceAU, radiusEarth, transitJD, year],
+        index,
+      ) => {
+        const color =
+          radiusEarth > 3
+            ? ["#92bcd5", "#bfa9e0", "#a5cfcc"][index % 3]
+            : [
+                "#e3a07a",
+                "#d5ae84",
+                "#ccb9a8",
+                "#a7b8c2",
+                "#e7be9f",
+                "#95b6bd",
+              ][index % 6];
+        return {
+          id: id + "-" + letter,
+          name: name + " " + letter,
+          letter,
+          color,
+          periodDays,
+          distanceAU,
+          radiusEarth,
+          transitJD,
+          diameterKm: Math.round(12742 * radiusEarth),
+          year,
+          source:
+            "https://exoplanetarchive.ipac.caltech.edu/overview/" +
+            encodeURIComponent(
+              (host === "KOI-351" && letter === "i" ? name : host) +
+                " " +
+                letter,
+            ),
+          description:
+            "A transit reveals a planet about " +
+            Number(radiusEarth.toFixed(2)) +
+            " times Earth’s radius. Its year lasts " +
+            Number(periodDays.toFixed(2)) +
+            " Earth days. Surface appearance is illustrative.",
+        };
+      },
+    );
+    return {
+      name,
+      id,
+      distanceLy,
+      starType,
+      source,
+      planets,
+      temp,
+      radius,
+      mass,
+      color:
+        temp < 4000
+          ? "#ffad7e"
+          : temp < 5300
+            ? "#ffcf98"
+            : temp < 6000
+              ? "#fff0ce"
+              : "#fff5ed",
+      description: descriptions[name],
+    };
+  },
+);
+
+// Preserve the detailed profiles for seven stars already in the atlas.
+export const chartStars = starData.map(
+  ([name, hip, con, spectrum, ly, mag, ci, ra, dec]) => {
+    const id = name.toLowerCase().replaceAll(" ", "-");
+    const color =
+      ci < -0.15
+        ? "#a8c8ff"
+        : ci < 0.05
+          ? "#ccdcff"
+          : ci < 0.35
+            ? "#ecf1ff"
+            : ci < 0.7
+              ? "#fff4df"
+              : ci < 1.1
+                ? "#ffdbac"
+                : ci < 1.5
+                  ? "#ffbf8b"
+                  : "#ffa679";
+    const type = /I[ab]|III|II(?!I)/.test(spectrum) ? "giant" : "star";
+    return {
+      id,
+      name,
+      kind: spectrum + " star",
+      starType: type,
+      color,
+      hip,
+      coordinates: { ra, dec, mag },
+      description:
+        name +
+        " is about " +
+        ly.toLocaleString("en-US") +
+        " light-years from Earth. Its catalogued visual magnitude is " +
+        mag +
+        ". " +
+        (ci < 0
+          ? "Its light is especially strong in the blue part of the spectrum."
+          : ci > 1
+            ? "Its high color index gives it a warm hue."
+            : "It is one of the brighter named stars in Earth’s sky."),
+      facts: [
+        [
+          "Distance from Earth",
+          "≈" + ly.toLocaleString("en-US") + " light-years",
+        ],
+        ["Spectral type", spectrum],
+        ["Apparent magnitude", String(mag)],
+        ["Color index (B−V)", String(ci)],
+        ["Constellation (IAU)", con],
+        ["Right ascension (J2000)", ra + " h"],
+        ["Declination (J2000)", dec + "°"],
+        ["Hipparcos ID", "HIP " + hip],
+      ],
+      source: "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + hip,
+      sourceLabel: "SIMBAD · HIP " + hip,
+      additionalSources: [
+        [
+          "HYG v4.0 · David Nash",
+          "https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT",
+        ],
+        [
+          "Catalog extract · CC BY-SA 4.0",
+          "https://creativecommons.org/licenses/by-sa/4.0/",
+        ],
+      ],
+      credit:
+        "Selected and rounded HYG v4.0 data by David Nash · CC BY-SA 4.0. Star colors approximate the catalog color index.",
+    };
+  },
+);
+
+export const blackHoles = [
+  {
+    id: "sgr-a",
+    name: "Sagittarius A*",
+    parent: "galactic-center",
+    mass: 4,
+    size: 52,
+    host: "Milky Way",
+    distance: "≈27,000 light-years",
+    year: 2022,
+    description:
+      "At the center of the Milky Way, glowing plasma surrounds a dark shadow. The gas changes in minutes, so the EHT combined many reconstructions.",
+    imageSource: "https://www.eso.org/public/images/eso2208-eht-mwa/",
+    source: "https://www.eso.org/public/news/eso2208-eht-mw/",
+  },
+  {
+    id: "m87-star",
+    name: "M87*",
+    parent: "m87",
+    mass: 6500,
+    size: 42,
+    host: "Messier 87",
+    distance: "≈55 million light-years",
+    year: 2019,
+    description:
+      "The first black hole imaged by the EHT powers a jet in the Virgo Cluster. Its shadow looks nearly as large as our own galaxy’s from Earth.",
+    imageSource: "https://www.eso.org/public/images/eso1907a/",
+    source: "https://www.eso.org/public/news/eso1907/",
+  },
+].map((n) => ({
+  ...n,
+  category: "black-holes",
+  kind: "Supermassive black hole",
+  children: [],
+  image: "./assets/deep-sky/" + n.id + ".jpg",
+  thumb: "./assets/deep-sky/" + n.id + ".jpg",
+  medium: "EHT · radio observation",
+  credit: "EHT Collaboration",
+  sourceLabel: "ESO · Event Horizon Telescope",
+  evidence:
+    "Reconstructed from April 2017 radio observations at 1.3 mm. Orange encodes brightness. The shadow is larger than the event horizon",
+  facts: [
+    ["Distance from Earth", n.distance],
+    ["Mass", n.mass === 4 ? "≈4 million Suns" : "≈6.5 billion Suns"],
+    ["Host galaxy", n.host],
+    ["Ring diameter", "≈" + n.size + " microarcseconds"],
+    ["Observed", "April 2017"],
+    ["Image released", String(n.year)],
+    ["Wavelength", "1.3 mm"],
+  ],
+  additionalSources: [
+    [
+      "EHT · Ring measurement",
+      n.id === "sgr-a"
+        ? "https://arxiv.org/abs/2311.08680"
+        : "https://arxiv.org/abs/1906.11238",
+    ],
+    [
+      "Image license · CC BY 4.0",
+      "https://creativecommons.org/licenses/by/4.0/",
+    ],
+    [
+      "NASA · Black hole anatomy",
+      "https://science.nasa.gov/universe/black-holes/anatomy/",
+    ],
+  ],
+}));
+
+export const brightStars = chartStars.filter(
+  (s) =>
+    ![
+      "polaris",
+      "sirius",
+      "rigel",
+      "betelgeuse",
+      "antares",
+      "vega",
+      "fomalhaut",
+    ].includes(s.id),
+);

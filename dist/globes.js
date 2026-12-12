@@ -1,3 +1,5 @@
+import { figure } from "./orientation.js";
+import { dustRings, imaginedSurface } from "./materials.js";
 const base = "./assets/textures/";
 const vertex = `
 attribute vec2 position;
@@ -14,40 +16,54 @@ varying vec2 point;
 uniform sampler2D surface, clouds, night, ring;
 uniform float longitude, latitude, time, opacity, hasClouds, hasNight, hasRing;
 uniform int kind;
+uniform float roll, shape;
+uniform vec2 radii;
 uniform vec3 tint;
 const float PI = 3.14159265359;
 void main() {
+  // Intersect a view ray with an oblate spheroid and its equatorial
+  // plane. Both use exactly the same basis, even across an edge-on pass.
   vec2 p=point;
-  float d=dot(p,p), z=sqrt(max(0.,1.-d));
-  float tilt=.24;
-  vec2 rp=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p;
-  float ringR=length(vec2(rp.x,rp.y/.32));
-  float ringDepth=-rp.y*2.96;
-  vec4 ringColor=vec4(0.);
-  if(kind==3 && hasRing>.5 && ringR>1.23 && ringR<2.26 && (d>1. || ringDepth>z)) {
-    vec4 rings=texture2D(ring,vec2((ringR-1.23)/1.03,.5));
-    vec3 lit=rings.rgb*(.78+.22*smoothstep(-1.5,1.,-rp.x));
-    ringColor=vec4(lit,rings.a);
-    if(d>1.){gl_FragColor=vec4(lit,rings.a*opacity);return;}
-  }
+  float a=cos(roll), b=sin(roll), s=sin(latitude), c=cos(latitude);
+  vec2 xy=mat2(a,-b,b,a)*p;
+  vec3 axis=vec3(-b*c,a*c,s);
+  float w=1.+shape*s*s;
+  float det=w*(1.-xy.x*xy.x)-(1.+shape)*xy.y*xy.y;
+  float z=(sqrt(max(0.,det))-shape*s*c*xy.y)/w;
+  float opening=abs(s)<.002 ? (s<0.?-.002:.002) : s;
+  float ringDepth=-c*xy.y/opening;
+  float ringR=length(vec2(xy.x,xy.y/opening));
   vec3 light=normalize(vec3(-.68,.57,.41));
-  if(d>1.){
+  float incidence=dot(light,axis);
+  vec4 ringColor=vec4(0.);
+  if(hasRing>.5 && ringR>radii.x && ringR<radii.y && (det<0. || ringDepth>z)) {
+    vec4 rings=texture2D(ring,vec2((ringR-radii.x)/(radii.y-radii.x),.5));
+    vec3 pos=vec3(p,ringDepth);
+    float u=max(0.,-dot(pos,light)/(1.+shape*incidence*incidence));
+    vec3 nearPt=pos+light*u;
+    float shade=smoothstep(.96,1.04,dot(nearPt,nearPt)+shape*pow(abs(dot(nearPt,axis)),2.));
+    vec3 lit=rings.rgb*(.22+.83*shade)*(.85+.15*abs(incidence));
+    ringColor=vec4(lit,rings.a);
+    if(det<0.){gl_FragColor=vec4(lit,rings.a*opacity);return;}
+  }
+  float d=dot(p,p);
+  if(det<0.){
     float edge=sqrt(d)-1.;
     if(kind==4 && edge<.75){
-      gl_FragColor=vec4(1.,.51,.14,.46*exp(-edge*5.)*(1.-smoothstep(.58,.75,edge))*opacity); return;
+      gl_FragColor=vec4(tint,.46*exp(-edge*5.)*(1.-smoothstep(.58,.75,edge))*opacity); return;
     }
     if(kind!=1 || edge>.065)discard;
     float facing=.18+.82*max(dot(normalize(p),normalize(light.xy)),0.);
     gl_FragColor=vec4(.24,.57,1.,.47*exp(-edge*87.)*facing*opacity);return;
   }
-  vec3 n=vec3(p,z);
-  float s=sin(latitude),c=cos(latitude);
-  vec3 geo=vec3(n.x,c*n.y+s*n.z,c*n.z-s*n.y);
+  vec3 pos=vec3(p,z);
+  vec3 n=normalize(pos+shape*dot(pos,axis)*axis);
+  vec3 geo=normalize(vec3(xy.x,(c*xy.y+s*z)*sqrt(1.+shape),c*z-s*xy.y));
   vec2 uv=vec2(fract(.5+(atan(geo.x,geo.z)+longitude)/(2.*PI)),.5-asin(clamp(geo.y,-1.,1.))/PI);
   vec3 map=texture2D(surface,uv).rgb;
   vec3 col=map;
   float sun=dot(n,light), diffuse=max(0.,sun);
-  float limb=pow(1.-z,3.6);
+  float limb=pow(max(0.,1.-n.z),3.6);
   if(kind==1){
     float cloud=texture2D(clouds,vec2(fract(uv.x+time),uv.y)).r*hasClouds;
     cloud=smoothstep(.055,.93,cloud);
@@ -57,13 +73,22 @@ void main() {
     col+=vec3(.11,.36,.72)*pow(1.-z,2.9)*(.12+.88*smoothstep(-.2,.65,sun));
     col+=vec3(.38,.63,1.)*limb*smoothstep(-.2,.7,sun)*.53;
   }else if(kind==4){
-    col=map*vec3(1.32,1.04,.78)+vec3(.15,.035,.006);
+    col=tint*(.32+map.r*.87+map.g*.47);
   }else {
-    if(kind==5){float lum=dot(map,vec3(.27,.55,.18)); col=tint*(.5+1.02*lum);}
+
     col*=.047+1.18*pow(diffuse,.58);
     col+=tint*limb*.085*smoothstep(-.2,.75,sun);
   }
-  if(kind==3)col=mix(col,ringColor.rgb,ringColor.a);
+  if(hasRing>.5){
+    if(abs(incidence)>.002 && diffuse>0.){
+      float u=-dot(pos,axis)/incidence;
+      float r=length(pos+light*u);
+      if(u>0. && r>radii.x && r<radii.y){
+        col*=1.-.58*texture2D(ring,vec2((r-radii.x)/(radii.y-radii.x),.5)).a;
+      }
+    }
+    col=mix(col,ringColor.rgb,ringColor.a);
+  }
   gl_FragColor=vec4(col,opacity);
 }`;
 const rgb = (hex) =>
@@ -123,7 +148,7 @@ export class Globes {
       gl.enableVertexAttribArray(p);
       gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
       this.u = {};
-      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint".split(
+      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii".split(
         " ",
       ))
         this.u[key] = gl.getUniformLocation(program, key);
@@ -165,7 +190,11 @@ export class Globes {
     if (this.maps.has(key)) return this.maps.get(key);
     const img = this.image(key),
       gl = this.gl;
-    if (!img.complete || !img.naturalWidth) return null;
+    if (
+      !(img instanceof HTMLCanvasElement) &&
+      (!img.complete || !img.naturalWidth)
+    )
+      return null;
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -202,13 +231,29 @@ export class Globes {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
-  render(ctx, body, x, y, r, lon, lat, alpha = 1) {
+  render(ctx, body, x, y, r, lon, lat, alpha = 1, roll = 0) {
     if (alpha < 0.005 || r < 0.65) return;
     const gl = this.gl,
       id = body.id,
       isExo = !!body.letter,
-      map = isExo ? "mars" : id,
+      map = id,
       large = r > 28;
+    const { outer, inner, q } = figure(id);
+    const rings = id + "-ring";
+    if (large && outer && id !== "saturn" && !this.images.has(rings))
+      this.images.set(rings, dustRings(id));
+    if (large && isExo && !this.images.has(id)) {
+      // Limit generated bitmaps and GPU resources when browsing many planets.
+      this.generated ??= [];
+      if (this.generated.length >= 5) {
+        const old = this.generated.shift();
+        if (this.maps.has(old)) gl?.deleteTexture(this.maps.get(old));
+        this.images.delete(old);
+        this.maps.delete(old);
+      }
+      this.generated.push(id);
+      this.images.set(id, imaginedSurface(body));
+    }
     const tex = gl && (large || id === "sun") ? this.texture(map) : null;
     if (!gl && large && id !== "sun") {
       if (!this.softwareLoad)
@@ -219,17 +264,19 @@ export class Globes {
         this.image(map),
         id === "earth" && this.image("earth-clouds"),
         id === "earth" && this.image("earth-night"),
-        id === "saturn" && this.image("saturn-ring"),
+        outer && this.image(rings),
       ];
-      if (this.software?.draw(ctx, body, [x, y, r, lon, lat, alpha], maps))
+      if (
+        this.software?.draw(ctx, body, [x, y, r, lon, lat, alpha, roll], maps)
+      )
         return;
     }
     if (!tex) {
       const key = id === "earth" && large ? "earth-poster" : "thumbs/" + map;
-      const img = this.image(key);
+      const img = !isExo && this.image(key);
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (img.complete && img.naturalWidth && !isExo) {
+      if (img && img.complete && img.naturalWidth) {
         const extent =
           (id === "saturn" ? 2.32 : id === "earth" && large ? 1.055 : 1.1) * r;
         ctx.drawImage(img, x - extent, y - extent, extent * 2, extent * 2);
@@ -268,7 +315,7 @@ export class Globes {
       tex,
       kind === 1 && this.texture("earth-clouds"),
       kind === 1 && this.texture("earth-night"),
-      kind === 3 && this.texture("saturn-ring"),
+      outer && this.texture(rings),
     ];
     textures.forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -279,7 +326,10 @@ export class Globes {
     gl.uniform1f(u.hasRing, +!!textures[3]);
     gl.uniform2f(u.center, (x / this.w) * 2 - 1, 1 - (y / this.h) * 2);
     gl.uniform2f(u.scale, (r / this.w) * 2, (r / this.h) * 2);
-    gl.uniform1f(u.extent, kind === 3 ? 2.32 : kind === 4 ? 1.76 : 1.075);
+    gl.uniform1f(u.extent, outer ? outer + 0.03 : kind === 4 ? 1.76 : 1.075);
+    gl.uniform1f(u.roll, roll);
+    gl.uniform1f(u.shape, q);
+    gl.uniform2f(u.radii, inner, outer);
     gl.uniform1f(u.longitude, lon);
     gl.uniform1f(u.latitude, lat);
     gl.uniform1f(u.time, ((Date.now() / 86400000) % 1) * 0.003);

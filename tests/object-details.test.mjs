@@ -31,7 +31,12 @@ test("Every named body, star, galaxy and system has a searchable profile and sou
     new Set(
       [...objects.values()]
         .filter(
-          (o) => o.body || o.starType || o.system || o.category === "galaxies",
+          (o) =>
+            o.body ||
+            o.starType ||
+            o.system ||
+            o.category === "galaxies" ||
+            o.category === "black-holes",
         )
         .map((o) => o.id),
     ),

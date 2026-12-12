@@ -6,8 +6,10 @@ import {
 } from "./astronomy.js";
 import { applyIcons, icon } from "./icons.js";
 import { ObjectInfo } from "./object-info.js";
+import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
 import { SimulationClock } from "./simulation-clock.js";
+import { figure } from "./orientation.js";
 import { Scene, localSystem } from "./scene.js";
 
 const $ = (s) => document.querySelector(s);
@@ -271,6 +273,7 @@ function setHero({
   actionIcon = "book",
 }) {
   $("#hero-title").textContent = name;
+  $("#hero-title").classList.toggle("long-body", name.length > 10);
   $("#hero-title").classList.toggle("long", name.length > 7);
   $("#hero-kicker").textContent = kicker;
   $("#hero-sub").textContent = sub;
@@ -298,6 +301,9 @@ function renderUI(v) {
   $("#library").hidden = !library;
   $("#main").classList.toggle("library-mode", library);
   $("#profile-extra").hidden = kind !== "profile";
+  $("#angle").hidden =
+    !["local", "profile"].includes(kind) || !figure(body.id).outer;
+  showAngle(0);
   $("#main").classList.toggle("profile-mode", kind === "profile");
   $("#system-crumb").textContent = system.name;
   $("#system-crumb").setAttribute("aria-label", system.name + " info");
@@ -466,6 +472,17 @@ function drawDock(system, selected) {
       thumb.style.setProperty("--planet-color", system.planets[index].color);
     });
   highlightPlanet();
+  const list = $("#planet-list"),
+    card = list.querySelector(".selected");
+  if (!card) list.scrollLeft = 0;
+  if (card && list.scrollWidth > list.clientWidth)
+    list.scrollTo({
+      left:
+        card.offsetLeft -
+        list.offsetLeft +
+        (card.clientWidth - list.clientWidth) / 2,
+      behavior: scene.reduced.matches ? "instant" : "smooth",
+    });
 }
 function systemArt(system) {
   const colors = system.planets.map((p) => p.color);
@@ -611,7 +628,22 @@ $("#map-link").addEventListener("click", () =>
 );
 $("#zoom-in").onclick = () => scene.zoom(-0.34);
 $("#zoom-out").onclick = () => scene.zoom(0.34);
+const angles = [
+  ["pole", "Pole view"],
+  ["edge", "Edge-on"],
+  ["home", "Tilted view"],
+];
+let angleStep = 0;
+function showAngle(index) {
+  angleStep = index;
+  $("#angle span").textContent = angles[index][1];
+}
+$("#angle").onclick = () => {
+  scene.viewRings(angles[angleStep][0]);
+  showAngle((angleStep + 1) % angles.length);
+};
 $("#recenter").onclick = () => {
+  showAngle(0);
   scene.reset(view.kind === "map");
   notify("Camera reset");
 };
@@ -648,6 +680,7 @@ fullscreen.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", syncFullscreen);
 document.addEventListener("webkitfullscreenchange", syncFullscreen);
+installPreviews((id) => info.open(id));
 setupFeedback(() => {
   info.close(true);
   return {

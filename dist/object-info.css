@@ -1,12 +1,10 @@
-/* Shared by the orbital viewport and the Deep Sky camera. */
-/* Match the projected size, tilt and flattening of Saturn’s rings in globes.js. */
 .ringed-target::before {
   content: "";
   position: absolute;
-  width: 226%;
-  height: 72.32%;
+  width: var(--ring-span);
+  height: var(--ring-open);
   inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%) rotate(-0.24rad);
+  transform: translate(-50%, -50%) rotate(var(--ring-roll));
   border-radius: 50%;
 }
 dialog.oi-dialog {
