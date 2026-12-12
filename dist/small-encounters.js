@@ -4,7 +4,7 @@ import { SOURCES } from "./astronomy.js";
 import { icon } from "./icons.js";
 import { meteorModel } from "./meteor-model.js";
 import { modelInspector } from "./encounter-view.js";
-import { Rocks, rockNote, rockSource } from "./rocks.js";
+import { Rocks, rockNote, rockSources } from "./rocks.js";
 import { homePose, turn } from "./orientation.js";
 
 const DAY = 86400000,
@@ -464,13 +464,9 @@ export function beltModel(body) {
     credit(node) {
       node.textContent =
         rockNote(body) + " Spin is accelerated for inspection.";
-      const [label, url] = rockSource(body);
-      if (!url.startsWith("https://ssd.jpl.nasa.gov/")) {
-        const source = el("a", null, label);
-        source.href = url;
-        source.target = "_blank";
-        source.rel = "noopener noreferrer";
-        node.append(" ", source);
+      for (const [label, url] of rockSources(body)) {
+        if (!url.startsWith("https://ssd.jpl.nasa.gov/"))
+          node.append(" ", link(label, url));
       }
     },
     paint(ctx, image, clock, pose) {

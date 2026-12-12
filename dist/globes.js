@@ -1,7 +1,12 @@
 import { paletteColor } from "./identities.js";
 import { figure } from "./orientation.js";
 import { SoftwareGlobe } from "./software-globe.js";
-import { dustRings, imaginedSurface, paintSurface } from "./materials.js";
+import {
+  dustRings,
+  imaginedSurface,
+  paintSurface,
+  exoplanetView,
+} from "./materials.js";
 const base = "./assets/textures/";
 const vertex = `
 attribute vec2 position;
@@ -74,6 +79,8 @@ void main() {
     col+=texture2D(night,uv).rgb*(1.-smoothstep(-.27,.18,sun))*hasNight*.60;
     col+=vec3(.11,.36,.72)*pow(1.-z,2.9)*(.12+.88*smoothstep(-.2,.65,sun));
     col+=vec3(.38,.63,1.)*limb*smoothstep(-.2,.7,sun)*.53;
+  }else if(kind==6){
+    col=map;
   }else if(kind==4){
     col=tint*(.32+map.r*.87+map.g*.47);
   }else {
@@ -294,7 +301,9 @@ export class Globes {
             : id === "sun"
               ? 4
               : isExo
-                ? 5
+                ? exoplanetView(body).source
+                  ? 6
+                  : 5
                 : 2;
     const textures = [
       tex,

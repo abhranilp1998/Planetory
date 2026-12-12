@@ -1,3 +1,4 @@
+import { exoplanetView } from "./materials.js";
 import { figure } from "./orientation.js";
 // A cached, lower-resolution spherical projection for browsers without WebGL.
 const TAU = 2 * Math.PI;
@@ -40,6 +41,7 @@ export class SoftwareGlobe {
     const clouds = maps[1] && bitmap(maps[1]),
       night = maps[2] && bitmap(maps[2]),
       ring = maps[3] && bitmap(maps[3]);
+    const thermal = body.letter && !!exoplanetView(body).source;
     const isEarth = body.id === "earth",
       { outer, inner, q } = figure(body.id);
     const extent = outer ? outer + 0.03 : 1.02;
@@ -102,7 +104,9 @@ export class SoftwareGlobe {
             const light =
               (lx * px + ly * py + lz * z + q * polar * incidence) /
               Math.sqrt(1 + q * (1 + q) * polar * polar);
-            let shade = 0.046 + 1.14 * Math.pow(Math.max(0, light), 0.55);
+            let shade = thermal
+              ? 1
+              : 0.046 + 1.14 * Math.pow(Math.max(0, light), 0.55);
             if (ring && Math.abs(incidence) > 0.002 && light > 0) {
               const t = -polar / incidence,
                 r = Math.hypot(px + t * lx, py + t * ly, z + t * lz);

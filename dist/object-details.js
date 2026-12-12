@@ -1,4 +1,5 @@
 import { smallNote, smallSources } from "./model-view.js";
+import { exoplanetView } from "./materials.js";
 import { volumeNote } from "./volumes.js";
 import {
   objects,
@@ -316,7 +317,9 @@ export function notesFor(n) {
   }
   if (n.body?.letter)
     notes.push(
-      "Diameter uses the catalog radius in Earth units. Light time uses the orbital semimajor axis. The transit model compares the area of the planet with that of the star, assuming a central crossing and uniform stellar brightness.",
+      "" +
+        exoplanetView(n.body).note +
+        " Diameter uses the catalog radius in Earth units. Light time uses the orbital semimajor axis. The transit model compares the area of the planet with that of the star, assuming a central crossing and uniform stellar brightness.",
     );
   if (n.system)
     notes.push(

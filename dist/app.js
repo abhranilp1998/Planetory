@@ -4,6 +4,7 @@ import {
   METEOR_SHOWERS,
   activeShowers,
 } from "./astronomy.js";
+import { exoplanetView } from "./materials.js";
 import { applyIcons, icon } from "./icons.js";
 import { objects } from "./cosmic-objects.js";
 import { ObjectInfo } from "./object-info.js";
@@ -12,7 +13,7 @@ import { setupFeedback } from "./feedback.js";
 import { frameCheck } from "./frame-check.js";
 import { SimulationClock } from "./simulation-clock.js";
 import { figure } from "./orientation.js";
-import { systemIntro, systemTag, planetIntro } from "./identities.js";
+import { systemIntro, systemTag } from "./identities.js";
 import { bindPreview } from "./model-preview.js";
 import { Scene, localSystem } from "./scene.js";
 
@@ -430,9 +431,13 @@ function renderUI(v) {
     ];
     setHero({
       name: body.name,
-      kicker: exo ? "Exoplanet · Artist’s view" : body.type,
+      kicker: exo ? exoplanetView(body).label : body.type,
       sub,
-      copy: exo ? planetIntro(body) : local ? copy : body.description || copy,
+      copy: exo
+        ? exoplanetView(body).summary
+        : local
+          ? copy
+          : body.description || copy,
       facts: [
         fact(exo ? "Est. diameter" : "Diameter", fmt(body.diameterKm) + " km"),
         fact(

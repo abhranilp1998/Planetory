@@ -1,3 +1,4 @@
+import { exoplanetView } from "./materials.js";
 import { objects } from "./cosmic-objects.js";
 import { displayName, groupOf } from "./object-details.js";
 import { icon } from "./icons.js";
@@ -76,7 +77,7 @@ export function installPreviews(openInfo, contextFacts) {
     held = pin;
     active = n;
     popup.querySelector(".peek-type").textContent = n.body?.letter
-      ? "Exoplanet · Artist’s view"
+      ? exoplanetView(n.body).label
       : n.kind;
     popup.querySelector("strong").textContent = displayName(n);
     popup.querySelector(".peek-data").replaceChildren();

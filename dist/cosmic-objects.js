@@ -6,10 +6,12 @@ import {
   planetIntro,
   incidentFlux,
 } from "./identities.js";
+import { exoplanetView } from "./materials.js";
 import { satellites, asteroids } from "./small-bodies.js";
 import { blackHoles, chartStars } from "./discoveries.js";
 import { galaxies } from "./galaxies.js";
 import { stars } from "./stars.js";
+import { redshiftFields, redshiftCount } from "./redshift-field.js";
 import { fields } from "./fields.js";
 import { COSMIC_CATALOG } from "./cosmic-catalog.js";
 import { PLANETS, EXOPLANET_SYSTEMS, SOURCES } from "./astronomy.js";
@@ -54,6 +56,7 @@ photo(
 );
 at("andromeda").additionalSources = [
   ...(at("andromeda").additionalSources || []),
+  ["Chemin et al. · Neutral hydrogen warp", "https://arxiv.org/abs/0909.3846"],
   [
     "MNRAS · Inclination and rings in M31",
     "https://academic.oup.com/mnras/article/480/3/3052/5060786",
@@ -136,6 +139,7 @@ for (const star of stars)
       "Stellar illustration · colors, motion, companion sizes and spacing are illustrative",
   });
 for (const field of fields) {
+  const spectroscopy = redshiftFields[field.id];
   add({
     ...field,
     category: "fields",
@@ -143,8 +147,17 @@ for (const field of fields) {
     children: [],
     image: asset(field.id),
     thumb: asset(field.id + "-thumb"),
-    evidence: "Archived observation · composite colors",
+    facts: [
+      ...field.facts,
+      ...(spectroscopy
+        ? [["3D redshift sources", String(redshiftCount(field.id))]]
+        : []),
+    ],
+    evidence: spectroscopy
+      ? "Source positions from spectroscopic surveys. Full image shows the archived telescope composite"
+      : "Archived observation · composite colors",
     additionalSources: [
+      ...(spectroscopy ? [spectroscopy.source, spectroscopy.paper] : []),
       [
         "Image license · CC BY 4.0",
         "https://creativecommons.org/licenses/by/4.0/",
@@ -370,7 +383,12 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       children: [],
       body: p,
       description: planetIntro(p),
-      additionalSources: isSolar ? [] : [systemSource(system)],
+      additionalSources: isSolar
+        ? []
+        : [
+            systemSource(system),
+            ...(exoplanetView(p).source ? [exoplanetView(p).source] : []),
+          ],
       facts: [
         [
           isSolar ? "Equatorial diameter" : "Estimated diameter",
@@ -383,6 +401,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
         ],
         ["Semimajor axis", p.distanceAU + " AU"],
         ["Host star", isSolar ? "Sun" : system.name],
+        ...(exoplanetView(p).facts || []),
         ...(isSolar
           ? []
           : [
@@ -396,7 +415,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       sourceLabel: isSolar ? "NASA · Planet record" : "NASA · Exoplanet record",
       evidence: isSolar
         ? "Textured globe · illustrative lighting"
-        : "The radius and orbital period come from transit data. Surface colors and features are artistic interpretations",
+        : "The radius and orbital period come from transit data",
     });
   }
 }
@@ -521,7 +540,7 @@ add({
     ["Exoplanets", String(worldIds.length - 8)],
   ],
   evidence:
-    "Illustrations at different scales. Exoplanet surfaces, spins and colors are unknown",
+    "Exoplanets show catalogued sizes at different scales. Grids mark unresolved surfaces. Thermal models use the available phase measurements",
 });
 add({
   id: "black-holes",

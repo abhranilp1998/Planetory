@@ -1,3 +1,4 @@
+import { redshiftCount } from "./redshift-field.js";
 import { makeVolume, volumeIds } from "./volume-models.js";
 import { volumeCamera, volumePixels, volumePoint } from "./volume-raster.js";
 import { lensPixels } from "./volume-lensing.js";
@@ -10,10 +11,13 @@ export function volumeNote(node) {
   if (!hasVolume(node)) return "";
   if (hole(node.id))
     return "Schwarzschild light bending · illustrative gas, color and speed";
-  if (["jades", "hudf", "smacs-0723"].includes(node.id))
-    return "Bright points sampled from the mosaic · shapes and depths simulated";
+  if (redshiftCount(node.id))
+    return (
+      redshiftCount(node.id) +
+      " spectroscopic sources. Depth uses redshift and a cosmology model. Field width is exaggerated. Dots mark apparent sky positions."
+    );
   if (node.id === "andromeda")
-    return "M31 starts at 77° inclination · modeled stars, rings and distances";
+    return "M31’s optical disk starts at 77°. The faint outer band traces the measured neutral hydrogen warp. Star positions and relative brightness are modeled";
   if (node.id === "stephans-quintet")
     return "Modeled group · foreground separation greatly compressed";
   if (node.id === "milky-way")

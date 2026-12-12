@@ -9,6 +9,11 @@ import {
   volumePoint,
 } from "../dist/volume-raster.js";
 import { lensPixels, inverseRadius } from "../dist/volume-lensing.js";
+import {
+  redshiftCount,
+  redshiftPositions,
+  comovingDistance,
+} from "../dist/redshift-field.js";
 import { Volumes, hasVolume, volumeNote } from "../dist/volumes.js";
 
 const holes = ["sgr-a", "m87-star"];
@@ -175,5 +180,29 @@ test("Chart previews reuse the raster until the camera changes, independently of
   } finally {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
+  }
+});
+
+test("Spectroscopic fields preserve observed positions while separating sources by model distance", () => {
+  assert.equal(comovingDistance(0), 0);
+  assert.ok(Math.abs(comovingDistance(1) - 3401) < 8);
+  for (const [id, n] of Object.entries({
+    jades: 929,
+    hudf: 68,
+    "smacs-0723": 137,
+  })) {
+    assert.equal(redshiftCount(id), n);
+    const points = redshiftPositions(id),
+      pose = volumeCamera(id);
+    assert.equal(new Set(points.map((p) => p.name)).size, n);
+    for (const [i, p] of points.entries()) {
+      assert.ok(
+        p.z > 0 && [p.x, p.y, p.depth, p.ra, p.dec].every(Number.isFinite),
+      );
+      if (i) assert.ok(p.depth <= points[i - 1].depth);
+      const opening = volumePoint(pose, [p.x, p.y, p.depth], 1);
+      assert.ok(Math.abs(opening.x) < 0.44 && Math.abs(opening.y) < 0.45);
+    }
+    assert.match(volumeNote(objects.get(id)), /spectroscopic sources/);
   }
 });

@@ -1,4 +1,4 @@
-import { incidentFlux, paletteColor } from "./identities.js";
+import { incidentFlux } from "./identities.js";
 
 // The dust rings are much fainter and thinner than a display pixel.
 // Profiles keep observed radial ordering but exaggerate optical depth and width.
@@ -64,211 +64,97 @@ export function dustRings(id) {
   return canvas;
 }
 
-function hash(key) {
-  let state = 2166136261;
-  for (const ch of key) state = Math.imul(state ^ ch.charCodeAt(0), 16777619);
-  return () => {
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    return (state >>> 0) / 4294967296;
-  };
-}
-// Sample a single seeded value field on the unit sphere. Working in XYZ keeps
-// the meridian continuous and avoids tiled brush patterns at the poles.
-const smooth = (x) => x * x * (3 - 2 * x);
-const mix = (a, b, t) => a + t * (b - a);
-const clamp = (x) => Math.max(0, Math.min(1, x));
-function field(rng) {
-  const table = new Float32Array(32768);
-  for (let i = 0; i < table.length; i++) table[i] = 2 * rng() - 1;
-  return function noise(x, y, z) {
-    const i = Math.floor(x),
-      j = Math.floor(y),
-      k = Math.floor(z);
-    const u = smooth(x - i),
-      v = smooth(y - j),
-      w = smooth(z - k);
-    const a = i & 31,
-      b = (i + 1) & 31,
-      c = (j & 31) << 5,
-      d = ((j + 1) & 31) << 5,
-      e = (k & 31) << 10,
-      f = ((k + 1) & 31) << 10;
-    return mix(
-      mix(
-        mix(table[a + c + e], table[b + c + e], u),
-        mix(table[a + d + e], table[b + d + e], u),
-        v,
-      ),
-      mix(
-        mix(table[a + c + f], table[b + c + f], u),
-        mix(table[a + d + f], table[b + d + f], u),
-        v,
-      ),
-      w,
-    );
+// Gillon et al. (2026), main table, nominal analysis #1 at 15 μm.
+// Each measurement is the disk-integrated brightness temperature.
+const phaseCurves = {
+  "trappist-1-b": [490, 197, "490 ± 17 K", "197 ± 41 K"],
+  "trappist-1-c": [369, 220, "369 ± 23 K", "220 +38/−47 K"],
+};
+export const thermalSource = [
+  "Gillon et al. · Webb 15 μm phase curves",
+  "https://www.nature.com/articles/s41550-026-02806-9",
+];
+export function exoplanetView(body) {
+  const curve = phaseCurves[body?.id];
+  if (!curve)
+    return {
+      label: "Radius model",
+      summary:
+        "The globe shows the measured size. The grid marks unresolved geography.",
+      note: "The globe represents the measured radius. Its blue-to-amber tint encodes estimated starlight at the orbit. The grid marks unresolved geography.",
+    };
+  return {
+    label: "Webb thermal model",
+    summary:
+      "Rotate the model to compare inferred heat on both sides. Blue marks 120 K and cream marks 540 K.",
+    note: "False color spans 120–540 K. The heat pattern uses nominal brightness temperatures from the 15 μm phase-curve fit. Nightside temperatures are weakly constrained and surface geography is unresolved.",
+    facts: [
+      ["Dayside · 15 μm", curve[2]],
+      ["Nightside · 15 μm", curve[3]],
+    ],
+    source: thermalSource,
   };
 }
 
-// Draw a population of basins on small, illustrated rocky worlds. The squared
-// chord distance is continuous across longitude zero. Work only on affected
-// scanlines so a crater adds work proportional to its apparent area.
-function basins(data, w, h, rng, amount) {
-  const step = Math.PI / h;
-  for (let i = 0; i < amount; i++) {
-    const z = rng() * 2 - 1,
-      alt = Math.asin(z),
-      equator = Math.cos(alt),
-      cx = rng() * w;
-    const radius = 0.014 + 0.124 * rng() ** 5;
-    const extent = 1.45 * radius;
-    const top = Math.max(0, Math.floor((alt - extent) / step + h / 2));
-    const bottom = Math.min(h, Math.ceil((alt + extent) / step + h / 2));
-    for (let row = top; row < bottom; row++) {
-      const dy = step * (row + 0.5 - h / 2);
-      const span = Math.min(
-        w / 2,
-        Math.ceil(
-          extent / (step * Math.max(0.01, Math.min(Math.cos(dy), equator))),
-        ),
-      );
-      const off = 1 - z * Math.sin(dy),
-        co = equator * Math.cos(dy);
-      for (let k = -span; k < span; k++) {
-        const col = Math.floor(cx) + k;
-        const dx = step * (col + 0.5 - cx);
-        const d = (2 * (off - co * Math.cos(dx))) / (radius * radius);
-        if (d > 1.9) continue;
-        const slope = (dx * equator) / radius;
-        const gain =
-          1 -
-          0.21 * clamp(1 - d * 1.25) +
-          (0.25 + slope * 0.18) * clamp(1 - Math.abs(d - 1) * 2.1);
-        const p = (row * w + ((col + w) % w)) * 4;
-        for (let j = 0; j < 3; j++) data[p + j] *= gain;
-      }
-    }
-  }
+const spectralConstant = 14387.76877 / 15;
+const radiance = (k) => 1 / Math.expm1(spectralConstant / k);
+export function thermalBrightness(body, cosine) {
+  const curve = phaseCurves[body?.id];
+  if (!curve) return null;
+  const night = radiance(curve[1]);
+  // Uniform nightside plus a cosine dayside in spectral radiance. The 3/2
+  // factor normalizes the cosine to its fully illuminated disk average.
+  const light =
+    night + 1.5 * Math.max(0, cosine) * (radiance(curve[0]) - night);
+  return spectralConstant / Math.log1p(1 / light);
 }
 
-// Only size, orbit and host-star measurements inform the color treatment.
-// Relief, haze, vortices and impact patterns are artistic reconstructions.
-// The caller generates just the current map and caps the texture cache.
+const clamp = (x) => Math.min(1, Math.max(0, x));
+function heatColor(t) {
+  const stops = [
+    [33, 64, 144],
+    [110, 49, 142],
+    [228, 81, 86],
+    [255, 216, 135],
+    [255, 249, 205],
+  ];
+  const position = clamp((t - 120) / 420) * 4;
+  const i = Math.min(3, Math.floor(position));
+  return stops[i].map((v, k) =>
+    Math.round(v + (stops[i + 1][k] - v) * (position - i)),
+  );
+}
+const heatScale = Array.from({ length: 421 }, (_, k) => heatColor(120 + k));
+function gridAt(location, cell) {
+  const d = Math.abs(location / cell - Math.round(location / cell));
+  return clamp(1 - d * 21);
+}
 export function paintSurface(body, data, w = 512, h = 256) {
-  const rng = hash(body.id);
-  const noise = field(rng);
-  const color = paletteColor(body);
-  const tint = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  const flux = incidentFlux(body);
-  const hot = clamp((Math.log2(flux) - 3) / 6),
-    cold = clamp((0.85 - flux) * 1.4);
-  const radius = body.radiusEarth;
-  const swirls = clamp((radius - 1.4) / 1.95);
-  const banded = radius >= 2;
-  const density = 1.6 + 2.7 * rng(),
-    frequency = 8 + Math.sqrt(radius) * 4 + 12 * rng();
-  const phase = rng() * Math.PI * 2;
-  const stormX = Math.cos(phase),
-    stormZ = Math.sin(phase);
-  const stormY = rng() * 0.92 - 0.46;
-  const stormWidth = 0.16 + rng() * 0.22;
-  const tilt = 0.07 + 0.6 * rng();
-  const mist = clamp(0.94 - swirls * 0.84) * (0.64 + 0.35 * rng());
-  const terrain = 0.16 + 0.12 * rng();
-  const fine = 0.025 + 0.07 * rng();
-  const light = [238 + 14 * hot, 237 - 37 * hot, 245 - 79 * hot];
-  const sx = new Float32Array(w),
-    sz = new Float32Array(w);
-  for (let col = 0; col < w; col++) {
-    const a = ((col + 0.5) * Math.PI * 2) / w;
-    sx[col] = Math.cos(a);
-    sz[col] = Math.sin(a);
-  }
-  let p = 0;
-  for (let row = 0; row < h; row++) {
-    const lat = Math.PI * ((row + 0.5) / h - 0.5);
-    const y = Math.sin(lat),
-      e = Math.cos(lat);
-    for (let col = 0; col < w; col++) {
-      const x = e * sx[col],
-        z = e * sz[col];
-      const plate = noise(x * density, y * density, z * density);
-      const cloud = noise(x * 6 + plate, y * 5, z * 6 + plate);
-      const mid = noise(x * 13 + cloud, y * 14 + plate, z * 13 - cloud);
-      const ridge = noise(x * 32, y * 32, z * 32);
-      const grit = noise(87 * x, 87 * y, 87 * z);
-      let value,
-        haze,
-        ember = 0;
-      if (banded) {
-        // Shear bands around a localized vortex. Its apparent axis follows
-        // the sphere through the globe shader at every viewing latitude.
-        const dx = (z * stormX - x * stormZ) / stormWidth;
-        const dy = ((y - stormY) * 1.9) / stormWidth;
-        const d = dx * dx + dy * dy;
-        const eddy = clamp(1 - d * 0.52) * clamp((x * stormX + z * stormZ) * 4);
-        const spin = eddy * eddy * 5;
-        const wave =
-          lat +
-          0.067 * tilt * plate +
-          0.026 * cloud +
-          0.017 * mid +
-          0.004 * ridge +
-          (spin
-            ? 0.15 * eddy * (dx * Math.sin(spin) + dy * (Math.cos(spin) - 1))
-            : 0);
-        const stripes =
-          Math.sin(wave * frequency + phase) +
-          0.42 * Math.cos(wave * frequency * 3.8 + 0.6 * ridge);
-        const plume = noise(x * 8, wave * 73, z * 8);
-        value =
-          0.85 +
-          ((0.09 + 0.11 * swirls) * stripes + 0.064 * grit + 0.11 * plume) *
-            (1 - 0.68 * mist) +
-          0.16 * plate;
-        value += eddy * (0.26 * Math.sin(spin * 2.2) + 0.18 * ridge);
-        haze = clamp(
-          0.08 +
-            0.2 * cloud +
-            0.22 * plume +
-            (0.28 - 0.24 * mist) * stripes +
-            0.22 * eddy +
-            0.22 * mist,
+  const thermal = !!phaseCurves[body.id];
+  const flux = clamp((Math.log2(incidentFlux(body)) + 3) / 16);
+  const base = [53 + 112 * flux, 112 + 15 * flux, 180 - 96 * flux];
+  const grid = [162 + 74 * flux, 197 - 25 * flux, 222 - 83 * flux];
+  for (let j = 0; j < h; j++) {
+    const v = (j + 0.5) / h,
+      parallel = Math.cos(Math.PI * (v - 0.5));
+    for (let i = 0; i < w; i++) {
+      const u = (i + 0.5) / w,
+        offset = 4 * (j * w + i);
+      if (thermal) {
+        const cosine = parallel * Math.cos((u - 0.5) * 2 * Math.PI);
+        const k = Math.round(
+          420 * clamp((thermalBrightness(body, cosine) - 120) / 420),
         );
+        data.set(heatScale[k], offset);
       } else {
-        const land =
-          plate + 0.4 * cloud + terrain * mid + 0.115 * ridge + 0.054 * grit;
-        const valleys = Math.abs(land);
-        const ridgeLight = clamp(1 - 6 * Math.abs(valleys - 0.2));
-        value =
-          0.83 +
-          0.37 * land +
-          0.12 * ridgeLight +
-          0.094 * ridge +
-          fine * grit -
-          0.24 * hot;
-        const frost = clamp(
-          2 * (Math.abs(y) - 0.42) + 0.32 * land + 0.25 * mid,
-        );
-        haze = clamp(
-          (cold + 0.12) * frost +
-            0.69 *
-              clamp((cloud + 0.6 * mid + 0.2 * grit - 0.4) * 1.4) *
-              (0.18 + swirls + cold * 0.48),
-        );
-        ember =
-          hot * clamp(1 - valleys * 14) * clamp(0.58 + cloud + 0.31 * mid);
+        const a =
+          0.55 * Math.max(gridAt(v, 1 / 6), parallel * gridAt(u, 1 / 12));
+        for (let k = 0; k < 3; k++)
+          data[offset + k] = base[k] + (grid[k] - base[k]) * a;
       }
-      const brightness = value * (1 - haze);
-      data[p++] = tint[0] * brightness + light[0] * haze + 211 * ember;
-      data[p++] = tint[1] * brightness + light[1] * haze + 80 * ember;
-      data[p++] = tint[2] * brightness + light[2] * haze + 6 * ember;
-      data[p++] = 255;
+      data[offset + 3] = 255;
     }
   }
-  if (radius < 1.4 && cold < 0.3)
-    basins(data, w, h, rng, Math.floor((1.4 - radius) * 177));
 }
 export function imaginedSurface(body) {
   const canvas = layer(512, 256),

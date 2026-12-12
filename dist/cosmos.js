@@ -8,6 +8,8 @@ import {
   galaxyIds,
   fieldIds,
 } from "./cosmic-objects.js";
+import { exoplanetView } from "./materials.js";
+import { redshiftFields, redshiftCount } from "./redshift-field.js";
 import { hasVolume, volumeNote } from "./volumes.js";
 import { smallModel, smallSources, smallNote } from "./model-view.js";
 import { turn } from "./orientation.js";
@@ -461,14 +463,19 @@ function paintRoute(n) {
   $("#sky-title").classList.toggle("long", n.name.length > 14);
   const distance = n.facts.find(([k]) => /distance/i.test(k))?.[1];
   const kind = n.body?.letter
-    ? "Exoplanet · Artist’s view"
+    ? exoplanetView(n.body).label
     : n.id === "milky-way"
       ? "Barred spiral galaxy"
       : n.kind;
   $("#sky-kind").textContent =
     intro[n.id] || kind + (distance && !n.body ? "   ·   " + measure(n) : "");
   $("#sky-desc").textContent =
-    n.description +
+    (redshiftCount(n.id)
+      ? redshiftCount(n.id) +
+        " sources with measured redshifts. Drag to see their depth, or open Full image for the telescope mosaic."
+      : n.body?.letter
+        ? exoplanetView(n.body).summary
+        : n.description) +
     (n.id === "miranda" ? " The grid marks unmapped terrain." : "");
   $("#sky-desc").hidden = chart && !tour;
   $("#tour-start").hidden = !chart || scene.night;
@@ -540,7 +547,7 @@ function paintRoute(n) {
     (scene.night
       ? "Sky model"
       : n.body?.letter
-        ? "Artist’s view"
+        ? exoplanetView(n.body).label
         : n.id === "star-chart"
           ? "HYG · J2000"
           : n.medium) ||
@@ -554,15 +561,19 @@ function paintRoute(n) {
             ? "UTC orbit model"
             : "Schematic map");
   const rotatable = scene.rotatable && !n.scaleFactor;
-  const summary = hasVolume(n)
-    ? "3D illustration"
-    : smallModel(n)
-      ? "3D model"
-      : n.starType || n.body?.letter
-        ? "3D illustration"
-        : n.body
-          ? "3D globe"
-          : medium;
+  const summary = redshiftCount(n.id)
+    ? "Spectroscopic 3D"
+    : hasVolume(n)
+      ? "3D illustration"
+      : smallModel(n)
+        ? "3D model"
+        : n.body?.letter
+          ? exoplanetView(n.body).label
+          : n.starType
+            ? "3D illustration"
+            : n.body
+              ? "3D globe"
+              : medium;
   const button = make("button", "", summary + " · Credits");
   button.onclick = () => showPanel("credits");
   credit.append(button);
@@ -859,6 +870,9 @@ function creditsFor(n) {
     if (!obj?.imageSource) continue;
     if (id === n.id && smallModel(obj))
       fragment.append(sources(smallSources(obj)));
+    const spectroscopy = redshiftFields[id];
+    if (id === n.id && spectroscopy)
+      fragment.append(sources([spectroscopy.source, spectroscopy.paper]));
     fragment.append(
       sources([[obj.name + " · " + obj.medium, obj.imageSource]]),
       make("p", "", obj.credit),

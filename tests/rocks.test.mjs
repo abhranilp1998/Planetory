@@ -2,17 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { homePose, turn } from "../dist/orientation.js";
-import { Rocks, isRock, rockNote, rockSource } from "../dist/rocks.js";
+import { Rocks, isRock, rockNote, rockSources } from "../dist/rocks.js";
 import { satellites, asteroids } from "../dist/small-bodies.js";
 import { belt } from "../dist/small-encounters.js";
 
 const catalog = [...satellites, ...asteroids];
 const selected = catalog.filter(isRock);
-const dimensions = new Map([
-  ["ida", [59.8, 25.4, 18.6]],
-  ["mathilde", [66, 48, 46]],
-  ["gaspra", [18.2, 10.5, 8.9]],
-]);
+const dimensions = new Map([["gaspra", [18.2, 10.5, 8.9]]]);
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 function silhouette(frame) {
   const alpha = new Uint8Array(frame.z.length);
@@ -47,10 +43,13 @@ test("Only irregular catalog bodies and numbered asteroids use the rock renderer
   assert.equal(isRock(null), false);
   for (const asteroid of asteroids) {
     assert.deepEqual(
-      rockSource(asteroid),
-      rockSource({ number: asteroid.number }),
+      rockSources(asteroid),
+      rockSources({ number: asteroid.number }),
     );
-    assert.deepEqual(rockSource(asteroid), rockSource({ name: asteroid.name }));
+    assert.deepEqual(
+      rockSources(asteroid),
+      rockSources({ name: asteroid.name }),
+    );
   }
 });
 
@@ -83,7 +82,7 @@ test("Seven real shape products load locally and preserve distinct silhouettes a
     );
     assert.match(rockNote(obj), lunar ? /Ernst/ : /NASA PDS/);
     assert.match(
-      rockSource(obj)[1],
+      rockSources(obj)[0][1],
       /^https:\/\/(?:sbmt\.jhuapl\.edu|sbn\.psi\.edu)\//,
     );
     const original = silhouette(frame);
@@ -115,36 +114,47 @@ test("Reconstructed mission targets retain all three published proportions and d
         id,
       );
     }
-    assert.match(rockNote({ id }), /Approximate/);
+    assert.match(rockNote({ id }), /Ellipsoid/);
     assert.ok(rockNote({ id }).includes(axes.join(" × ")));
   }
 });
 
-test("A camera drag changes the actual 3D outline of every one of the 480 belt previews", async () => {
+test("All 480 asteroids use a reachable archive mesh or a labeled size reference", async () => {
   assert.equal(belt.length, 480);
   const engine = new Rocks();
   const pose = homePose("rock"),
     moved = turn(pose, 0.83, -0.86);
-  const unique = new Set(),
-    sources = [0, 0, 0];
+  const sources = { spacecraft: 0, damit: 0, reference: 0 };
   for (const body of belt) {
     assert.ok(isRock(body));
     await engine.prepare(body);
-    const thumbnail = engine.render(body, pose, 0, 64);
-    const first = silhouette(thumbnail);
-    assert.ok(thumbnail.z.some((x) => x > 0));
-    assert.ok(thumbnail.z.some((x) => x === -Infinity));
-    assert.notEqual(
-      first,
-      silhouette(engine.render(body, moved, 0, 64)),
+    const frame = engine.render(body, pose, 0, 64);
+    const outline = silhouette(frame),
+      pixels = digest(frame.pixels);
+    const note = rockNote(body);
+    const changed = engine.render(body, moved, 0, 64);
+    assert.ok(
+      changed.z.some((x) => x > 0) && changed.z.some((x) => x === -Infinity),
       body.name,
     );
-    unique.add(first);
-    const note = rockNote(body);
-    sources[note.includes("PDS") ? 0 : note.includes("Approximate") ? 1 : 2]++;
+    if (note.includes("DAMIT")) {
+      sources.damit++;
+      assert.ok(rockSources(body).length >= 3, body.name);
+      assert.equal(
+        engine.cache.get([...engine.cache.keys()].at(-1)).rough,
+        0,
+        body.name,
+      );
+    } else if (note.includes("PDS")) sources.spacecraft++;
+    else {
+      assert.match(note, /Size reference|Ellipsoid/);
+      sources.reference++;
+    }
+    assert.notEqual(pixels, digest(changed.pixels), body.name);
+    if ([2, 3, 16, 243, 253].includes(body.number))
+      assert.notEqual(outline, silhouette(changed), body.name);
   }
-  assert.equal(unique.size, 480);
-  assert.deepEqual(sources, [3, 3, 474]);
+  assert.deepEqual(sources, { spacecraft: 3, damit: 390, reference: 87 });
   assert.ok(engine.cache.size <= 12);
 });
 

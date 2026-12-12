@@ -1,6 +1,7 @@
 // Small-body inspector. The science data are bundled per object and fetched
 // by the ES module loader only when the corresponding surface is requested.
 import { viewVector } from "./orbit-camera.js";
+import { damitCatalog } from "./damit-catalog.js";
 
 const tau = 2 * Math.PI;
 const pds = "https://sbn.psi.edu/pds/shape-models/files/";
@@ -83,50 +84,114 @@ export function isRock(obj) {
   return numbered(obj) || records.has(keyOf(obj));
 }
 const failed = new Set();
+const damitBase = "https://damit.cuni.cz/projects/damit/";
+function solution(key, obj) {
+  return (
+    !Object.hasOwn(models, key) &&
+    damitCatalog[records.get(key)?.[0] || obj?.number]
+  );
+}
 export function rockNote(obj) {
   const key = keyOf(obj);
   if (failed.has(key))
-    return "Archive mesh unavailable. Showing an illustrative shape and surface.";
+    return "Archive mesh unavailable. The sphere shows the effective diameter.";
   if (key === "phobos" || key === "deimos")
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
+  if (solution(key, obj))
+    return "Published DAMIT shape reconstructed from observations. Neutral shading shows the mesh. The opening angle is for inspection.";
   if (Object.hasOwn(studies, key))
     return (
-      "Approximate 3D shape based on measured dimensions of " +
+      "Ellipsoid using the published dimensions of " +
       studies[key][6].join(" × ") +
-      " km. Surface features are illustrative."
+      " km. Surface detail is unresolved."
     );
-  return "Illustrative 3D shape and terrain. Size, reflectivity and rotation use JPL catalog data where available.";
+  return "Size reference using the JPL effective diameter. The grid marks the unresolved shape.";
 }
-export function rockSource(obj) {
-  return (
-    records.get(keyOf(obj))?.slice(1, 3) || [
+export function rockSources(obj) {
+  const key = keyOf(obj);
+  const model = solution(key, obj);
+  if (model)
+    return [
+      [
+        "DAMIT · Model " + model[0],
+        damitBase + "asteroid_models/view/" + model[0],
+      ],
+      ...model[2].map(([id, label]) => [
+        label,
+        damitBase + "references/view/" + id,
+      ]),
+      ["DAMIT · CC BY 4.0", damitBase + "pages/about_damit"],
+    ];
+  return [
+    records.get(key)?.slice(1, 3) || [
       "JPL · Small-Body Database",
       "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html" +
         (numbered(obj) ? "#/?sstr=" + obj.number : ""),
-    ]
-  );
+    ],
+  ];
 }
 
-// The model cache retains a few working sets. Imported files contain compact
-// radii, never externally supplied code or interpolated request paths.
+export function unpackShape({ vertices, data }) {
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const vertexBytes = vertices * 6;
+  if (
+    !Number.isInteger(vertices) ||
+    vertices < 4 ||
+    vertices > 65535 ||
+    bytes.length < vertexBytes + 24 ||
+    (bytes.length - vertexBytes) % 6
+  )
+    throw Error("Invalid DAMIT shape length");
+  const view = new DataView(bytes.buffer);
+  const p = Float32Array.from(
+    { length: vertices * 3 },
+    (_, i) => view.getInt16(i * 2, true) / 32767,
+  );
+  const faces = Uint16Array.from(
+    { length: (bytes.length - vertexBytes) / 2 },
+    (_, i) => view.getUint16(vertexBytes + i * 2, true),
+  );
+  if (faces.some((i) => i >= vertices)) throw Error("Invalid DAMIT triangle");
+  let volume = 0;
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
+    volume +=
+      p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) +
+      p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+      p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
+  }
+  if (volume < 0)
+    for (let i = 0; i < faces.length; i += 3)
+      [faces[i + 1], faces[i + 2]] = [faces[i + 2], faces[i + 1]];
+  return { p, faces, count: vertices };
+}
+
+// Only catalogued positive integers or bundled spacecraft slugs reach import().
 const assets = new Map();
-function request(key) {
-  if (!Object.hasOwn(models, key)) return;
-  if (!assets.has(key)) {
+function request(key, obj) {
+  const spacecraft = Object.hasOwn(models, key);
+  const number = records.get(key)?.[0] || obj?.number;
+  if (!spacecraft && !solution(key, obj)) return;
+  const name = spacecraft ? key : "damit-" + number;
+  if (!assets.has(name)) {
     const entry = {};
-    assets.set(key, entry);
-    entry.ready = import("./assets/rocks/" + key + ".js?v=1")
-      .then(({ default: { n, stride, data } }) => {
-        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-        if (bytes.length !== 6 * (n + 1) ** 2 * stride)
-          throw Error("Truncated shape");
-        entry.grid = { n, stride, bytes };
+    assets.set(name, entry);
+    entry.ready = import("./assets/rocks/" + name + ".js?v=1")
+      .then(({ default: record }) => {
+        if (record.vertices) entry.shape = unpackShape(record);
+        else {
+          const { n, stride, data } = record;
+          const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+          if (bytes.length !== 6 * (n + 1) ** 2 * stride)
+            throw Error("Truncated shape");
+          entry.shape = { n, stride, bytes };
+        }
       })
       .catch(() => failed.add(key));
   }
-  return assets.get(key);
+  return assets.get(name);
 }
 
 export class Rocks {
@@ -136,7 +201,7 @@ export class Rocks {
   // Optional prewarm when entering a destination. draw also starts this
   // request itself and never leaves an empty frame on a slow connection.
   async prepare(obj) {
-    await request(keyOf(obj))?.ready;
+    await request(keyOf(obj), obj)?.ready;
   }
   draw(ctx, obj, x, y, r, pose, clock = 0) {
     if (!isRock(obj) || !(r > 0)) return;
@@ -163,10 +228,11 @@ export class Rocks {
       output = { canvas, ctx: canvas.getContext("2d") };
     }
     cache.set(id, output);
-    const period = obj.rotation || records.get(key)?.[5];
+    const period =
+      solution(key, obj)?.[1] || obj.rotation || records.get(key)?.[5];
     const stamp = [
       size,
-      !!request(key)?.grid,
+      !!request(key, obj)?.shape,
       pose.yaw,
       pose.lat,
       pose.roll,
@@ -189,7 +255,7 @@ export class Rocks {
   render(obj, pose, clock = 0, size = 384) {
     const key = keyOf(obj);
     const rec = records.get(key);
-    const grid = request(key)?.grid;
+    const grid = request(key, obj)?.shape;
     const step = size < 96 ? 16 : size < 300 ? 32 : grid ? 64 : 48;
     const id = [key, obj.number, !!grid, step].join("/");
     this.cache ??= new Map();
@@ -207,7 +273,7 @@ export class Rocks {
         pixels: new Uint8ClampedArray(size * size * 4),
         z: new Float32Array(size * size),
       };
-    const period = obj.rotation || rec?.[5];
+    const period = solution(key, obj)?.[1] || obj.rotation || rec?.[5];
     const spin = spinAt(period, clock, size);
     const rotation = {
       yaw: pose.yaw + (firstMeridian[key] || 0) - spin,
@@ -229,11 +295,6 @@ function spinAt(period, clock, size) {
   return period
     ? Math.round(((clock * tau) / (period * 3600)) * size * 3) / (size * 3)
     : 0;
-}
-
-function rng(seed) {
-  let s = seed >>> 0;
-  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296;
 }
 
 // Weld the six face boundaries. Identical physical points share one normal
@@ -310,99 +371,31 @@ function readGrid({ bytes, n, stride }, step, grid, p, tone) {
   }
 }
 
-// A seeded displacement field gives every numbered object stable relief
-// from all directions. Large bodies are rounder. The JPL diameter is an
-// effective diameter, so it cannot constrain elongation or crater positions.
-function buildIllustration(obj, key, grid, p, tone) {
-  const seed =
-    obj.number || records.get(key)?.[0] || (key === "phobos" ? 401 : 402);
-  const next = rng(Math.imul(seed, 0x9e3779b1));
-  const power = 1 / (1 + Math.pow((obj.diameter || obj.sizeKm || 85) / 270, 2));
-  const broad = 1 - (0.06 + next() * 0.36) * power;
-  const axes = studies[key]?.[6] || [1, broad, broad * (0.85 - next() * 0.16)];
-  const waves = Array.from({ length: 13 }, (_, i) => {
-    const f = 2.7 * Math.pow(1.19, i);
-    return [
-      f * (next() - 0.5) * 2,
-      f * (next() - 0.5) * 2,
-      f * (next() - 0.5) * 2,
-      next() * tau,
-      0.059 * Math.pow(0.82, i) * power,
-    ];
-  });
-  const pits = [
-    [0.28, -0.96, 0.02, 0.45],
-    [-0.84, -0.3, 0.45, 0.43],
-    [0.81, 0.58, 0.05, 0.42],
-    [0.3, 0.55, -0.78, 0.45],
-    [-0.15, 0.43, 0.89, 0.37],
-  ];
+// Effective diameter is a scalar. For unknown shapes the grid provides a
+// body-fixed orientation cue without manufacturing ridges or craters.
+function referenceSurface(key, grid, p, tone) {
+  const axes = studies[key]?.[6] || [1, 1, 1],
+    radius = Math.max(...axes);
   for (let i = 0; i < grid.count; i++) {
-    const j = i * 3;
-    let x = grid.axes[j],
+    const j = 3 * i,
+      x = grid.axes[j],
       y = grid.axes[j + 1],
       z = grid.axes[j + 2];
-    const h = 1 / Math.hypot(x, y, z);
-    x *= h;
-    y *= h;
-    z *= h;
-    let r = 1;
-    for (const [a, b, c, offset, amp] of waves)
-      r += amp * Math.sin(a * x + b * y + c * z + offset);
-    if (key === "mathilde") {
-      for (const [a, b, c, w] of pits) {
-        const q = ((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) / (w * w);
-        if (q < 1.5)
-          r +=
-            0.037 * Math.exp(-((q - 1) ** 2) * 15) - 0.3 * Math.max(0, 1 - q);
-      }
-    }
-    if (key === "ida") {
-      // Elongated body with offset, readily distinguishable ends.
-      const waist =
-        (1 - 0.31 * Math.exp(-14 * (x + 0.13) ** 2)) * (1 + 0.56 * x * x);
-      y = y * waist * r + 0.11 * Math.sin(3.5 * x);
-      z = z * waist * r - 0.13 * Math.sin(3.2 * x);
-      x *= 1 + (r - 1) * 0.23;
-    } else {
-      x *= r;
-      y *= r;
-      z *= r;
-    }
-    if (key === "gaspra") {
-      // A tapering wedge with planar facets.
-      y *= 1 - 0.27 * x;
-      z = Math.min(0.68 - 0.22 * x, z * (1 - 0.4 * x));
-    }
-    p[j] = x;
-    p[j + 1] = y;
-    p[j + 2] = z;
-    tone[i] = 1 + (r - 1) * 0.25;
+    const scale = 1 / (radius * Math.hypot(x, y, z));
+    p[j] = x * axes[0] * scale;
+    p[j + 1] = y * axes[1] * scale;
+    p[j + 2] = z * axes[2] * scale;
+    tone[i] = 1;
   }
-  let max = 0;
-  for (let a = 0; a < 3; a++) {
-    let lo = Infinity,
-      hi = -Infinity;
-    for (let i = a; i < p.length; i += 3) {
-      lo = Math.min(lo, p[i]);
-      hi = Math.max(hi, p[i]);
-    }
-    for (let i = a; i < p.length; i += 3)
-      p[i] = ((p[i] - (hi + lo) / 2) * axes[a]) / (hi - lo);
-  }
-  for (let i = 0; i < p.length; i += 3)
-    max = Math.max(max, Math.hypot(p[i], p[i + 1], p[i + 2]));
-  for (let i = 0; i < p.length; i++) p[i] /= max;
 }
-
 function mesh(obj, key, source, n) {
-  const grid = topology(n);
+  const grid = source?.p ? source : topology(n);
   const { count, faces } = grid;
-  const p = new Float32Array(count * 3),
-    normal = new Float32Array(count * 3),
-    tone = new Float32Array(count);
-  if (source) readGrid(source, n, grid, p, tone);
-  else buildIllustration(obj, key, grid, p, tone);
+  const p = source?.p || new Float32Array(count * 3);
+  const normal = new Float32Array(count * 3);
+  const tone = new Float32Array(count).fill(1);
+  if (source?.bytes) readGrid(source, n, grid, p, tone);
+  else if (!source) referenceSurface(key, grid, p, tone);
   // Smooth across adjoining plates using the face areas as weights.
   for (let i = 0; i < faces.length; i += 3) {
     const a = 3 * faces[i],
@@ -458,7 +451,8 @@ function mesh(obj, key, source, n) {
     tone,
     uv,
     color,
-    rough: rec?.[4] || 1 + Math.sin(seed) * 0.2,
+    rough: source?.bytes ? rec?.[4] || 1 : 0,
+    grid: !source,
     view: new Float32Array(count * 6),
     boulders: key === "bennu",
   };
@@ -466,6 +460,11 @@ function mesh(obj, key, source, n) {
 
 // Seamless procedural micro-relief. Store local height slopes instead of
 // baked highlights so the crater walls relight when the camera moves.
+function rng(seed) {
+  let state = seed >>> 0;
+  return () =>
+    (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
+}
 const textures = new Map();
 function detail(boulders) {
   if (textures.has(boulders)) return textures.get(boulders);
@@ -540,8 +539,19 @@ function detail(boulders) {
 // Orthographic software rasterization keeps the exact same 3D geometry,
 // shading and visibility on devices where WebGL is unavailable.
 function raster({ size, pixels, z }, model, pose) {
-  const { p, normal, count, view, uv, tone, faces, color, rough, boulders } =
-    model;
+  const {
+    p,
+    normal,
+    count,
+    view,
+    uv,
+    tone,
+    faces,
+    color,
+    rough,
+    boulders,
+    grid,
+  } = model;
   const X = viewVector(pose, { x: 1, y: 0, z: 0 });
   const Y = viewVector(pose, { x: 0, y: 1, z: 0 });
   const Z = viewVector(pose, { x: 0, y: 0, z: 1 });
@@ -552,7 +562,7 @@ function raster({ size, pixels, z }, model, pose) {
   const half = (size - 1) * 0.5;
   const relief = rough * Math.min(1, size / 390);
   const textureContrast = Math.min(1, rough);
-  const tile = detail(boulders);
+  const tile = rough ? detail(boulders) : null;
   pixels.fill(0);
   z.fill(-Infinity);
   for (let t = 0; t < count; t++) {
@@ -629,43 +639,39 @@ function raster({ size, pixels, z }, model, pose) {
         // Filter the moving texture in body coordinates. A nearest-texel
         // lookup makes boulders shimmer under a slow drag, especially at
         // high zoom where one sample may cover several display pixels.
-        const ix = Math.floor(u),
-          iy = Math.floor(v),
-          fx = u - ix,
-          fy = v - iy;
-        const row = (iy & 511) * 512,
-          next = ((iy + 1) & 511) * 512;
-        const col = ix & 511,
-          rightCol = (ix + 1) & 511;
-        const q = (row + col) * 3,
-          qx = (row + rightCol) * 3;
-        const qy = (next + col) * 3,
-          qxy = (next + rightCol) * 3;
-        const w = (1 - fx) * (1 - fy),
-          wx = fx * (1 - fy),
-          wy = (1 - fx) * fy,
-          wxy = fx * fy;
-        const gx =
-          w * tile[q] + wx * tile[qx] + wy * tile[qy] + wxy * tile[qxy];
-        const gy =
-          w * tile[q + 1] +
-          wx * tile[qx + 1] +
-          wy * tile[qy + 1] +
-          wxy * tile[qxy + 1];
-        const local =
-          w * tile[q + 2] +
-          wx * tile[qx + 2] +
-          wy * tile[qy + 2] +
-          wxy * tile[qxy + 2];
+        let bump = 0,
+          shading = 1;
         const ndl =
           alpha * view[a + 3] + beta * view[b + 3] + gamma * view[c + 3];
-        const bump =
-          gx *
-            (alpha * view[a + 4] + beta * view[b + 4] + gamma * view[c + 4]) +
-          gy * (alpha * view[a + 5] + beta * view[b + 5] + gamma * view[c + 5]);
+        if (tile) {
+          const ix = Math.floor(u),
+            iy = Math.floor(v),
+            fx = u - ix,
+            fy = v - iy;
+          const i0 = 3 * ((iy & 511) * 512),
+            i1 = 3 * (((iy + 1) & 511) * 512);
+          const j0 = 3 * (ix & 511),
+            j1 = 3 * ((ix + 1) & 511);
+          const sample = (k) =>
+            (1 - fy) * ((1 - fx) * tile[i0 + j0 + k] + fx * tile[i0 + j1 + k]) +
+            fy * ((1 - fx) * tile[i1 + j0 + k] + fx * tile[i1 + j1 + k]);
+          bump =
+            sample(0) *
+              (alpha * view[a + 4] + beta * view[b + 4] + gamma * view[c + 4]) +
+            sample(1) *
+              (alpha * view[a + 5] + beta * view[b + 5] + gamma * view[c + 5]);
+          shading = 1 + textureContrast * (sample(2) - 1);
+        } else if (grid) {
+          const a = (u * 12) / 1024,
+            b = (v * 24) / 1024;
+          const gap = Math.min(
+            Math.abs(a - Math.round(a)),
+            Math.abs(b - Math.round(b)),
+          );
+          shading += 0.33 * Math.max(0, 1 - gap * 19);
+        }
         const reflectance =
-          (1 + textureContrast * (local - 1)) *
-          (alpha * tone[ai] + beta * tone[bi] + gamma * tone[ci]);
+          shading * (alpha * tone[ai] + beta * tone[bi] + gamma * tone[ci]);
         const diffuse = Math.max(0, ndl + bump);
         const intensity =
           reflectance * (0.052 + 0.68 * Math.sqrt(diffuse) + 0.26 * diffuse);

@@ -6,7 +6,7 @@ import {
   shapeSource,
 } from "./moon-geometry.js";
 import { drawMoon, prepareMoon, readyMoonPreview } from "./moon-model.js";
-import { Rocks, rockNote, rockSource, isRock } from "./rocks.js";
+import { Rocks, rockNote, rockSources, isRock } from "./rocks.js";
 const rocks = new Rocks();
 export const rockModel = isRock;
 export function smallModel(n) {
@@ -30,8 +30,7 @@ export function smallNote(n) {
 }
 export function smallSources(n) {
   if (moonRadii[n.id]) return [moonSource(n.id), shapeSource];
-  const src = rockModel(n) && rockSource(n);
-  return src ? [src] : [];
+  return rockModel(n) ? rockSources(n) : [];
 }
 export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false) {
   if (!pose) pose = homePose(n.id);

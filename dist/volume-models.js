@@ -1,4 +1,4 @@
-import { detections } from "./volume-fields.js";
+import { redshiftFields, redshiftPositions } from "./redshift-field.js";
 // Distances within these illustrative volumes are compressed. Shapes follow
 // the individual NASA, ESO, ESA and Webb references in galaxy-guide.js,
 // fields.js and cosmic-objects.js. Particles represent stellar populations
@@ -298,6 +298,33 @@ export function makeVolume(id, density = 1) {
         nursery(f, ...p, 0.027, 990, ice, 1.6);
       }
     }
+    // Simplified knots from Chemin et al. (2009), §5.1. The neutral
+    // hydrogen extends past the optical rings and bends into a different plane.
+    const hydrogen = [
+      [19, 74.3, 37.7],
+      [27, 74, 38],
+      [32.5, 61, 29],
+      [34, 77, 37.7],
+      [38, 80, 37.7],
+    ];
+    for (let j = 1; j < hydrogen.length; j++) {
+      const a = hydrogen[j - 1],
+        b = hydrogen[j];
+      for (let k = 0; k < 5300 / density; k++) {
+        const t = r(),
+          angle = r() * tau;
+        const [radius, tilt, pa] = a.map((v, i) => v + (b[i] - v) * t);
+        // Compress the radius beyond the optical disk to keep both visible.
+        const scale = 0.44 + (radius - 19) * 0.0034;
+        const f = frame(scale, tilt, -0.57 + ((pa - 37.7) * PI) / 180);
+        emit(
+          f(cos(angle), sin(angle), g() * 0.016),
+          aqua,
+          0.18 + 0.19 * (1 - t),
+          0.002,
+        );
+      }
+    }
     companion(frame(0.067, 19, -0.79, [0.17, 0.187, 0.092]), 0.54, cream);
     companion(frame(0.034, 11, 0.27, [-0.137, -0.044, -0.12]), 0.34, old, 3800);
   } else if (id === "sombrero" || id === "centaurus-a") {
@@ -439,89 +466,34 @@ export function makeVolume(id, density = 1) {
     ball(f, center, [0.24, 0.24, 0.052], 26300, cream, 1.68);
     disk(f, 31000, -3, old, 0.062, 0.75);
     jet(f, 0.92, 0.72, pink, 2.27);
-  } else if (id === "jades" || id === "smacs-0723" || id === "hudf") {
-    // Preserve the observed angular positions at home. Scatter the centers
-    // in depth independently of color, which is insufficient for a distance.
-    const lens = id === "smacs-0723",
-      field = atob(detections[id]);
-    const aspect = lens ? 1.02 : id === "jades" ? 0.701 : 1;
-    for (let j = 0; j < field.length; j += 6) {
+  } else if (redshiftFields[id]) {
+    // The point centers are measured in angle and redshift. Surrounding
+    // particles only soften the display marker, they describe no galaxy
+    // structure. A warm gold band identifies the foreground SMACS cluster.
+    for (const [j, p] of redshiftPositions(id).entries()) {
       layout(j);
-      const packed =
-        (field.charCodeAt(j) << 24) |
-        (field.charCodeAt(j + 1) << 16) |
-        (field.charCodeAt(j + 2) << 8) |
-        field.charCodeAt(j + 3);
-      const x = (packed >>> 22) / 1023 - 0.5,
-        y = 0.5 - ((packed >>> 12) & 1023) / 1023;
-      const major = ((packed >>> 7) & 31) * 0.5,
-        ratio = ((packed >>> 4) & 7) / 7;
-      const hue = field.charCodeAt(j + 4),
-        light = field.charCodeAt(j + 5) / 255;
-      const z = (r() - 0.5) * 0.59;
-      const k = (1 - 0.36 * z) * 0.964,
-        size = 0.004 + major * 0.00159;
-      const f = frame(
-        size,
-        (Math.acos(ratio) * 180) / PI,
-        PI * (0.5 - ((packed & 15) + 0.5) / 16),
-        [x * k, y * k * aspect, z],
-      );
       const color =
-        hue < 72
-          ? ember
-          : hue < 110
-            ? gold
-            : hue < 126
-              ? cream
-              : hue < 133
-                ? white
-                : ice;
+        id === "smacs-0723" && Math.abs(p.z - 0.39) < 0.013
+          ? gold
+          : p.z < 1
+            ? aqua
+            : p.z < 2
+              ? ice
+              : p.z < 4
+                ? lilac
+                : cream;
+      const at = [p.x, p.y, p.depth];
+      emit(at, color, 2.6, 1);
       ball(
-        f,
-        center,
-        [0.43, 0.35, 0.117],
-        57 + size * 6530,
+        (...coords) => coords,
+        at,
+        [0.004, 0.004, 0.002],
+        47,
         color,
-        (0.06 + size * 11.5) * light * light,
-        0.56,
-        0.007,
-      );
-    }
-    if (lens) {
-      companion(
-        frame(0.075, 16, 0.59, [0.013, -0.014, 0.025]),
         0.52,
-        cream,
-        4800,
+        0.92,
+        0,
       );
-      companion(
-        frame(0.044, 21, -0.83, [0.063, 0.015, 0.026]),
-        0.31,
-        cream,
-        2300,
-      );
-      // Tangential arcs are apparent images, shown around the foreground
-      // cluster. They are not intrinsic curved structures of the sources.
-      for (const [angle, rad, span] of [
-        [0.49, 0.167, 0.257],
-        [1.17, 0.252, 0.22],
-        [3.12, 0.127, 0.217],
-        [3.51, 0.183, 0.17],
-        [4.38, 0.29, 0.19],
-        [0.036, 0.193, 0.25],
-      ]) {
-        for (let k = 0; k < 723 / density; k++) {
-          const t = r() - 0.5,
-            u = angle + span * t,
-            a = rad + g() * 0.00171;
-          emit(
-            [a * cos(u), a * sin(u), -0.062 + g() * 0.003],
-            ember,
-            0.45 * (1 - 4 * t * t),
-          );
-        }
-      }
     }
   } else if (id === "ngc-206") {
     const f = frame(0.453, 16, -0.46);

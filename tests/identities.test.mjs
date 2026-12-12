@@ -16,7 +16,11 @@ import {
   paletteColor,
 } from "../dist/identities.js";
 import { StellarDisc, stellarStyle } from "../dist/stellar-disc.js";
-import { paintSurface } from "../dist/materials.js";
+import {
+  paintSurface,
+  exoplanetView,
+  thermalBrightness,
+} from "../dist/materials.js";
 
 const systems = [objects.get("sol").system, ...EXOPLANET_SYSTEMS];
 const planets = systems.flatMap((s) => s.planets);
@@ -72,35 +76,47 @@ test("Incident starlight uses the host and orbital distance independently of pla
   }
 });
 
-test("Illustrations are deterministic, continuous at longitude zero and distinct across exoplanets", () => {
-  const hashes = new Set();
+test("Exoplanet sizing and thermal materials are seamless and encode the available measurements", () => {
   const width = 96,
-    height = 48,
-    buf = new Uint8ClampedArray(width * height * 4);
-  const draw = (p) => {
-    paintSurface(p, buf, width, height);
-    return createHash("sha256").update(buf).digest("hex");
-  };
+    height = 48;
+  const buf = new Uint8ClampedArray(width * height * 4);
+  const thermal = [];
   for (const p of planets.filter((p) => p.letter)) {
-    const hash = draw(p);
-    assert.equal(hash, draw(p));
-    assert.ok(!hashes.has(hash), p.id);
-    hashes.add(hash);
-    let seam = 0,
-      rest = 0;
+    paintSurface(p, buf, width, height);
+    const hash = createHash("sha256").update(buf).digest("hex");
+    paintSurface(p, buf, width, height);
+    assert.equal(createHash("sha256").update(buf).digest("hex"), hash);
     for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const a = (y * width + x) * 4;
-        assert.equal(buf[a + 3], 255);
-        const d = Math.abs(
-          buf[a + 1] - buf[x === 0 ? a + width * 4 - 3 : a - 3],
-        );
-        if (x === 0) seam += d;
-        else rest += d;
-      }
+      const first = y * width * 4,
+        last = first + (width - 1) * 4;
+      assert.deepEqual(
+        buf.slice(first, first + 4),
+        buf.slice(last, last + 4),
+        p.id,
+      );
+      assert.equal(buf[first + 3], 255);
     }
-    assert.ok(seam < (rest / (width - 1)) * 2.9, p.id);
+    const view = exoplanetView(p);
+    if (!view.source) {
+      assert.match(view.note, /unresolved/);
+      assert.equal(thermalBrightness(p, 1), null);
+      continue;
+    }
+    thermal.push(p.id);
+    const [day, night] = view.facts.map(([, label]) => parseInt(label, 10));
+    assert.equal(Math.round(thermalBrightness(p, -1)), night);
+    assert.ok(thermalBrightness(p, 1) > day);
+    const k = 14387.76877 / 15,
+      radiance = (t) => 1 / Math.expm1(k / t);
+    let fullDayside = 0;
+    for (let j = 0; j < 100; j++) {
+      const cosine = (j + 0.5) / 100;
+      fullDayside +=
+        (2 * cosine * radiance(thermalBrightness(p, cosine))) / 100;
+    }
+    assert.ok(Math.abs(k / Math.log1p(1 / fullDayside) - day) < 0.05);
   }
+  assert.deepEqual(thermal, ["trappist-1-b", "trappist-1-c"]);
 });
 test("Stellar profiles vary by catalog class, color, sky neighborhood and host", () => {
   const stars = starIds.map((id) => objects.get(id));
