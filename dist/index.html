@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070a0e" />
+    <meta
+      name="description"
+      content="Explore Earth, the solar system and distant worlds in an interactive orbital atlas."
+    />
+    <title>Orbital Atlas · Earth</title>
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="./assets/fonts/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="./assets/textures/earth-poster.webp"
+      as="image"
+      fetchpriority="high"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to explorer</a>
+    <div id="app">
+      <header class="mast">
+        <a class="brand" href="#/explorer" aria-label="Orbital Atlas home"
+          ><img src="./assets/mark.svg" alt="" width="40" height="40" /><span
+            >Orbital <b>Atlas</b></span
+          ></a
+        >
+        <nav class="main-nav" aria-label="Primary">
+          <a href="#/explorer" data-nav="explorer"
+            ><i data-icon="radar"></i><span>Explorer</span></a
+          >
+          <a href="#/systems" data-nav="systems"
+            ><i data-icon="systems"></i><span>Star systems</span></a
+          >
+          <a href="#/phenomena" data-nav="phenomena"
+            ><i data-icon="comet"></i><span>Phenomena</span></a
+          >
+        </nav>
+        <div class="mast-tools">
+          <span class="live"><b></b> LIVE</span
+          ><time id="utc">--:--:-- UTC</time><span class="tool-rule"></span
+          ><button
+            class="icon-btn"
+            id="fullscreen"
+            title="Enter fullscreen"
+            aria-label="Enter fullscreen"
+          >
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+      </header>
+      <main
+        class="scene"
+        id="main"
+        tabindex="-1"
+        aria-label="Interactive orbital viewport"
+      >
+        <div class="star-photo"></div>
+        <div class="space-tone"></div>
+        <canvas id="space" aria-hidden="true"></canvas
+        ><canvas id="worlds" aria-hidden="true"></canvas>
+        <div class="edge-shade"></div>
+        <div class="callouts" id="tags"></div>
+        <div class="locator">
+          <i data-icon="scope"></i><span id="system-crumb">Sol system</span
+          ><em>/</em><strong id="view-crumb">Local region</strong>
+        </div>
+        <section class="hero" id="hero" aria-live="polite">
+          <div class="eyebrow">
+            <span class="accent-line"></span
+            ><span id="hero-kicker">Terrestrial planet</span>
+          </div>
+          <h1 id="hero-title">Earth</h1>
+          <div class="subtitle" id="hero-sub">The blue planet</div>
+          <p class="intro" id="hero-copy">
+            Liquid oceans, drifting continents, and a thin blue atmosphere. Our
+            home in the cosmos.
+          </p>
+          <div class="measurements" id="hero-facts"></div>
+          <button class="action" id="hero-action">
+            <i data-icon="book"></i><span>Explore planet</span>
+          </button>
+        </section>
+        <section id="profile-extra" class="profile-extra" hidden></section>
+        <div class="view-tools" id="view-tools">
+          <button id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">
+            <i data-icon="plus"></i></button
+          ><button id="zoom-out" title="Zoom out (−)" aria-label="Zoom out">
+            <i data-icon="minus"></i></button
+          ><button id="recenter" title="Reset camera" aria-label="Reset camera">
+            <i data-icon="scope"></i>
+          </button>
+        </div>
+        <div class="scene-footer" id="scene-footer">
+          <div class="interaction-guide">
+            <span><i data-icon="drag"></i> Drag to rotate</span><b>·</b
+            ><span><i data-icon="mouse"></i> Scroll to zoom</span>
+          </div>
+          <div class="switches">
+            <button id="orbits" aria-pressed="true">
+              <i data-icon="orbit"></i> Orbits</button
+            ><button id="labels" aria-pressed="true">
+              <i data-icon="tag"></i> Labels
+            </button>
+          </div>
+        </div>
+        <section id="library" class="library" hidden></section>
+        <div class="notice" id="notice" role="status"></div>
+      </main>
+      <section class="index" aria-label="Celestial body navigator">
+        <div class="index-head">
+          <div>
+            <span class="index-symbol" aria-hidden="true"></span>
+            <h2 id="dock-title">Planet index</h2>
+            <span class="index-count" id="dock-count">08 bodies</span>
+          </div>
+          <button id="map-link">
+            <i data-icon="orbit"></i><span>Solar system view</span>
+          </button>
+        </div>
+        <div id="planet-list" class="planet-list"></div>
+      </section>
+      <footer class="status">
+        <span class="online"><b></b> Simulation online</span>
+        <div>
+          <span>Time rate <strong>1×</strong></span
+          ><span class="status-rule"></span
+          ><button id="about">Data &amp; credits</button>
+        </div>
+      </footer>
+    </div>
+    <dialog id="credits">
+      <button class="dialog-close icon-btn" aria-label="Close credits">
+        <i data-icon="close"></i>
+      </button>
+      <div class="eyebrow"><span class="accent-line"></span> Observatory</div>
+      <h2>Data &amp; credits</h2>
+      <p>
+        Solar System positions follow approximate JPL orbital elements at the
+        displayed UTC. Sizes and distances are compressed for exploration. Local
+        lighting, satellite placements, and meteor trails are illustrative.
+        Exoplanet paths use circular orbits fitted to catalog periods and
+        transit times.
+      </p>
+      <p>
+        Shower activity follows typical annual windows. Individual streaks are
+        simulated.
+      </p>
+      <p>
+        <a
+          href="https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+          target="_blank"
+          rel="noreferrer"
+          >JPL orbital elements</a
+        >
+        ·
+        <a
+          href="https://science.nasa.gov/solar-system/planets/"
+          target="_blank"
+          rel="noreferrer"
+          >NASA planetary science</a
+        >
+        ·
+        <a
+          href="https://exoplanetarchive.ipac.caltech.edu/"
+          target="_blank"
+          rel="noreferrer"
+          >NASA Exoplanet Archive</a
+        >
+      </p>
+      <p>
+        <a
+          href="https://www.amsmeteors.org/meteor-showers/2020-meteor-shower-list/"
+          target="_blank"
+          rel="noreferrer"
+          >American Meteor Society shower calendar</a
+        >
+      </p>
+      <p>
+        <a
+          href="./assets/textures/credits.html"
+          target="_blank"
+          rel="noreferrer"
+          >Planet texture credits and licenses</a
+        >
+      </p>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

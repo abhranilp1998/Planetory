@@ -1,0 +1,37 @@
+const paths = {
+  radar:
+    '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.3"/><path d="m12 12 7-7"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  systems:
+    '<path d="m5 16 6-10 8 11M6 17l11 1"/><circle cx="5" cy="17" r="2.4"/><circle cx="11.5" cy="5" r="2"/><circle cx="19" cy="18" r="2.2"/>',
+  comet:
+    '<path d="m5 13 9-9m-5 13 11-11m-8 13 7-7"/><path d="M9 12a4.2 4.2 0 1 0 3.1 3.1"/>',
+  expand: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+  collapse: '<path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/>',
+  scope:
+    '<circle cx="12" cy="12" r="7"/><path d="M12 1.5v5m0 11v5M1.5 12h5m11 0h5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
+  book: '<path d="M3 5c3-1 6-1 9 1.5C15 4 18 4 21 5v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6.5v13"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  orbit:
+    '<ellipse cx="12" cy="12" rx="10.4" ry="4.9" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',
+  tag: '<path d="m3 12 9-9h7l2 2v7l-9 9z"/><circle cx="16.5" cy="7.5" r="1"/>',
+  drag: '<path d="M8 12V6.5c0-2 3-2 3 0V11 5c0-2 3-2 3 0v6-4c0-2 3-2 3 0v5-2c0-2 3-2 3 0v5c0 5-3 7-6 7h-1c-2 0-3-1-4.5-3L4 13c-1-2 1-3 2-2z"/>',
+  mouse: '<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 5v4"/>',
+  close: '<path d="m5 5 14 14M19 5 5 19"/>',
+  back: '<path d="m14 5-7 7 7 7"/>',
+  layers: '<path d="m3 9 9-5 9 5-9 5zM3 13l9 5 9-5"/>',
+  spark:
+    '<path d="m12 2 2.3 7.5L22 12l-7.7 2.4L12 22l-2.4-7.6L2 12l7.6-2.5z"/>',
+  globe:
+    '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+};
+export const icon = (name) =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  (paths[name] || "") +
+  "</svg>";
+export function applyIcons(root = document) {
+  root
+    .querySelectorAll("i[data-icon]")
+    .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+}
