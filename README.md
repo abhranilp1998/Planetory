@@ -4,6 +4,8 @@
 
 Explore Earth and the Solar System, fly to nearby stars and galaxies, and compare objects using their measured properties. The atlas runs as a static website with native JavaScript modules. The complete app, including textures and fonts, lives in `dist/`.
 
+Open **Feedback** in either view to email Abhranil Paul, suggest a change or edit a catalog entry. The [contribution guide](CONTRIBUTING.md) covers issues, data corrections, pull requests and private security reports.
+
 ## Run locally
 
 From the repository root, start a local HTTP server.

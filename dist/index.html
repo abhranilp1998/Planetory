@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-dm9cY22lZRROGlhohJlweoXcIg4OylVaI1kllAtUalU='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-BR8h5K/JqhULK4S9YzSTW3yYalulfFjOlzPXAQcIjTE='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -30,6 +30,7 @@
     />
     <link rel="stylesheet" href="./style.css?v=info-5" />
     <link rel="stylesheet" href="./object-info.css?v=info-5" />
+    <link rel="stylesheet" href="./feedback.css?v=1" />
   </head>
   <body>
     <a href="#main" class="skip">Skip to explorer</a>
@@ -162,7 +163,7 @@
         <div id="planet-list" class="planet-list"></div>
       </section>
       <footer class="status">
-        <span class="online"><b></b> Simulation online</span>
+        <span class="online"><b></b><span><span>Simulation </span>online</span></span>
         <div>
           <div class="time-control">
             <button
@@ -194,6 +195,10 @@
           </div>
           <span class="status-rule"></span
           ><button id="about">Data &amp; credits</button>
+          <span class="status-rule"></span>
+          <button id="feedback" aria-haspopup="dialog">
+            <i data-icon="feedback"></i>Feedback
+          </button>
         </div>
       </footer>
     </div>
@@ -256,15 +261,16 @@
     <script type="importmap">
       {
         "imports": {
-          "./icons.js": "./icons.js?v=info-5",
+          "./icons.js": "./icons.js?v=feedback-1",
+          "./feedback.js": "./feedback.js?v=1",
           "./galaxies.js": "./galaxies.js?v=info-5",
           "./object-info.js": "./object-info.js?v=info-5",
           "./object-details.js": "./object-details.js?v=info-5",
-          "./cosmic-objects.js": "./cosmic-objects.js?v=info-5",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=feedback-1",
           "./scene.js": "./scene.js?v=info-5"
         }
       }
     </script>
-    <script type="module" src="./app.js?v=info-5"></script>
+    <script type="module" src="./app.js?v=feedback-1"></script>
   </body>
 </html>

@@ -1,4 +1,12 @@
 const paths = {
+  feedback:
+    '<path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 3v-3.2A3 3 0 0 1 3 15V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8m-8 4h5"/>',
+  mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3.5 6 8.5 7 8.5-7"/>',
+  edit: '<path d="m15 5 4 4M4 20l5-1L21 7a1.4 1.4 0 0 0 0-2l-2-2a1.4 1.4 0 0 0-2 0L5 15Z"/>',
+  branch:
+    '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 8v8m0 0c0-5 12-1 12-7"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4" stroke-width="2"/>',
   forward: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
   external: '<path d="M5 19 19 5M7 5h12v12"/>',

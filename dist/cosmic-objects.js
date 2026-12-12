@@ -168,6 +168,21 @@ export const galaxyIds = [
 ];
 export const fieldIds = fields.map((f) => f.id);
 
+// The edit link should open the source record, including for objects
+// that are assembled into the map from several different catalogs.
+export function sourceFileFor(record) {
+  if (Object.hasOwn(COSMIC_CATALOG, record.id)) return "cosmic-catalog.js";
+  if (
+    (record.body && !record.satellite) ||
+    (record.system && record.id !== "sol")
+  )
+    return "astronomy.js";
+  if (stars.some((s) => s.id === record.id)) return "stars.js";
+  if (galaxies.some((g) => g.id === record.id)) return "galaxies.js";
+  if (fieldIds.includes(record.id)) return "fields.js";
+  return "cosmic-objects.js";
+}
+
 add({
   id: "solar-neighborhood",
   name: "Star systems",

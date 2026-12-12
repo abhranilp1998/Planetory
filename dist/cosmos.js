@@ -1,5 +1,6 @@
 import {
   objects,
+  sourceFileFor,
   defaultChild,
   pathTo,
   modelNames,
@@ -8,6 +9,7 @@ import {
   fieldIds,
 } from "./cosmic-objects.js";
 import { ObjectInfo } from "./object-info.js";
+import { setupFeedback } from "./feedback.js";
 import { infoLabel, groupOf, displayName } from "./object-details.js";
 import { CosmicScene } from "./cosmic-scene.js";
 import { chartFor, measure, shortName } from "./sky-layout.js";
@@ -114,6 +116,11 @@ const routes = {
   ],
 };
 applyIcons();
+setupFeedback(() => {
+  endTour();
+  info.close(true);
+  return { topic: displayName(current), file: sourceFileFor(current) };
+});
 try {
   const prior = sessionStorage.getItem("atlas-explorer-location");
   if (
@@ -698,7 +705,7 @@ document.addEventListener("keydown", (e) => {
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
-    dialog.open ||
+    document.querySelector("dialog:modal") ||
     info.opened ||
     e.target.matches("input,textarea")
   )

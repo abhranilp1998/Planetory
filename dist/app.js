@@ -6,6 +6,7 @@ import {
 } from "./astronomy.js";
 import { applyIcons, icon } from "./icons.js";
 import { ObjectInfo } from "./object-info.js";
+import { setupFeedback } from "./feedback.js";
 import { SimulationClock } from "./simulation-clock.js";
 import { Scene, localSystem } from "./scene.js";
 
@@ -459,9 +460,11 @@ function drawDock(system, selected) {
       );
     })
     .join("");
-  $("#planet-list").querySelectorAll(".exo-thumb").forEach((thumb, index) => {
-    thumb.style.setProperty("--planet-color", system.planets[index].color);
-  });
+  $("#planet-list")
+    .querySelectorAll(".exo-thumb")
+    .forEach((thumb, index) => {
+      thumb.style.setProperty("--planet-color", system.planets[index].color);
+    });
   highlightPlanet();
 }
 function systemArt(system) {
@@ -645,6 +648,13 @@ fullscreen.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", syncFullscreen);
 document.addEventListener("webkitfullscreenchange", syncFullscreen);
+setupFeedback(() => {
+  info.close(true);
+  return {
+    topic: document.title.replace("Orbital Atlas · ", ""),
+    file: "astronomy.js",
+  };
+});
 $("#about").onclick = () => {
   info.close(true);
   $("#credits").showModal();
@@ -663,7 +673,13 @@ $("#credits").addEventListener("click", (e) => {
   }
 });
 window.addEventListener("keydown", (e) => {
-  if (e.altKey || e.ctrlKey || e.metaKey || $("#credits").open || info.opened)
+  if (
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    document.querySelector("dialog:modal") ||
+    info.opened
+  )
     return;
   if (e.key === "/") {
     e.preventDefault();

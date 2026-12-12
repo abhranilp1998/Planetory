@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-yhZ1Mp5GtIi7O3vQ5eSO3oA3hV6L3NMHvXGsBU0N7Co='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-j3WVXOGHtgmI5XZyJkKZgq1NytgIIBikjitG1B5RO9s='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -31,6 +31,7 @@
     />
     <link rel="stylesheet" href="./cosmos.css?v=info-5" />
     <link rel="stylesheet" href="./object-info.css?v=info-5" />
+    <link rel="stylesheet" href="./feedback.css?v=1" />
   </head>
   <body>
     <div class="observatory">
@@ -60,6 +61,14 @@
             title="Find an object (/)"
           >
             <i data-icon="search"></i><span>Find object</span><kbd>/</kbd>
+          </button>
+          <button
+            id="feedback"
+            title="Feedback"
+            aria-label="Feedback"
+            aria-haspopup="dialog"
+          >
+            <i data-icon="feedback"></i><span>Feedback</span>
           </button>
           <button
             class="plain-icon"
@@ -241,16 +250,17 @@
     <script type="importmap">
       {
         "imports": {
-          "./icons.js": "./icons.js?v=info-5",
+          "./icons.js": "./icons.js?v=feedback-1",
+          "./feedback.js": "./feedback.js?v=1",
           "./galaxies.js": "./galaxies.js?v=info-5",
           "./object-info.js": "./object-info.js?v=info-5",
           "./object-details.js": "./object-details.js?v=info-5",
-          "./cosmic-objects.js": "./cosmic-objects.js?v=info-5",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=feedback-1",
           "./cosmic-scene.js": "./cosmic-scene.js?v=info-5",
           "./sky-layout.js": "./sky-layout.js?v=info-5"
         }
       }
     </script>
-    <script type="module" src="./cosmos.js?v=info-5"></script>
+    <script type="module" src="./cosmos.js?v=feedback-1"></script>
   </body>
 </html>
