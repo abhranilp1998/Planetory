@@ -1,4 +1,12 @@
 const paths = {
+  search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
+  play: '<path d="M7 4.8v14.4L19 12Z" fill="currentColor"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  next: '<path d="M5 5v14l10-7Z" fill="currentColor"/><path d="M19 5v14"/>',
+  prev: '<path d="M19 5v14L9 12Z" fill="currentColor"/><path d="M5 5v14"/>',
+  photo:
+    '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8" cy="9" r="1.5"/><path d="m3.5 16 5-4 3.5 3 4.7-5 4.3 5"/>',
+  deep: '<ellipse cx="12" cy="12" rx="11.5" ry="5.6" transform="rotate(-34 12 12)"/><ellipse cx="12" cy="12" rx="7.6" ry="3.3" transform="rotate(-34 12 12)"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
   radar:
     '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.3"/><path d="m12 12 7-7"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   systems:

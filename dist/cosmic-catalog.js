@@ -4,22 +4,41 @@ const entries = {
     name: "Observable universe",
     kind: "Universe",
     parent: null,
-    children: ["local-group", "matter-only", "vacuum-only"],
+    children: [
+      "local-group",
+      "galaxies",
+      "jades",
+      "smacs-0723",
+      "hudf",
+      "lambda-cdm",
+      "matter-only",
+      "radiation-only",
+      "vacuum-only",
+    ],
     description:
-      "Light takes time to travel. Looking farther into space reveals earlier chapters of cosmic history, from nearby galaxies to the first generations of stars.",
+      "The oldest light we can see escaped when the universe was about 380,000 years old. Every telescope image is a glimpse into the past.",
     facts: [
       ["Cosmic age", "≈13.8 billion years"],
+      ["First freely travelling light", "≈380,000 years after the Big Bang"],
       ["Large-scale structure", "Filaments and voids"],
     ],
     source: "https://science.nasa.gov/exoplanets/what-is-the-universe/",
     sourceLabel: "NASA · What is the universe?",
     additionalSources: [
       [
+        "NASA · Could other universes exist?",
+        "https://science.nasa.gov/image-article/apod-2006-march-1-multiverses-do-other-universes-exist/",
+      ],
+      [
+        "NASA · The early universe",
+        "https://science.nasa.gov/astrophysics/programs/physics-of-the-cosmos/big-bang-and-the-evolution-of-the-universe/",
+      ],
+      [
         "NASA · Large-scale structures",
         "https://science.nasa.gov/universe/galaxies/large-scale-structures/",
       ],
     ],
-    evidence: "Observed structure · age inferred from cosmology",
+    evidence: "Illustrated atlas · relative positions and sizes are schematic",
   },
   "local-group": {
     name: "Local Group",
@@ -165,6 +184,54 @@ const entries = {
     sourceLabel: "NASA / Hubble · 30 Doradus",
     evidence: "Observed star-forming region",
   },
+  "lambda-cdm": {
+    name: "Matter and dark energy",
+    kind: "Expansion model",
+    parent: "universe",
+    children: [],
+    description:
+      "Gravity slowed expansion early on. As matter thinned out, the effect of dark energy grew stronger and expansion began to accelerate.",
+    facts: [
+      ["Matter fraction today", "31.5%"],
+      ["Dark energy fraction today", "68.5%"],
+      ["Assumptions", "Flat space, negligible radiation"],
+    ],
+    source: "https://arxiv.org/abs/1807.06209",
+    sourceLabel: "Planck Collaboration · Cosmological parameters",
+    additionalSources: [
+      [
+        "Ryden · Matter and a cosmological constant, §6.2",
+        "https://sites.astro.caltech.edu/~george/ay21/readings/Ryden_IntroCosmo.pdf#page=117",
+      ],
+    ],
+    evidence: "Flat ΛCDM approximation using Planck 2018 parameters",
+    normalization:
+      "A late-time approximation with pressureless matter and a cosmological constant. The radiation era is outside this approximation.",
+    scaleFactor: (u) => {
+      const ratio = Math.sqrt(0.685 / 0.315);
+      return (Math.sinh(Math.asinh(ratio) * u) / ratio) ** (2 / 3);
+    },
+  },
+  "radiation-only": {
+    name: "Radiation-only universe",
+    kind: "Expansion model",
+    parent: "universe",
+    children: [],
+    description:
+      "As space expands, radiation spreads out and its wavelengths stretch. In this model, doubling the distance between two markers takes four times the cosmic age.",
+    facts: [
+      ["Scale factor", "a ∝ √t"],
+      ["Expansion", "Decelerating"],
+      ["Dominant component", "Radiation"],
+    ],
+    source:
+      "https://ned.ipac.caltech.edu/level5/Sept03/Trodden/Trodden2_3.html",
+    sourceLabel: "Trodden & Carroll · Cosmological evolution",
+    evidence: "Idealized flat universe filled with radiation",
+    normalization:
+      "Only radiation contributes to the density in this example. The early universe passed through a radiation-dominated period.",
+    scaleFactor: (u) => Math.sqrt(u),
+  },
   "matter-only": {
     name: "Matter-only universe",
     kind: "Expansion model",
@@ -187,7 +254,7 @@ const entries = {
     evidence: "Analytic comparison · idealized flat universe",
     timeLabel: "Normalized time t / tᵣ",
     normalization:
-      "Both comparisons share a scale factor of 1 and an expansion rate of 2/3 per unit of normalized time at t / tᵣ = 1.",
+      "The matter-only and vacuum-only examples share an expansion rate of 2/3 per unit of normalized time at t / tᵣ = 1.",
     scaleFactor: (u) => u ** (2 / 3),
   },
   "vacuum-only": {

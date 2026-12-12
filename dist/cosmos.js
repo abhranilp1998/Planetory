@@ -1,14 +1,24 @@
-import { objects, defaultChild, pathTo } from "./cosmic-objects.js";
+import {
+  objects,
+  defaultChild,
+  pathTo,
+  modelNames,
+  starIds,
+  galaxyIds,
+  fieldIds,
+} from "./cosmic-objects.js";
 import { CosmicScene } from "./cosmic-scene.js";
+import { chartFor, measure, shortName } from "./sky-layout.js";
 import { SolarTelemetry } from "./solar-telemetry.js";
 import { applyIcons, icon } from "./icons.js";
-const $ = (selector) => document.querySelector(selector);
-const make = (tag, cls, text) => {
+
+const $ = (s) => document.querySelector(s);
+function make(tag, cls, text) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
   if (text !== undefined) el.textContent = text;
   return el;
-};
+}
 const link = (text, href) => {
   const a = make("a", "", text);
   a.href = href;
@@ -16,14 +26,80 @@ const link = (text, href) => {
 };
 const stage = $("#sky-stage"),
   dialog = $("#sky-dialog"),
-  sheet = $("#sheet-content");
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-const visited = new Map();
-let current = null,
-  routeToken = 0,
+  sheet = $("#sheet-content"),
+  app = $(".observatory");
+const visited = new Map(),
+  origins = new Map();
+let current,
+  related = [],
   panel = "",
   returnFocus = null;
-const scene = new CosmicScene(stage, travel);
+const scene = new CosmicScene(
+  stage,
+  travel,
+  () => endTour(),
+  (zoom, limit) => {
+    $("#wider").disabled = !current?.parent && zoom <= 1;
+    $("#closer").disabled = zoom >= limit;
+    $("#photo-smaller").disabled = zoom <= 1;
+    $("#photo-larger").disabled = zoom >= limit;
+  },
+);
+let tour = null,
+  tourFrame = 0;
+const routes = {
+  universe: [
+    "whirlpool",
+    "sombrero",
+    "cartwheel",
+    "smacs-0723",
+    "local-group",
+    "milky-way",
+    "stars",
+    "betelgeuse",
+    "solar-neighborhood",
+    "sol",
+    "earth",
+  ],
+  galaxies: [
+    "whirlpool",
+    "cigar",
+    "centaurus-a",
+    "m87",
+    "cartwheel",
+    "stephans-quintet",
+    "ngc-1300",
+    "andromeda",
+  ],
+  stars: [
+    "sun",
+    "proxima-centauri",
+    "sirius",
+    "betelgeuse",
+    "rigel",
+    "polaris",
+    "crab-pulsar",
+  ],
+  fields: ["jades", "smacs-0723", "hudf", "veil"],
+  "solar-neighborhood": [
+    "trappist-1",
+    "trappist-1-e",
+    "kepler-186",
+    "kepler-186-f",
+    "sol",
+    "saturn",
+    "earth",
+  ],
+  "local-group": [
+    "andromeda",
+    "ngc-206",
+    "triangulum",
+    "ngc-604",
+    "lmc",
+    "tarantula",
+    "milky-way",
+  ],
+};
 applyIcons();
 try {
   const prior = sessionStorage.getItem("atlas-explorer-location");
@@ -34,162 +110,369 @@ try {
   )
     $("#exit-atlas").href = "./" + prior;
 } catch {}
+for (const [id, label] of modelNames)
+  $("#model-picks").append(link(label, "#" + id));
 function preferred(id) {
-  return visited.get(id) || defaultChild(id);
+  const last = visited.get(id);
+  // Keep the scale controls anchored to a physical route into the Local Group.
+  if (id === "universe" || id === "local-group" || id === "milky-way")
+    return defaultChild(id);
+  return last || defaultChild(id);
 }
 function go(id) {
-  if (objects.has(id) && current?.id !== id) location.hash = id;
+  if (!objects.has(id) || current?.id === id) return;
+  location.hash = id;
 }
-function travel(direction) {
+function travel(direction, target) {
   if (!current) return;
-  const id = direction > 0 ? preferred(current.id) : current.parent;
-  if (id) {
-    scene.lockUntil = performance.now() + 700;
-    go(id);
-  } else scene.changeZoom(direction > 0 ? 1.25 : 0.82, false);
+  endTour();
+  const id =
+    direction > 0
+      ? target || preferred(current.id)
+      : origins.get(current.id) || current.parent;
+  if (id && !scene.inspecting) go(id);
+  else
+    scene.changeZoom(direction > 0 ? 1.38 : 0.76, undefined, undefined, false);
 }
-function recordForHash() {
-  return objects.get(location.hash.slice(1)) || objects.get("milky-way");
-}
-const labelFor = (node) =>
-  node.id === "universe"
-    ? "Universe"
-    : node.id === "local-group"
+function labelFor(n) {
+  if (n.scaleFactor) return "Model";
+  if (n.body) return n.name;
+  if (n.starType) return shortName(n);
+  if (n.system) return n.id === "sol" ? "Solar System" : n.name;
+  if (n.category === "galaxies")
+    return n.id === "stephans-quintet"
       ? "Group"
-      : node.kind === "Galaxy"
-        ? "Galaxy"
-        : node.system
-          ? "System"
-          : node.body
-            ? "Planet"
-            : node.scaleFactor
-              ? "Model"
-              : node.id === "solar-neighborhood"
-                ? "Stars"
-                : "Region";
-function routeNavigation(node) {
-  const path = pathTo(node.id);
-  path.slice(1).forEach((item) => visited.set(item.parent, item.id));
+      : n.parent === "galaxies"
+        ? shortName(n)
+        : "Galaxy";
+  if (n.category === "fields") return n.id === "veil" ? "Nebula" : "Deep field";
+  return (
+    {
+      universe: "Universe",
+      "local-group": "Group",
+      "solar-neighborhood": "Systems",
+      stars: "Stars",
+      fields: "Telescope",
+      galaxies: "Galaxies",
+    }[n.id] || "Region"
+  );
+}
+function channel(n) {
+  if (n.scaleFactor) return "lambda-cdm";
+  if (n.body || n.system || n.id === "solar-neighborhood")
+    return "solar-neighborhood";
+  if (n.category) return n.category;
+  if (n.id === "local-group") return "galaxies";
+  return n.id;
+}
+function navigation(n) {
+  const path = pathTo(n.id);
+  path.slice(1).forEach((p) => visited.set(p.parent, p.id));
+  for (const a of $("#channels").children) {
+    if (a.hash === "#" + channel(n)) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
   const crumbs = $("#ancestry");
   crumbs.replaceChildren();
-  const short = path.length > 4 ? [path[0], ...path.slice(-3)] : path;
-  short.forEach((p) => {
-    const last = p === node;
-    const crumb = last ? make("span", "", p.name) : link(p.name, "#" + p.id);
-    if (last) crumb.setAttribute("aria-current", "page");
-    crumbs.append(crumb);
-  });
+  if (!chartFor(n.id) && !n.scaleFactor) {
+    const short = path.length > 4 ? [path[0], ...path.slice(-3)] : path;
+    for (const item of short)
+      crumbs.append(
+        item === n
+          ? make("span", "", n.name)
+          : link(
+              item.id === "universe" ? "Universe" : item.name,
+              "#" + item.id,
+            ),
+      );
+  }
   const trail = [...path];
-  let child = preferred(node.id);
+  let child = preferred(n.id);
   while (child) {
-    const obj = objects.get(child);
-    trail.push(obj);
+    const item = objects.get(child);
+    trail.push(item);
     child = preferred(child);
   }
   const rail = $("#scale-path");
   rail.replaceChildren();
-  for (const p of trail) {
-    const a = link(labelFor(p), "#" + p.id);
-    a.title = p.name;
-    a.setAttribute("aria-label", labelFor(p) + " · " + p.name);
-    if (p === node) a.setAttribute("aria-current", "step");
+  for (const item of trail) {
+    const a = link(labelFor(item), "#" + item.id);
+    a.title = item.name;
+    a.setAttribute("aria-label", labelFor(item) + " · " + item.name);
+    if (item === n) a.setAttribute("aria-current", "step");
     rail.append(a);
   }
+  const active = rail.querySelector("[aria-current]");
+  if (rail.scrollWidth > rail.clientWidth)
+    rail.scrollLeft =
+      active.offsetLeft - rail.clientWidth / 2 + active.offsetWidth / 2;
 }
-function paintRoute(node) {
-  current = node;
-  scene.set(node);
-  routeNavigation(node);
-  stage.dataset.model = String(Boolean(node.scaleFactor));
-  document.title = node.name + " · Deep Sky · Orbital Atlas";
-  $("#sky-title").textContent = node.name;
+function relatedTo(n) {
+  if (n.category === "stars") return starIds;
+  if (n.category === "galaxies") return galaxyIds;
+  if (n.category === "fields") return fieldIds;
+  if (n.body) return objects.get(n.parent).system.planets.map((p) => p.id);
+  if (n.system) return objects.get(n.parent).children;
+  if (["ngc-206", "ngc-604", "tarantula", "galactic-center"].includes(n.id))
+    return ["ngc-206", "ngc-604", "tarantula", "galactic-center"];
+  return [];
+}
+function sibling(step) {
+  const i = related.indexOf(current.id);
+  if (i >= 0) go(related[(i + step + related.length) % related.length]);
+}
+function paintRoute(n) {
+  const previous = current;
+  current = n;
+  if (
+    previous &&
+    chartFor(previous.id) &&
+    chartFor(previous.id).some(([id]) => id === n.id)
+  )
+    origins.set(n.id, previous.id);
+  else origins.delete(n.id);
+  if (previous?.scaleFactor && n.scaleFactor)
+    scene.epoch = Number($("#epoch").value);
+  else scene.epoch = 1;
+  scene.set(n);
+  navigation(n);
+  const chart = Boolean(chartFor(n.id)),
+    dest = preferred(n.id);
+  const intro = {
+    universe: "13.8 billion years",
+    galaxies: galaxyIds.length + " destinations",
+    stars: "Inside the Milky Way",
+    fields: "Hubble & Webb",
+    "solar-neighborhood": "20 planets · 3 systems",
+    "local-group": "Our galactic neighborhood",
+  };
+  document.title = n.name + " · Deep Sky · Orbital Atlas";
+  $("#sky-title").textContent = n.id === "universe" ? "The Universe" : n.name;
+  $("#sky-title").classList.toggle("long", n.name.length > 14);
+  const distance = n.facts.find(([k]) => /distance/i.test(k))?.[1];
+  const kind = n.id === "milky-way" ? "Barred spiral galaxy" : n.kind;
   $("#sky-kind").textContent =
-    node.id === "milky-way" ? "Barred spiral galaxy" : node.kind;
-  $("#sky-desc").textContent = node.description;
-  const dest = preferred(node.id);
-  const a = $("#enter-object");
-  const action = node.body
+    intro[n.id] || kind + (distance && !n.body ? "   ·   " + measure(n) : "");
+  $("#sky-desc").textContent = n.description;
+  $("#sky-desc").hidden = chart && !tour;
+  $("#tour-start").hidden = !chart;
+  const action = $("#enter-object");
+  action.hidden = chart || !!n.scaleFactor || (!dest && !n.body && !!n.image);
+  action.href = n.body ? "./#/planet/" + n.id : "#" + (dest || n.parent);
+  action.querySelector("span").textContent = n.body
     ? "Open planet page"
-    : node.scaleFactor
-      ? "Compare expansion models"
-      : node.id === "milky-way" && dest === "solar-neighborhood"
-        ? "Explore star systems"
-        : dest
-          ? "Enter " + objects.get(dest).name
-          : "Back to " + objects.get(node.parent).name;
-  a.href = node.body
-    ? "./#/planet/" + node.id
-    : "#" +
-      (node.scaleFactor
-        ? node.id === "matter-only"
-          ? "vacuum-only"
-          : "matter-only"
-        : dest || node.parent);
-  a.querySelector("span").textContent = action;
-  $("#wider").disabled = !node.parent;
-  $("#closer").disabled = !node.children.length && scene.zoom >= 2.75;
-  $("#model-time").hidden = !node.scaleFactor;
-  if (node.scaleFactor) {
-    $("#epoch").value = 1;
+    : n.id === "milky-way" && dest === "solar-neighborhood"
+      ? "Explore star systems"
+      : dest
+        ? "Enter " + objects.get(dest).name
+        : n.id === "sun"
+          ? "Solar System"
+          : "All stars";
+  $("#inspect").hidden = !n.image;
+  $("#model-time").hidden = !n.scaleFactor;
+  $("#labels").hidden = !scene.points.size;
+  if (n.scaleFactor) {
+    for (const a of $("#model-picks").children) {
+      if (a.hash === "#" + n.id) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    $("#epoch").value = scene.epoch;
     updateEpoch();
   }
-  const hint = $("#view-hint");
-  hint.replaceChildren();
-  hint.append(
-    make("b", "", node.medium || node.evidence),
-    document.createTextNode(
-      node.body
-        ? "Drag to rotate · Scroll to zoom"
-        : "Drag to pan · Scroll to travel",
-    ),
-  );
-  $("#sky-status").textContent = "Viewing " + node.name;
+  related = relatedTo(n);
+  $("#siblings").hidden = !related.length;
+  $("#related-count").textContent =
+    related.indexOf(n.id) + 1 + " / " + related.length;
+  const credit = $("#credits");
+  credit.replaceChildren();
+  const medium =
+    n.medium ||
+    (n.scaleFactor
+      ? "Expansion model"
+      : n.starType
+        ? "Stellar illustration"
+        : n.body
+          ? "Illustrative globe"
+          : n.system
+            ? "UTC orbit model"
+            : "Schematic map");
+  const button = make("button", "", medium + " · Credits");
+  button.onclick = () => showPanel("credits");
+  credit.append(button);
+  $("#sky-status").textContent = "Viewing " + n.name;
   $("#subject").classList.remove("entering");
   void $("#subject").offsetWidth;
   $("#subject").classList.add("entering");
 }
-async function route() {
-  const id = ++routeToken,
-    node = recordForHash();
-  if (!objects.has(location.hash.slice(1)))
-    history.replaceState(null, "", "#milky-way");
+function route() {
   if (dialog.open) dialog.close();
-  if (current && current !== node && !reduce.matches) {
-    stage.dataset.direction =
-      pathTo(node.id).length < pathTo(current.id).length ? "out" : "in";
-    stage.classList.add("departing");
-    await new Promise((resolve) => setTimeout(resolve, 170));
-  }
-  if (id !== routeToken) return;
-  paintRoute(node);
-  stage.classList.remove("departing");
+  inspect(false);
+  endTour();
+  const n = objects.get(location.hash.slice(1)) || objects.get("universe");
+  if (location.hash !== "#" + n.id) history.replaceState(null, "", "#" + n.id);
+  paintRoute(n);
 }
 function updateEpoch() {
   if (!current?.scaleFactor) return;
-  scene.epoch = Number($("#epoch").value);
-  $("#epoch-value").textContent = scene.epoch.toFixed(2) + " tᵣ";
-  $("#factor").textContent = current.scaleFactor(scene.epoch).toFixed(3);
+  const u = Number($("#epoch").value);
+  scene.epoch = u;
+  $("#epoch-value").textContent = u.toFixed(2) + " tᵣ";
+  $("#factor").textContent = current.scaleFactor(u).toFixed(3);
+  const canvas = $("#scale-chart"),
+    ctx = canvas.getContext("2d"),
+    w = canvas.width,
+    h = canvas.height;
+  const ceiling = Math.max(
+    ...[...modelNames.keys()].map((id) => objects.get(id).scaleFactor(2.5)),
+  );
+  const xy = (i, f) => [
+    8 + ((w - 16) * (i - 0.2)) / 2.3,
+    h - 8 - ((h - 16) * f(i)) / ceiling,
+  ];
+  ctx.clearRect(0, 0, w, h);
+  for (const id of [...modelNames.keys()].sort(
+    (a, b) => Number(a === current.id) - Number(b === current.id),
+  )) {
+    const active = id === current.id,
+      f = objects.get(id).scaleFactor;
+    ctx.lineWidth = active ? 4 : 2;
+    ctx.strokeStyle = active ? "#ffdb9e" : "#67768b";
+    ctx.beginPath();
+    for (let j = 0; j <= 150; j++) ctx.lineTo(...xy(0.2 + (2.3 * j) / 150, f));
+    ctx.stroke();
+  }
+  const [x, y] = xy(u, current.scaleFactor);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, h);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#ffdb9e99";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, 2 * Math.PI);
+  ctx.fillStyle = "#ffdb9e";
+  ctx.fill();
 }
-$("#epoch").addEventListener("input", updateEpoch);
+function inspect(enabled) {
+  if (enabled && !current?.image) return;
+  if (scene.inspecting === enabled) return;
+  app.classList.toggle("inspecting", enabled);
+  scene.inspecting = enabled;
+  scene.center();
+  $("#restore").hidden = $("#image-tools").hidden = !enabled;
+  if (!scene.reduced.matches)
+    scene.canvas.animate(
+      [
+        { opacity: 0.32, transform: enabled ? "scale(.97)" : "scale(1.03)" },
+        { opacity: 1, transform: "scale(1)" },
+      ],
+      { duration: 430, easing: "ease-out" },
+    );
+  if (enabled) {
+    scene.photos.get(current.image);
+    $("#restore").focus({ preventScroll: true });
+  } else $("#inspect").focus({ preventScroll: true });
+}
+function beginTour() {
+  if (!routes[current.id]) return;
+  tour = { route: routes[current.id], i: 0, paused: false };
+  app.classList.add("touring");
+  scene.touring = true;
+  tourStep(0);
+  $("#tour-toggle").focus({ preventScroll: true });
+  tourFrame = requestAnimationFrame(updateTour);
+}
+function tourStep(delta) {
+  tour.i += delta;
+  if (tour.i >= tour.route.length) {
+    endTour();
+    return;
+  }
+  tour.i = Math.max(tour.i, 0);
+  const id = tour.route[tour.i];
+  if (delta === 0) history.pushState({ tour: true }, "", "#" + id);
+  else history.replaceState({ tour: true }, "", "#" + id);
+  paintRoute(objects.get(id));
+  $("#tour-controls").hidden = false;
+  $("#tour-progress").textContent = tour.i + 1 + " / " + tour.route.length;
+  $("#tour-prev").disabled = tour.i === 0;
+  tour.elapsed = 0;
+  tour.last = performance.now();
+  tour.duration = scene.reduced.matches ? 8800 : 7900;
+  $("#tour-track").style.transform = "scaleX(0)";
+  updateTourButton();
+}
+function updateTourButton() {
+  $("#tour-toggle").innerHTML = icon(tour.paused ? "play" : "pause");
+  $("#tour-toggle").setAttribute(
+    "aria-label",
+    tour.paused ? "Resume tour" : "Pause tour",
+  );
+}
+function updateTour(t) {
+  if (!tour) return;
+  if (!tour.paused && !document.hidden)
+    tour.elapsed += Math.max(0, Math.min(120, t - tour.last));
+  tour.last = t;
+  const progress = tour.elapsed / tour.duration;
+  $("#tour-track").style.transform = "scaleX(" + Math.min(1, progress) + ")";
+  if (progress >= 1) tourStep(1);
+  if (tour) tourFrame = requestAnimationFrame(updateTour);
+}
+function endTour() {
+  if (!tour) return;
+  cancelAnimationFrame(tourFrame);
+  tour = null;
+  scene.touring = false;
+  app.classList.remove("touring");
+  $("#tour-controls").hidden = true;
+  $("#sky-desc").hidden = !!chartFor(current.id);
+}
+$("#tour-start").onclick = beginTour;
+$("#tour-stop").onclick = endTour;
+$("#tour-next").onclick = () => tourStep(1);
+$("#tour-prev").onclick = () => tourStep(-1);
+$("#tour-toggle").onclick = () => {
+  tour.paused = !tour.paused;
+  updateTourButton();
+};
+$("#epoch").oninput = updateEpoch;
 $("#wider").onclick = () => travel(-1);
 $("#closer").onclick = () => travel(1);
 $("#center").onclick = () => {
   scene.center();
   $("#sky-status").textContent = "View centered";
 };
-const detailsTable = (facts) => {
-  const dl = make("dl");
-  facts.forEach(([k, v]) => {
-    const row = make("div");
-    row.append(make("dt", "", k), make("dd", "", v));
-    dl.append(row);
-  });
-  return dl;
+$("#labels").onclick = () => {
+  const on = stage.dataset.labels === "off";
+  stage.dataset.labels = on ? "on" : "off";
+  const b = $("#labels");
+  b.setAttribute("aria-pressed", String(on));
+  b.title = on ? "Hide labels" : "Show labels";
+  b.setAttribute("aria-label", b.title);
 };
+$("#photo-smaller").onclick = () => travel(-1);
+$("#photo-larger").onclick = () => travel(1);
+$("#photo-fit").onclick = () =>
+  scene.changeZoom(1 / scene.goalZoom, scene.w / 2, scene.h / 2, false);
+$("#inspect").onclick = () => inspect(true);
+$("#restore").onclick = () => inspect(false);
+$("#next-object").onclick = () => sibling(1);
+$("#prev-object").onclick = () => sibling(-1);
+
+function table(facts) {
+  const dl = make("dl");
+  for (const [key, value] of facts) {
+    const row = make("div");
+    row.append(make("dt", "", key), make("dd", "", value));
+    dl.append(row);
+  }
+  return dl;
+}
 function sources(links) {
   const group = make("div", "sources");
-  for (const [label, url] of links) {
-    const a = link(label + " ↗", url);
+  for (const [name, url] of links) {
+    const a = link(name, url);
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     group.append(a);
@@ -202,95 +485,139 @@ function title(text) {
   return h;
 }
 function showPanel(kind) {
+  if (tour) endTour();
   returnFocus = document.activeElement;
   panel = kind;
   renderPanel();
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   if (kind === "index") $("#object-query").focus();
   else $("#close-sheet").focus();
 }
+function creditsFor(n) {
+  const fragment = document.createDocumentFragment();
+  const ids = new Set([n.id, ...scene.points.keys(), "jades", "veil"]);
+  if (ids.has("local-group"))
+    for (const id of objects.get("local-group").children) ids.add(id);
+  for (const id of ids) {
+    const obj = objects.get(id);
+    if (!obj?.imageSource) continue;
+    fragment.append(
+      sources([[obj.name + " · " + obj.medium, obj.imageSource]]),
+      make("p", "", obj.credit),
+    );
+    if (obj.acknowledgments)
+      fragment.append(make("p", "", obj.acknowledgments));
+  }
+  fragment.append(
+    sources([
+      ["Planet textures and attribution", "./assets/textures/credits.html"],
+      [
+        "Creative Commons Attribution 4.0",
+        "https://creativecommons.org/licenses/by/4.0/",
+      ],
+    ]),
+  );
+  return fragment;
+}
 function renderPanel() {
+  const n = current;
   if (panel === "telemetry") {
     const d = telemetry.details();
     sheet.replaceChildren(
       title("Solar wind"),
       make("p", "", d.description),
-      detailsTable(d.facts),
+      table(d.facts),
       make("p", "", d.note),
       sources(d.links),
     );
     return;
   }
-  if (panel === "notes") {
-    const n = current;
-    const references = [
-      [n.sourceLabel, n.source],
-      ...(n.additionalSources || []),
-    ];
-    if (n.imageSource)
-      references.push([n.medium + " · " + n.credit, n.imageSource]);
-    if (n.body && !n.body.letter)
-      references.push([
-        "Planet textures · Solar System Scope",
-        "https://www.solarsystemscope.com/textures/",
-      ]);
-    const notes = [n.evidence + ".", n.normalization];
-    if (n.id === "universe")
-      notes.push(
-        "The cosmic web is a schematic. The two model destinations let you compare idealized expansion histories.",
-      );
-    else if (n.children.length && !n.system)
-      notes.push(
-        "Map markers guide navigation. Their on-screen spacing is schematic.",
-      );
-    else if (n.system)
-      notes.push(
-        "Orbits use current UTC. Orbital spacing is compressed for visibility.",
-      );
-    if (n.body?.letter)
-      notes.push("Surface colors and features are artistic reconstructions.");
+  if (panel === "credits") {
     sheet.replaceChildren(
-      title(n.name + " field notes"),
-      make("p", "", n.description),
-      detailsTable(n.facts),
-      make("p", "", notes.filter(Boolean).join(" ")),
-      sources(references),
+      title("Image credits"),
+      make(
+        "p",
+        "",
+        n.evidence +
+          ". The atlas overlays and resizes telescope images for navigation. The background combines the JADES field and the Veil Nebula. For individual observations, Full image opens the original framing.",
+      ),
+      creditsFor(n),
     );
     return;
   }
-  const query = make("input", "index-search");
-  query.type = "search";
-  query.autocomplete = "off";
-  query.id = "object-query";
-  query.placeholder = "Find a planet, galaxy, or model";
-  query.setAttribute("aria-label", "Search objects");
+  if (panel === "notes") {
+    const refs = [[n.sourceLabel, n.source], ...(n.additionalSources || [])];
+    const notes = [n.evidence + ".", n.normalization];
+    if (n.id === "universe")
+      notes.push(
+        "Select a star or galaxy to fly toward it, drag to pan, or scroll to travel between scales. The sky is a montage at several scales. Cosmology compares mathematical expansion histories. Other universes remain hypothetical.",
+      );
+    if (n.scaleFactor)
+      notes.push(
+        "The two gold markers track the separation of freely expanding reference points. Scale factor 1 marks the reference time tᵣ in each model. The gold curve shows your choice, with the other three in gray.",
+      );
+    if (n.system)
+      notes.push("Positions use current UTC, with compressed orbital spacing.");
+    if (n.imageSource) refs.push([n.medium + " · " + n.credit, n.imageSource]);
+    if (n.body)
+      refs.push([
+        "Planet textures and attribution",
+        "./assets/textures/credits.html",
+      ]);
+    if (n.acknowledgments) notes.push(n.acknowledgments);
+    sheet.replaceChildren(
+      title(n.name),
+      make("p", "", n.description),
+      table(n.facts),
+      make("p", "", notes.filter(Boolean).join(" ")),
+      sources(refs),
+    );
+    return;
+  }
+  const input = make("input", "index-search");
+  input.type = "search";
+  input.autocomplete = "off";
+  input.id = "object-query";
+  input.placeholder = "Search by name, type or catalog number";
+  input.setAttribute("aria-label", "Search objects");
   const list = make("div", "index-list");
-  function matches() {
-    const q = query.value.trim().toLocaleLowerCase();
+  const clean = (s) => s.toLowerCase().replace(/[’'\s-]/g, "");
+  function filter() {
+    const q = clean(input.value),
+      matches = [];
+    for (const obj of objects.values()) {
+      const name = clean(obj.name);
+      const haystack = [obj.id, obj.kind, ...obj.facts.flat()].map(clean);
+      const rank =
+        name === q
+          ? 0
+          : name.startsWith(q)
+            ? 1
+            : name.includes(q)
+              ? 2
+              : haystack.some((s) => s.includes(q))
+                ? 3
+                : 4;
+      if (rank < 4) matches.push({ obj, rank });
+    }
     const fragment = document.createDocumentFragment();
-    for (const n of objects.values()) {
-      if (
-        ![n.name, n.kind, n.id, ...n.facts.flat()]
-          .join(" ")
-          .toLowerCase()
-          .includes(q)
-      )
-        continue;
-      const a = link(n.name, "#" + n.id);
-      a.append(make("small", "", n.kind));
+    for (const { obj } of matches.sort((a, b) => a.rank - b.rank)) {
+      const a = link(obj.name, "#" + obj.id);
+      a.append(make("small", "", obj.kind));
       a.onclick = () => dialog.close();
       fragment.append(a);
     }
-    if (!fragment.childElementCount)
-      fragment.append(make("p", "", "No matching objects."));
+    if (!matches.length) fragment.append(make("p", "", "No matching objects."));
     list.replaceChildren(fragment);
+    list.scrollTop = 0;
   }
-  query.oninput = matches;
-  query.onkeydown = (e) => {
+  input.oninput = filter;
+  input.onkeydown = (e) => {
     if (e.key === "Enter") list.querySelector("a")?.click();
   };
-  matches();
-  sheet.replaceChildren(title("Object index"), query, list);
+  filter();
+  sheet.replaceChildren(title("Object index"), input, list);
 }
 $("#notes-open").onclick = () => showPanel("notes");
 $("#index-open").onclick = () => showPanel("index");
@@ -322,10 +649,8 @@ $("#full").onclick = async () => {
 if (!document.documentElement.requestFullscreen) $("#full").hidden = true;
 document.addEventListener("fullscreenchange", () => {
   const on = Boolean(document.fullscreenElement);
-  $("#full").setAttribute(
-    "aria-label",
-    on ? "Exit fullscreen" : "Enter fullscreen",
-  );
+  $("#full").title = on ? "Exit fullscreen" : "Enter fullscreen";
+  $("#full").setAttribute("aria-label", $("#full").title);
   $("#full").innerHTML = icon(on ? "collapse" : "expand");
 });
 document.addEventListener("keydown", (e) => {
@@ -337,12 +662,25 @@ document.addEventListener("keydown", (e) => {
     e.target.matches("input,textarea")
   )
     return;
-  if (e.key === "/") {
+  if (e.key === "Escape") {
+    if (scene.inspecting) inspect(false);
+    else endTour();
+    return;
+  }
+  if (e.key === "/" && !scene.inspecting) {
     e.preventDefault();
     showPanel("index");
-  } else if (["+", "=", "-", "_"].includes(e.key)) {
+    return;
+  }
+  if (["+", "=", "-", "_"].includes(e.key)) {
     e.preventDefault();
     travel(["+", "="].includes(e.key) ? 1 : -1);
+  }
+  if (["ArrowRight", "ArrowLeft"].includes(e.key) && !scene.inspecting) {
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    if (tour) {
+      if (tour.i + step >= 0) tourStep(step);
+    } else sibling(step);
   }
 });
 const telemetry = new SolarTelemetry(() => {

@@ -1,3 +1,6 @@
+import { galaxies } from "./galaxies.js";
+import { stars } from "./stars.js";
+import { fields } from "./fields.js";
 import { COSMIC_CATALOG } from "./cosmic-catalog.js";
 import { PLANETS, EXOPLANET_SYSTEMS, SOURCES } from "./astronomy.js";
 const asset = (id) =>
@@ -54,11 +57,121 @@ photo(
   "https://science.nasa.gov/asset/webb/tarantula-nebula-nircam-image/",
   "Webb near-infrared observation",
 );
-at("milky-way").children = ["solar-neighborhood", "galactic-center"];
+for (const id of at("local-group").children) {
+  at(id).thumb = asset(id + "-thumb");
+  at(id).category = "galaxies";
+}
+at("milky-way").children = [
+  "solar-neighborhood",
+  "galactic-center",
+  "stars",
+  "veil",
+];
+add({
+  id: "galaxies",
+  name: "Galaxies",
+  kind: "Extragalactic atlas",
+  parent: "universe",
+  children: galaxies.map((g) => g.id),
+  description:
+    "Some galaxies grow long blue arms. Others turn into rings after a collision or feed jets of plasma from their cores.",
+  facts: [
+    ["Milky Way", "Barred spiral"],
+    ["M87", "Giant elliptical"],
+    ["Cartwheel", "Ring galaxy"],
+  ],
+  source: "https://science.nasa.gov/universe/galaxies/types/",
+  sourceLabel: "NASA · Galaxy types",
+  evidence: "Selected galaxies and groups · sizes and locations are schematic",
+});
+for (const galaxy of galaxies)
+  add({
+    ...galaxy,
+    category: "galaxies",
+    parent: "galaxies",
+    children: [],
+    evidence: "Archived telescope image · distance rounded",
+  });
+add({
+  id: "stars",
+  name: "Stars",
+  kind: "Inside the Milky Way",
+  parent: "milky-way",
+  children: stars.filter((star) => star.id !== "sun").map((star) => star.id),
+  description:
+    "Meet the Sun’s nearest neighbors, the bright supergiants of Orion and a rotating remnant of a stellar explosion.",
+  facts: [
+    ["Nearest star to Earth", "The Sun"],
+    ["Nearest beyond the Sun", "Proxima Centauri"],
+    ["Stellar remnant", "Crab Pulsar"],
+  ],
+  source: "https://science.nasa.gov/universe/stars/types/",
+  sourceLabel: "NASA · Types of stars",
+  evidence: "Illustrated stars · relative sizes and locations are schematic",
+});
+for (const star of stars)
+  add({
+    ...star,
+    category: "stars",
+    parent: star.id === "sun" ? "sol" : "stars",
+    children: [],
+    evidence:
+      "Stellar illustration · colors, motion, companion sizes and spacing are illustrative",
+  });
+for (const field of fields) {
+  add({
+    ...field,
+    category: "fields",
+    parent: field.id === "veil" ? "milky-way" : "universe",
+    children: [],
+    image: asset(field.id),
+    thumb: asset(field.id + "-thumb"),
+    evidence: "Archived observation · composite colors",
+    additionalSources: [
+      [
+        "Image license · CC BY 4.0",
+        "https://creativecommons.org/licenses/by/4.0/",
+      ],
+    ],
+  });
+}
+add({
+  id: "fields",
+  name: "Telescope views",
+  kind: "Archived observations",
+  parent: "universe",
+  children: ["smacs-0723", "hudf", "jades"],
+  description:
+    "Look into deep fields captured by Hubble and Webb. The Veil Nebula lies in our own galaxy, much closer than the galaxies in the deep fields.",
+  facts: [
+    ["Telescopes", "Hubble and Webb"],
+    ["Wavelengths", "Visible and infrared"],
+  ],
+  source: "https://science.nasa.gov/mission/webb/early-universe/",
+  sourceLabel: "NASA · Studying the early universe",
+  evidence: "Archived observations · fields shown at different magnifications",
+});
+for (const id of at("fields").children) at(id).parent = "fields";
+at("universe").children = at("universe")
+  .children.filter((id) => !at("fields").children.includes(id))
+  .concat("fields");
+export const modelNames = new Map([
+  ["lambda-cdm", "Matter + dark energy"],
+  ["matter-only", "Matter"],
+  ["radiation-only", "Radiation"],
+  ["vacuum-only", "Vacuum energy"],
+]);
+export const starIds = stars.map((s) => s.id);
+export const galaxyIds = [
+  ...at("local-group").children,
+  ...galaxies.map((g) => g.id),
+];
+export const fieldIds = fields.map((f) => f.id);
+
 add({
   id: "solar-neighborhood",
-  name: "Solar neighborhood",
-  kind: "Stellar neighborhood",
+  name: "Star systems",
+  kind: "Orbit maps",
   parent: "milky-way",
   children: ["sol", ...EXOPLANET_SYSTEMS.map((s) => s.id)],
   description:
@@ -111,7 +224,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
     name: system.name,
     kind: "Star system",
     parent: "solar-neighborhood",
-    children: system.planets.map((p) => p.id),
+    children: [...system.planets.map((p) => p.id), ...(isSolar ? ["sun"] : [])],
     description: system.description,
     system,
     facts: [
@@ -175,6 +288,8 @@ export const defaultChild = (id) =>
     "milky-way": "solar-neighborhood",
     "solar-neighborhood": "sol",
     sol: "earth",
+    stars: "sirius",
+    galaxies: "whirlpool",
   })[id] || at(id)?.children[0];
 export function pathTo(id) {
   const path = [];
