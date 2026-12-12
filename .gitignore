@@ -1,0 +1,11 @@
+# Local settings and development files
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+node_modules/
+coverage/
+__pycache__/
+
+# dist/ contains the source and assets that run the atlas.
