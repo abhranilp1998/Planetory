@@ -594,7 +594,16 @@ export class Scene {
     ctx.clearRect(0, 0, this.w, this.h);
     this.globes.start(this.w, this.h, this.ratio);
     this.drawSky(now, t);
-    this.drawLocal(l, t, now);
+    const mapPositions = t > 0.001 ? this.positions(epoch) : null;
+    const activeIndex = this.system.planets.indexOf(this.body);
+    const destination = mapPositions
+      ? this.project(mapPositions[activeIndex], this.body, activeIndex, m)
+      : l;
+    const mapRadius = 3.4 + Math.sqrt(this.body.diameterKm / 12756) * 2.05;
+    const x = mix(l.x, destination.x, t);
+    const y = mix(l.y, destination.y, t);
+    const r = l.r * Math.pow(mapRadius / l.r, t);
+    this.drawLocal({ x, y, r }, t, now);
     this.drawMapLines(m, t, epoch);
     if (t > 0.001) {
       const star =
@@ -609,16 +618,12 @@ export class Scene {
         0.1,
         t,
       );
-      const mapPositions = this.positions(epoch);
       const labels = [];
       this.system.planets.forEach((body, i) => {
         const q = this.project(mapPositions[i], body, i, m),
           isCurrent = body.id === this.body.id;
         const radius = 3.4 + Math.sqrt(body.diameterKm / 12756) * 2.05;
-        if (isCurrent) {
-          this.currentMap = { ...q, r: radius };
-          return;
-        }
+        if (isCurrent) return;
         this.globes.render(
           ctx,
           body,
@@ -658,10 +663,6 @@ export class Scene {
         });
       }
     }
-    const dest = this.currentMap || l,
-      x = mix(l.x, dest.x, t),
-      y = mix(l.y, dest.y, t);
-    const r = l.r * Math.pow(Math.max(1, dest.r) / l.r, t);
     const rotation =
       ((now - this.started) * TAU) /
       ((this.body.rotationHours || 25) * 3600000);
