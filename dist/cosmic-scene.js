@@ -12,7 +12,11 @@ import {
   systemPose,
   viewVector,
 } from "./orbit-camera.js";
-import { drawHost, paletteColor } from "./identities.js";
+import { previewOrbits, paintOrbits } from "./model-preview.js";
+import { Volumes, hasVolume } from "./volumes.js";
+import { drawSmall, smallModel, prepareSmall } from "./model-view.js";
+import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
+import { Globes, drawMiniature } from "./globes.js";
 import {
   anchorPan,
   companionPosition,
@@ -115,6 +119,7 @@ export class CosmicScene {
     this.ctx = this.canvas.getContext("2d", { alpha: false });
     this.pins = stage.querySelector("#sky-pins");
     this.photos = new SkyPhotos();
+    this.volumes = new Volumes();
     this.background = new SkyBackground(this.photos);
     this.points = new Map();
     this.previews = new Map();
@@ -207,20 +212,10 @@ export class CosmicScene {
     }
   }
   prepare(n) {
-    if (n.image) this.photos.object(n, true);
-    if ((n.body || n.system) && !this.glLoading)
-      this.glLoading = import("./globes.js")
-        .then(({ Globes, drawMiniature }) => {
-          this.globes = new Globes(this.glCanvas);
-          this.drawMiniature = drawMiniature;
-        })
-        .catch(() => null);
-    if (n.starType && !this.starLoading)
-      this.starLoading = import("./stellar-disc.js")
-        .then(({ StellarDisc }) => {
-          this.star = new StellarDisc();
-        })
-        .catch(() => null);
+    if (smallModel(n)) prepareSmall(n, true);
+    else if (n.image && !hasVolume(n)) this.photos.object(n, true);
+    if (n.body && !this.globes) this.globes = new Globes(this.glCanvas);
+    if (n.starType && !this.star) this.star = new StellarDisc();
   }
   // Capture only during a flight. The moving focus projects the outgoing view
   // onto the incoming object at the same screen position and apparent size.
@@ -289,7 +284,7 @@ export class CosmicScene {
       this.zoom = this.goalZoom = previous.zoom;
       this.zoomState(this.zoom, 6);
       this.returnViews.delete(n.id);
-    } else if (point?.pose && (n.body || n.starType)) {
+    } else if (point?.pose && (n.body || n.starType || smallModel(n))) {
       Object.assign(this, point.pose);
     }
     this.orbits = null;
@@ -300,7 +295,21 @@ export class CosmicScene {
       n.companion ||
       (n.body && n.children.some((id) => objects.get(id)?.satellite))
     );
-    this.rotatable = !!(n.body || n.starType || n.system || n.scaleFactor);
+    this.rotatable = !!(
+      n.body ||
+      n.starType ||
+      n.system ||
+      n.scaleFactor ||
+      smallModel(n) ||
+      hasVolume(n)
+    );
+    this.autoOrbit = false;
+    this.savedView = null;
+    this.stage.dataset.space = this.rotatable
+      ? "3d"
+      : this.polar
+        ? "chart"
+        : "index";
     this.overlay = !!n.body && this.orbitScene;
     this.front.canvas.hidden = !this.overlay;
     if (!this.overlay) this.front.canvas.width = this.front.canvas.height = 1;
@@ -484,9 +493,10 @@ export class CosmicScene {
     } else if (n.system) {
       this.focus = { x: cx, y: cy, width: span * 0.92 };
       this.updateOrbits();
+    } else if (smallModel(n)) {
+      this.focus.width = span * (n.asteroid ? 0.79 : 0.71);
     } else if (n.image) {
-      const ratio =
-        n.asteroid || n.satellite ? 0.83 : n.id === "milky-way" ? 1.24 : 1.12;
+      const ratio = n.id === "milky-way" ? 1.24 : hasVolume(n) ? 1.03 : 1.12;
       this.focus.width = Math.min(
         span * ratio,
         w * (portrait ? 1.04 : widePhone ? 0.44 : 0.765),
@@ -600,7 +610,7 @@ export class CosmicScene {
         y,
         z: depth,
         width: size,
-        pose: body ? planetPose(id, this, this.initialPose) : null,
+        pose: body || radius ? planetPose(id, this, this.initialPose) : null,
       });
       return { id, ...splitOrbit(path) };
     });
@@ -620,6 +630,16 @@ export class CosmicScene {
     ) {
       this.tick = t;
       if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, 0.065);
+      if (
+        this.autoOrbit &&
+        !this.dragging &&
+        !this.inspecting &&
+        !this.flight &&
+        !document.querySelector("dialog[open]")
+      ) {
+        const step = Math.min(dt, 65) * 0.00027;
+        Object.assign(this, turn(this, step, 0));
+      }
       const blend = this.reduced.matches
         ? 1
         : 1 - Math.exp(-Math.min(dt, 80) * 0.012);
@@ -786,16 +806,22 @@ export class CosmicScene {
       else if (this.polar) drawGrid(c, w, h, x, y, zoom);
       else if (n.body) this.renderPlanet(c, cam.alpha);
       else if (n.starType) this.drawStar(c, n, x, y, this.width * 0.5, clock);
+      else if (smallModel(n))
+        drawSmall(c, n, x, y, this.width * 0.5, this, clock, true);
+      else if (hasVolume(n))
+        this.volumes.draw(c, n, x, y, this.width, this, clock);
       else if (n.image)
         this.photos.paint(c, n, x, y, this.width, true, this.imageRoll);
       else if (n.scaleFactor) this.drawExpansion(c, zoom);
       for (const [id, point] of this.points) {
         const obj = objects.get(id);
-        const p = rotateOffset(
-          (point.x - base.x) * zoom,
-          (point.y - base.y) * zoom,
-          this.imageRoll,
-        );
+        const p = hasVolume(n)
+          ? this.volumes.project(n, id, this.width, this)
+          : rotateOffset(
+              (point.x - base.x) * zoom,
+              (point.y - base.y) * zoom,
+              this.imageRoll,
+            );
         const px = x + p.x,
           py = y + p.y;
         const size = point.width * zoom;
@@ -828,7 +854,7 @@ export class CosmicScene {
       if (this.polar) this.placeStars(labels, zoom);
       else this.placePins(labels);
       if (!this.subjectTarget.hidden) {
-        const high = n.system ? 0.64 : n.image ? 0.78 : 1;
+        const high = n.system ? 0.64 : smallModel(n) ? 1 : n.image ? 0.78 : 1;
         const tw = Math.round(this.width),
           th = Math.round(this.width * high);
         ringTarget(this.subjectTarget, n.id, this.lat, this.roll, tw > 8);
@@ -847,80 +873,81 @@ export class CosmicScene {
     }
   }
   drawTarget(c, obj, x, y, size, t) {
-    if (this.node.id === "universe" && chapterSource[obj.id]) {
-      const example = objects.get(chapterSource[obj.id]);
-      if (obj.id === "solar-neighborhood")
-        this.drawSystemPreview(c, example.system, x, y, size, t);
-      else if (obj.id === "stars") {
-        const pulse = 1 + 0.045 * Math.sin(t * 0.8);
-        glow(c, x, y, size * 0.7, example.color, 0.46, 0.08);
-        flare(c, x, y, size * 1.53 * pulse, example.color);
-        flare(
-          c,
-          x + size * 0.28,
-          y - size * 0.11,
-          size * 0.47,
-          example.companion.color,
-        );
-      } else if (example.body) {
-        this.drawOrbiter(
-          c,
-          example,
-          x,
-          y,
-          size * (obj.id === "worlds" ? 0.99 : 1.13),
-        );
-      } else {
-        this.photos.paint(
-          c,
-          example,
-          x,
-          y,
-          size * (obj.id === "asteroids" ? 0.83 : 1),
-          obj.id === "galaxies" || size > 215,
-        );
+    const chapter = this.node.id === "universe" && chapterSource[obj.id];
+    const target = chapter ? objects.get(chapter) : obj;
+    const pose = homePose(target.id);
+    const active = this.hovered === obj.id && !this.reduced.matches;
+    if (active) {
+      if (this.previewHover !== obj.id) {
+        this.previewHover = obj.id;
+        this.previewStart = t;
       }
-      return;
-    }
-    if (obj.body) {
-      this.drawOrbiter(c, obj, x, y, size * 1.24);
-      return;
-    }
-    if (obj.id === "local-group") {
+      const elapsed = t - this.previewStart;
+      pose.yaw += Math.sin(elapsed * 0.58) * 0.86;
+      pose.lat += 0.24 * Math.sin(elapsed * 0.91);
+    } else if (this.previewHover === obj.id) this.previewHover = null;
+    if (target.body) {
+      const r = size * (chapter ? 0.306 : 0.355);
+      drawMiniature(c, target.body, x, y, r, pose);
+    } else if (smallModel(target)) {
+      drawSmall(c, target, x, y, size * (chapter ? 0.35 : 0.435), pose, t);
+    } else if (target.system) {
+      this.drawSystemPreview(
+        c,
+        target.system,
+        x,
+        y,
+        size,
+        t,
+        active ? t - this.previewStart : 0,
+      );
+    } else if (target.starType) {
+      const r = Math.max(4.4, size * (chapter ? 0.305 : 0.3));
+      drawStellarMini(c, target, x, y, r, pose, t);
+      if (target.companion) {
+        const partner = objects.get(target.id + "-b");
+        if (partner)
+          drawStellarMini(
+            c,
+            partner,
+            x + size * 0.37,
+            y - size * 0.18,
+            r * 0.29,
+            pose,
+            t,
+          );
+      }
+    } else if (target.id === "local-group") {
       for (const [id, dx, dy, s] of [
         ["milky-way", -0.156, -0.09, 0.74],
         ["andromeda", 0.245, 0.02, 0.54],
         ["triangulum", 0.06, 0.22, 0.27],
-      ])
-        this.photos.paint(
+      ]) {
+        this.volumes.preview(
           c,
           objects.get(id),
           x + dx * size,
           y + dy * size,
           size * s,
+          active ? pose : undefined,
+          t,
         );
-    } else if (obj.system) {
-      this.drawSystemPreview(c, obj.system, x, y, size, t);
-    } else if (obj.starType) {
-      const pulse =
-        1 +
-        0.047 *
-          Math.sin(t * (obj.starType === "pulsar" ? 2.5 : 0.68) + size * 0.03);
-      flare(c, x, y, Math.max(40, size * 1.74) * pulse, obj.color);
-      if (obj.companion)
-        flare(
+      }
+    } else if (hasVolume(target)) {
+      if (
+        !this.volumes.preview(
           c,
-          x + size * 0.29,
-          y - size * 0.139,
-          size * 0.47,
-          obj.companion.color,
-        );
-    } else {
-      const large =
-        this.points.get(obj.id).width > Math.max(295, this.w * 0.15) ||
-        (this.hovered === obj.id && size > 200);
-      this.photos.paint(c, obj, x, y, size, large);
-    }
+          target,
+          x,
+          y,
+          size,
+          active ? pose : undefined,
+          t,
+        )
+      )
+        glow(c, x, y, size * 0.33, "#cebcaa", 0.34);
+    } else if (target.image)
+      this.photos.paint(c, target, x, y, size, size > 230);
   }
   // The stellar radius is enlarged relative to the debris. Project the
   // near and far halves separately so a drag moves the belts past the star.
@@ -1013,27 +1040,16 @@ export class CosmicScene {
       }
       c.restore();
     }
-    if (!this.star?.draw(c, n, x, y, r, t, this.yaw, this.lat)) {
-      c.save();
-      c.beginPath();
-      c.arc(x, y, r, 0, TAU);
-      c.clip();
-      const tex = this.photos.get("./assets/textures/sun.webp");
-      const g = c.createRadialGradient(x, y, r * 0.11, x, y, r);
-      g.addColorStop(0, "#fff");
-      g.addColorStop(0.6, n.color);
-      g.addColorStop(1, n.color + "a8");
-      c.fillStyle = g;
-      c.fillRect(x - r, y - r, 2 * r, 2 * r);
-      if (tex) {
-        c.globalCompositeOperation = "luminosity";
-        c.globalAlpha *= 0.65;
-        const u = ((((this.yaw + t * 0.042) % TAU) + TAU) % TAU) / TAU;
-        for (let i = 0; i < 2; i++)
-          c.drawImage(tex, x - r + (i - u) * 4 * r, y - r, 4 * r, 2 * r);
-      }
-      c.restore();
-    }
+    if (!this.star?.draw(c, n, x, y, r, t, this.yaw, this.lat))
+      drawStellarMini(
+        c,
+        n,
+        x,
+        y,
+        r,
+        { yaw: this.yaw, lat: this.lat, roll: 0 },
+        t,
+      );
     c.restore();
     if (dusty) this.debris(c, n, x, y, r, true);
   }
@@ -1061,54 +1077,24 @@ export class CosmicScene {
       );
     } else glow(c, this.x, this.y, this.width * 0.36, this.node.body.color);
   }
-  drawSystemPreview(c, system, x, y, size, t) {
-    let sample = this.previews.get(system.id);
+  drawSystemPreview(c, system, x, y, size, t, elapsed) {
     const now = Date.now();
-    if (!sample || now - sample.stamp > 60000) {
-      const pose = systemPose(system);
-      sample = {
-        pose,
-        stamp: now,
-        tracks: projectOrbits(
-          system,
-          pose,
-          { x: 0, y: 0, r: 0.47 },
-          sampleOrbits(system, now, 48),
-        ),
-      };
+    let sample = this.previews.get(system.id);
+    if (!sample || now - sample.epoch > 60000) {
+      sample = previewOrbits(system, now);
       this.previews.set(system.id, sample);
     }
-    c.save();
-    c.lineWidth = 0.9;
-    c.strokeStyle = "#c8d3e467";
-    c.beginPath();
-    for (const { path } of sample.tracks) {
-      c.moveTo(x + path[0].x * size, y + path[0].y * size);
-      for (const p of path) c.lineTo(x + p.x * size, y + p.y * size);
-    }
-    c.stroke();
-    for (const p of sample.tracks) {
-      const body = objects.get(p.id).body;
-      const r = clamp(
-        size * (0.01 + 0.007 * Math.sqrt(body.diameterKm / 12756)),
-        1.3,
-        7.5,
+    if (elapsed)
+      sample = previewOrbits(
+        system,
+        sample.epoch,
+        turn(
+          sample.initial,
+          0.86 * Math.sin(0.58 * elapsed),
+          0.4 * Math.sin(elapsed * 0.91),
+        ),
       );
-      c.fillStyle = paletteColor(body);
-      c.beginPath();
-      c.arc(x + p.x * size, y + p.y * size, r, 0, TAU);
-      c.fill();
-    }
-    drawHost(
-      c,
-      system,
-      x,
-      y,
-      clamp(size * 0.044 * (0.6 + 0.4 * Math.sqrt(system.radius || 1)), 3, 21),
-      t,
-      sample.pose,
-    );
-    c.restore();
+    paintOrbits(c, sample, x, y, size, size, t);
   }
 
   drawPaths(c, zoom, side) {
@@ -1176,11 +1162,19 @@ export class CosmicScene {
         const obj = objects.get(id);
         if (n.companion) {
           glow(ctx, p.px, p.py, p.size * 1.8, obj.color, 0.78, 0.29);
-          flare(ctx, p.px, p.py, p.size * 3, obj.color);
-        } else if (obj.satellite && obj.image) {
-          this.drawSatellite(ctx, obj, p);
-        } else if (this.drawMiniature) {
-          this.drawMiniature(
+          drawStellarMini(ctx, obj, p.px, p.py, p.drawRadius, this, this.clock);
+        } else if (smallModel(obj)) {
+          drawSmall(
+            ctx,
+            obj,
+            p.px,
+            p.py,
+            p.drawRadius,
+            p.pose || this,
+            this.clock,
+          );
+        } else
+          drawMiniature(
             ctx,
             obj.body,
             p.px,
@@ -1188,84 +1182,17 @@ export class CosmicScene {
             p.drawRadius,
             p.pose || this,
           );
-        } else this.drawOrbiter(ctx, obj, p.px, p.py, p.size * 1.75);
       }
     };
     drawSide(c, false);
     if (n.body) this.renderPlanet(c, alpha);
     else if (n.starType) this.drawStar(c, n, x, y, r, this.clock);
-    else drawHost(c, n.system, x, y, r, this.clock, this);
+    else drawStellarMini(c, objects.get(n.starId), x, y, r, this, this.clock);
     this.drawPaths(fore, zoom, "front");
     drawSide(fore, true);
     if (this.overlay) fore.globalAlpha = 1;
   }
 
-  // Clip the spacecraft previews so their dark rectangular backgrounds
-  // never cover a planet during a transit. The full observations are kept
-  // intact in each moon's own view.
-  drawSatellite(c, n, { px: x, py: y, drawRadius: r }) {
-    const img = this.photos.object(n);
-    if (!img) {
-      glow(c, x, y, r * 2, "#b8c5ef", 0.8);
-      return;
-    }
-    const crop = {
-      iapetus: [0.755, 0.5, 0.39],
-      dione: [0.47, 0.456, 0.52],
-      mimas: [0.48, 0.5, 0.64],
-      titan: [0.496, 0.52, 0.448],
-      rhea: [0.508, 0.494, 0.68],
-      deimos: [0.49, 0.51, 0.67],
-      enceladus: [0.51, 0.51, 0.59],
-    }[n.id] || [0.5, 0.5, 0.99];
-    const size = img.width * crop[2];
-    c.save();
-    c.translate(x, y);
-    c.rotate(-this.roll);
-    c.beginPath();
-    c.arc(0, 0, r, 0, TAU);
-    c.clip();
-    c.fillStyle = "#101728";
-    c.fillRect(-r, -r, r * 2, r * 2);
-    c.drawImage(
-      img,
-      img.width * crop[0] - size / 2,
-      img.height * crop[1] - size / 2,
-      size,
-      size,
-      -r,
-      -r,
-      r * 2,
-      r * 2,
-    );
-    c.strokeStyle = "#e5f2ff75";
-    c.lineWidth = 1.2;
-    c.stroke();
-    c.restore();
-  }
-  drawOrbiter(c, obj, x, y, size) {
-    if (obj.starType) {
-      flare(c, x, y, size * 2.8, obj.color);
-      return;
-    }
-    const r = Math.max(3, size * 0.285);
-    const thumb =
-      !obj.body.letter &&
-      this.photos.get("./assets/textures/thumbs/" + obj.id + ".webp");
-    if (thumb) {
-      const d = obj.id === "saturn" ? r * 3.8 : r * 2.35;
-      c.drawImage(thumb, x - d / 2, y - d / 2, d, d);
-    } else {
-      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, 0, x, y, r);
-      g.addColorStop(0, "#ffffff");
-      g.addColorStop(0.42, paletteColor(obj.body));
-      g.addColorStop(1, "#0c0c12");
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(x, y, r, 0, TAU);
-      c.fill();
-    }
-  }
   drawExpansion(c, zoom) {
     const f = this.node.scaleFactor(this.epoch),
       s = this.width * f;
@@ -1558,12 +1485,13 @@ export class CosmicScene {
   constrainPan() {
     const z = this.goalZoom;
     const fit = this.inspecting ? { x: this.w / 2, y: this.h / 2 } : this.focus;
-    const extent = this.rotatable
-      ? (fit.extent ??
-          0.5 * fit.width * Math.max(1, figure(this.node.id).outer)) * z
-      : 0;
+    const extent =
+      this.rotatable && !this.inspecting
+        ? (fit.extent ??
+            0.5 * fit.width * Math.max(1, figure(this.node.id).outer)) * z
+        : 0;
     const bound = (screen, center) =>
-      this.rotatable
+      this.rotatable && !this.inspecting
         ? [
             Math.min(0, screen * 0.1 - center - extent),
             Math.max(0, screen * 0.9 - center + extent),
@@ -1587,7 +1515,7 @@ export class CosmicScene {
     this.goalZoom = clamp(before * factor, 1, limit);
     this.zoomState(this.goalZoom, limit);
     const turnBy =
-      this.rotatable || (this.node.image && !this.inspecting) ? angle : 0;
+      (this.rotatable || this.node.image) && !this.inspecting ? angle : 0;
     const p = anchorPan(
       focus,
       { x: this.goalX, y: this.goalY },
@@ -1722,7 +1650,8 @@ export class CosmicScene {
       this.dragging = dragged = true;
       const dx = next.x - prev.x,
         dy = next.y - prev.y;
-      if (this.rotatable && !e.shiftKey) {
+      if (this.rotatable && !this.inspecting && !e.shiftKey) {
+        if (this.autoOrbit) this.stopAuto?.();
         const sensitivity = this.node.system
           ? 0.39
           : this.node.scaleFactor
@@ -1730,7 +1659,12 @@ export class CosmicScene {
             : 0.5;
         const scale = 1 / Math.max(84, this.width * sensitivity);
         Object.assign(this, turn(this, dx * scale, dy * scale));
-      } else if (this.node.image && !this.inspecting && e.shiftKey) {
+      } else if (
+        this.node.image &&
+        !this.rotatable &&
+        !this.inspecting &&
+        e.shiftKey
+      ) {
         this.imageRoll += dx / Math.max(95, this.width * 0.36);
       } else {
         this.guide = null;

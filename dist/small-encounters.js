@@ -2,6 +2,10 @@ import sample, { elementJD } from "./belt-data.js";
 import { asteroids } from "./small-bodies.js";
 import { SOURCES } from "./astronomy.js";
 import { icon } from "./icons.js";
+import { meteorModel } from "./meteor-model.js";
+import { modelInspector } from "./encounter-view.js";
+import { Rocks, rockNote, rockSource } from "./rocks.js";
+import { homePose, turn } from "./orientation.js";
 
 const DAY = 86400000,
   RAD = Math.PI / 180,
@@ -449,6 +453,42 @@ function comparison(body) {
   return card;
 }
 
+export function beltModel(body) {
+  const rocks = new Rocks();
+  return modelInspector({
+    subject: body.name + " 3D model",
+    origin: () => homePose(body.name.toLowerCase()),
+    turn,
+    autoplay: false,
+    prepare: () => rocks.prepare(body),
+    credit(node) {
+      node.textContent =
+        rockNote(body) + " Spin is accelerated for inspection.";
+      const [label, url] = rockSource(body);
+      if (!url.startsWith("https://ssd.jpl.nasa.gov/")) {
+        const source = el("a", null, label);
+        source.href = url;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        node.append(" ", source);
+      }
+    },
+    paint(ctx, image, clock, pose) {
+      const { width: w, height: h } = image;
+      ctx.clearRect(0, 0, w, h);
+      // One real-time second plays back half an hour of the rotation period.
+      rocks.draw(
+        ctx,
+        body,
+        w / 2,
+        h / 2,
+        h * 0.49 * pose.zoom,
+        pose,
+        clock * 1800,
+      );
+    },
+  });
+}
 function asteroidDetails(body, ms, locate) {
   const { a, e, i, period, diameter, rotation, number } = body;
   const photo = photos.get(number);
@@ -459,7 +499,7 @@ function asteroidDetails(body, ms, locate) {
   if (photo)
     tags.append(
       link(
-        "View " + photo.mission + " image",
+        "Explore " + body.name + " in 3D",
         "./cosmos.html#" + photo.id,
         false,
       ),
@@ -483,6 +523,7 @@ function asteroidDetails(body, ms, locate) {
             " AU.";
   content.append(
     tags,
+    beltModel(body),
     el("p", null, highlight),
     chart(body, ms),
     comparison(body),
@@ -519,14 +560,10 @@ function asteroidDetails(body, ms, locate) {
   return content;
 }
 
-function meteorDetails({ shower, epoch, life, dx, dy }) {
+function meteorDetails(event) {
+  const { shower, epoch, life } = event;
   const content = el("div");
-  const art = el("div", "trail");
-  const angle =
-    Number.isFinite(dx) && Number.isFinite(dy) ? Math.atan2(dy, dx) : -0.55;
-  art.style.setProperty("--angle", angle + "rad");
-  art.style.setProperty("--flight-time", life + "ms");
-  art.append(el("span"));
+  const art = meteorModel(event);
   const data = [
     ["Atlas time", stamp(epoch)],
     ["Trail animation", (life / 1000).toFixed(2) + " s"],

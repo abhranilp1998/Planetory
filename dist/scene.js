@@ -1,7 +1,8 @@
 import { figure, turn, homePose, ringTarget } from "./orientation.js";
 import { Globes, drawMiniature } from "./globes.js";
 import { objects } from "./cosmic-objects.js";
-import { SkyPhotos } from "./cosmic-sky.js";
+import { drawSmall } from "./model-view.js";
+import { drawStellarMini } from "./stellar-disc.js";
 import {
   satelliteTracks,
   systemCamera,
@@ -10,7 +11,7 @@ import {
   reorient,
   viewVector,
 } from "./orbit-camera.js";
-import { drawHost, hostStyle } from "./identities.js";
+import { hostStyle } from "./identities.js";
 import { createEncounters } from "./small-encounters.js";
 import { drawTrails, trailAt, drawStarField } from "./explorer-sky.js";
 import {
@@ -25,7 +26,6 @@ const TAU = Math.PI * 2;
 const limit = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
-const moon = objects.get("moon").body;
 const sun = { id: "sun", name: "Sun", color: "#ffc879" };
 export const localSystem = { id: "sol", name: "Sol system", planets: PLANETS };
 
@@ -51,7 +51,6 @@ export class Scene {
     Object.assign(this, homePose(this.body.id));
     this.mapPose = systemPose(localSystem);
     this.front = el.querySelector("#foreground").getContext("2d");
-    this.photos = new SkyPhotos();
     this.encounters = createEncounters();
     this.shift = { x: 0, y: 0 };
     this.pan = { x: 0, y: 0 };
@@ -529,32 +528,23 @@ export class Scene {
       const dist = Math.hypot(track.x - x, track.y - y);
       const behind = !front && dist + radius < r;
       if (!behind) {
-        if (id === "moon") {
-          const pose = planetPose("moon", this, homePose(this.body.id));
-          // A software or small thumbnail uses the same foreground plane.
-          this.globes.render(
-            ctx,
-            moon,
-            track.x,
-            track.y,
-            radius,
-            pose.yaw +
-              (TAU * (epoch - this.startEpoch)) / (body.period * 86400000),
-            pose.lat,
-            amp,
-            pose.roll,
-          );
-        } else {
-          this.photos.paint(
+        const pose = planetPose(id, this, homePose(this.body.id));
+        pose.yaw +=
+          (TAU * (epoch - this.startEpoch)) / (body.period * 86400000);
+        // Both passes use the corresponding camera. The foreground canvas
+        // lets a textured satellite pass in front of the larger WebGL globe.
+        if (id === "moon")
+          drawMiniature(ctx, body.body, track.x, track.y, radius, pose);
+        else
+          drawSmall(
             ctx,
             body,
             track.x,
             track.y,
-            2.25 * radius,
-            false,
-            -this.roll,
+            radius,
+            pose,
+            this.skyTime / 1000,
           );
-        }
       }
       if (this.inLibrary || amp < 0.7) continue;
       if (!behind && this.inBounds(track, radius))
@@ -972,14 +962,14 @@ export class Scene {
         if (!this.inBounds(q, radius * 2.4)) continue;
         const current = body.id === this.body.id;
         if (body === host)
-          drawHost(
+          drawStellarMini(
             ctx,
-            this.system,
+            objects.get(host.id),
             q.x,
             q.y,
             hostRadius * t,
-            this.skyTime,
             this.mapPose,
+            this.skyTime / 1000,
           );
         else if (!current || t > 0.965) {
           const pose = planetPose(body.id, this.mapPose, initial);

@@ -52,6 +52,13 @@ photo(
   "https://esahubble.org/images/heic2501b/",
   "Hubble stellar mosaic",
 );
+at("andromeda").additionalSources = [
+  ...(at("andromeda").additionalSources || []),
+  [
+    "MNRAS · Inclination and rings in M31",
+    "https://academic.oup.com/mnras/article/480/3/3052/5060786",
+  ],
+];
 at("ngc-206").additionalSources = [
   ["Image license · CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
 ];
@@ -467,7 +474,7 @@ add({
     ["Host planets", "6"],
   ],
   evidence:
-    "Earth’s Moon is an interactive globe. The other moons use spacecraft observations at different scales",
+    "All 15 moons have rotating 3D views. Open Full image where available to inspect the spacecraft observation",
 });
 add({
   id: "asteroids",
@@ -476,7 +483,7 @@ add({
   parent: "universe",
   children: asteroidIds,
   description:
-    "Six spacecraft encounters. Open an image to examine its surface, then compare effective diameters and rotation periods.",
+    "Rotate six asteroid models, then open the spacecraft images and compare their shapes and rotation periods.",
   source: "https://science.nasa.gov/solar-system/asteroids/",
   sourceLabel: "NASA · Asteroids",
   facts: [

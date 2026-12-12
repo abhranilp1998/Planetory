@@ -1,0 +1,88 @@
+.enc-model {
+  margin: 14px 0 0;
+  color: #c5cedd;
+}
+.enc-model canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  min-height: 142px;
+  border-radius: 12px 12px 0 0;
+  background: radial-gradient(ellipse at 46% 54%, #233247, #080e18 75%);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.enc-model canvas:active {
+  cursor: grabbing;
+}
+.enc-model canvas:focus-visible,
+.enc-tools button:focus-visible {
+  outline: 2px solid var(--warm, #ffc587);
+  outline-offset: -2px;
+}
+.enc-tools {
+  display: flex;
+  align-items: center;
+  padding: 1px 4px 1px 10px;
+  border: 1px solid #b8d4ef22;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: #131c29;
+}
+.enc-tools span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.enc-tools svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.enc-model .enc-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #edeff5;
+  width: clamp(33px, 11vw, 41px);
+  height: 40px;
+  cursor: pointer;
+}
+.enc-tools button:enabled:hover,
+.enc-tools button:active {
+  color: var(--warm, #ffc587);
+  background: #efbb711c;
+}
+.enc-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.enc-model figcaption {
+  margin-top: 8px;
+  color: #acb7c7;
+  font-size: 12px;
+  line-height: 1.44;
+}
+.enc-model figcaption a {
+  display: inline;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.enc-model figcaption a:hover {
+  color: var(--warm, #ffc587);
+}
+@media (max-width: 345px) {
+  .enc-tools span svg {
+    display: none;
+  }
+}

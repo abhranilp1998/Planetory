@@ -1,0 +1,158 @@
+// Reuse the actual model, projection and lighting in the catalog, profiles
+// and comparisons. Small canvases are redrawn on demand, never by a
+// permanently running loop for every catalog entry.
+import { objects } from "./cosmic-objects.js";
+import { systemArt, hostStyle } from "./identities.js";
+import { homePose, turn, figure } from "./orientation.js";
+import { planetPose, systemPose } from "./orbit-camera.js";
+import { drawMiniature, readyPlanetPreview } from "./globes.js";
+import { drawSmall, prepareSmall, smallModel } from "./model-view.js";
+import { drawStellarMini } from "./stellar-disc.js";
+import { hasVolume, Volumes } from "./volumes.js";
+
+let volumes;
+const bound = (x, min, max) => Math.min(max, Math.max(min, x));
+
+export function previewOrbits(system, epoch, pose = systemPose(system)) {
+  const tracks = systemArt(system, epoch, pose);
+  const host = objects.get(system.id === "sol" ? "sun" : system.id + "-star");
+  const bodies = [...tracks, { id: host.id, x: 0, y: 0, depth: 0 }].sort(
+    (a, b) => a.depth - b.depth,
+  );
+  const initial = systemPose(system);
+  return {
+    tracks,
+    bodies,
+    pose,
+    initial,
+    epoch,
+    host,
+    style: hostStyle(system),
+  };
+}
+export function paintOrbits(ctx, sample, x, y, width, height, t = 0) {
+  const { pose, host, bodies, tracks, initial, style } = sample;
+  const span = Math.max(
+    0.49,
+    Math.hypot(Math.sin(pose.lat), Math.sin(pose.roll)),
+  );
+  const size = Math.min(width, height / span);
+  ctx.save();
+  ctx.strokeStyle = "#cad6f060";
+  ctx.lineWidth = Math.min(1.6, Math.max(0.75, height / 118));
+  ctx.beginPath();
+  for (const { path } of tracks) {
+    ctx.moveTo(x + path[0].x * size, y + path[0].y * size);
+    for (const p of path) ctx.lineTo(x + p.x * size, y + p.y * size);
+  }
+  ctx.stroke();
+  const scale = Math.min(width, height);
+  for (const p of bodies) {
+    if (p.id === host.id) {
+      drawStellarMini(
+        ctx,
+        host,
+        x,
+        y,
+        bound(scale * (0.046 + 0.026 * Math.sqrt(style.radius)), 3, 22),
+        pose,
+        t,
+      );
+      continue;
+    }
+    const b = objects.get(p.id).body;
+    drawMiniature(
+      ctx,
+      b,
+      x + p.x * size,
+      y + p.y * size,
+      bound(
+        scale * (0.012 + 0.011 * Math.sqrt(b.diameterKm / 12756)),
+        1.35,
+        10,
+      ),
+      planetPose(p.id, pose, initial),
+    );
+  }
+  ctx.restore();
+}
+async function ready(n) {
+  if (n.body) return readyPlanetPreview(n.body);
+  if (n.system) return Promise.all(n.system.planets.map(readyPlanetPreview));
+  if (smallModel(n)) return prepareSmall(n);
+}
+
+export function bindPreview(canvas, n, epoch = Date.now()) {
+  const c = canvas.getContext("2d");
+  if (!c || !n) return;
+  let frame = 0,
+    start = 0,
+    playing = false,
+    loading = false;
+  const initial = n.system ? systemPose(n.system) : homePose(n.id);
+  function request() {
+    if (!frame && canvas.isConnected) frame = requestAnimationFrame(draw);
+  }
+  function draw(now) {
+    frame = 0;
+    if (!canvas.isConnected || !canvas.clientWidth) return;
+    const w = canvas.width,
+      h = canvas.height,
+      x = w / 2,
+      y = h / 2,
+      r = Math.min(x, y);
+    const t = playing ? (now - start) * 0.001 : 0;
+    const pose = t
+      ? turn(initial, Math.sin(t * 0.84) * 1.1, 0.42 * Math.sin(t * 1.17))
+      : initial;
+    c.clearRect(0, 0, w, h);
+    if (n.system)
+      paintOrbits(c, previewOrbits(n.system, epoch, pose), x, y, w, h, t);
+    else if (n.body) {
+      const { outer } = figure(n.id);
+      drawMiniature(c, n.body, x, y, (r * 0.96) / (outer || 1), pose);
+    } else if (n.starType) drawStellarMini(c, n, x, y, r * 0.74, pose, t);
+    else if (smallModel(n)) drawSmall(c, n, x, y, r * 0.94, pose);
+    else if (hasVolume(n)) {
+      volumes ??= new Volumes();
+      if (!volumes.preview(c, n, x, y, r * 2, t ? pose : undefined)) request();
+    }
+    if (playing) request();
+  }
+  const observe = new ResizeObserver(() => {
+    if (!canvas.isConnected) {
+      observe.disconnect();
+      return;
+    }
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    if (!loading) {
+      loading = true;
+      ready(n).then(request);
+      const control = canvas.closest("a,button") || canvas.parentElement;
+      const play = () => {
+        if (playing || matchMedia("(prefers-reduced-motion: reduce)").matches)
+          return;
+        playing = true;
+        start = performance.now();
+        request();
+      };
+      const stop = () => {
+        playing = false;
+        request();
+      };
+      control.addEventListener("pointerenter", play);
+      control.addEventListener("focus", play);
+      control.addEventListener("pointerleave", stop);
+      control.addEventListener("blur", stop);
+    }
+    const density = Math.min(
+      2,
+      devicePixelRatio || 1,
+      480 / canvas.clientWidth,
+    );
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth * density));
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight * density));
+    request();
+  });
+  observe.observe(canvas);
+}

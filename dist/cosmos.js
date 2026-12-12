@@ -8,6 +8,9 @@ import {
   galaxyIds,
   fieldIds,
 } from "./cosmic-objects.js";
+import { hasVolume, volumeNote } from "./volumes.js";
+import { smallModel, smallSources, smallNote } from "./model-view.js";
+import { turn } from "./orientation.js";
 import { galaxyGuide } from "./galaxy-guide.js";
 import { createEncounters, belt, beltSearch } from "./small-encounters.js";
 import { ObjectInfo } from "./object-info.js";
@@ -392,6 +395,18 @@ function changeSheet(delta) {
 }
 $("#sheet-next").onclick = () => changeSheet(1);
 $("#sheet-back").onclick = () => changeSheet(-1);
+function autoOrbit(enabled) {
+  scene.autoOrbit = enabled;
+  const button = $("#auto-orbit");
+  if (!button) return;
+  button.setAttribute("aria-pressed", String(enabled));
+  button.innerHTML =
+    icon(enabled ? "pause" : "orbit") +
+    "<span>" +
+    (enabled ? "Pause" : "Auto-rotate") +
+    "</span>";
+}
+scene.stopAuto = () => autoOrbit(false);
 function paintRoute(n) {
   const previous = current;
   current = n;
@@ -452,7 +467,9 @@ function paintRoute(n) {
       : n.kind;
   $("#sky-kind").textContent =
     intro[n.id] || kind + (distance && !n.body ? "   ·   " + measure(n) : "");
-  $("#sky-desc").textContent = n.description;
+  $("#sky-desc").textContent =
+    n.description +
+    (n.id === "miranda" ? " The grid marks unmapped terrain." : "");
   $("#sky-desc").hidden = chart && !tour;
   $("#tour-start").hidden = !chart || scene.night;
   night.route();
@@ -536,15 +553,28 @@ function paintRoute(n) {
           : n.system
             ? "UTC orbit model"
             : "Schematic map");
-  const button = make(
-    "button",
-    "",
-    (n.category === "black-holes" || n.id === "black-holes"
-      ? "EHT Collaboration"
-      : medium) + " · Credits",
-  );
+  const rotatable = scene.rotatable && !n.scaleFactor;
+  const summary = hasVolume(n)
+    ? "3D illustration"
+    : smallModel(n)
+      ? "3D model"
+      : n.starType || n.body?.letter
+        ? "3D illustration"
+        : n.body
+          ? "3D globe"
+          : medium;
+  const button = make("button", "", summary + " · Credits");
   button.onclick = () => showPanel("credits");
   credit.append(button);
+  if (rotatable) {
+    const spin = make("button", "rotate-toggle");
+    spin.id = "auto-orbit";
+    spin.setAttribute("aria-label", "Auto-rotate");
+    spin.title = "Orbit the model · Drag to steer · Shift-drag to pan";
+    spin.onclick = () => autoOrbit(!scene.autoOrbit);
+    credit.append(spin);
+    autoOrbit(false);
+  }
   $("#sky-status").textContent = "Viewing " + n.name;
   $("#subject").classList.remove("entering");
   void $("#subject").offsetWidth;
@@ -648,8 +678,25 @@ function inspect(enabled) {
   if (enabled && !current?.image) return;
   if (scene.inspecting === enabled) return;
   app.classList.toggle("inspecting", enabled);
+  if (enabled)
+    scene.savedView = {
+      yaw: scene.yaw,
+      lat: scene.lat,
+      roll: scene.roll,
+      zoom: scene.zoom,
+      goalZoom: scene.goalZoom,
+      panX: scene.panX,
+      panY: scene.panY,
+      goalX: scene.goalX,
+      goalY: scene.goalY,
+    };
   scene.inspecting = enabled;
   scene.center();
+  if (!enabled && scene.savedView) {
+    Object.assign(scene, scene.savedView);
+    scene.savedView = null;
+    scene.zoomState(scene.goalZoom, 6);
+  }
   setFeature(-1);
   $("#restore").hidden = $("#image-tools").hidden = !enabled;
   if (!scene.reduced.matches)
@@ -737,6 +784,7 @@ $("#epoch").oninput = updateEpoch;
 $("#wider").onclick = () => travel(-1);
 $("#closer").onclick = () => travel(1);
 $("#center").onclick = () => {
+  autoOrbit(false);
   scene.center();
   $("#sky-status").textContent = "View centered";
 };
@@ -809,6 +857,8 @@ function creditsFor(n) {
   for (const id of ids) {
     const obj = objects.get(id);
     if (!obj?.imageSource) continue;
+    if (id === n.id && smallModel(obj))
+      fragment.append(sources(smallSources(obj)));
     fragment.append(
       sources([[obj.name + " · " + obj.medium, obj.imageSource]]),
       make("p", "", obj.credit),
@@ -929,14 +979,17 @@ function renderPanel() {
   }
   if (panel === "credits") {
     sheet.replaceChildren(
-      title("Image credits"),
+      title(n.image ? "Model & image credits" : "Image credits"),
+      ...(smallNote(n) || volumeNote(n)
+        ? [make("p", "", smallNote(n) || volumeNote(n))]
+        : []),
       make(
         "p",
         "",
         n.id === "star-chart"
           ? n.evidence + "."
           : n.evidence +
-              ". The atlas overlays and resizes telescope images for navigation. The background combines the JADES field and the Veil Nebula. For individual observations, Full image opens the original framing.",
+              ". The background combines the JADES field and the Veil Nebula. Where available, Full image opens the source observation in its original framing.",
       ),
       creditsFor(n),
     );
@@ -1132,6 +1185,19 @@ document.addEventListener("keydown", (e) => {
   if (["+", "=", "-", "_"].includes(e.key)) {
     e.preventDefault();
     travel(["+", "="].includes(e.key) ? 1 : -1);
+  }
+  if (
+    e.shiftKey &&
+    scene.rotatable &&
+    !scene.inspecting &&
+    /^Arrow/.test(e.key)
+  ) {
+    e.preventDefault();
+    autoOrbit(false);
+    const dx = { ArrowLeft: -0.18, ArrowRight: 0.18 }[e.key] || 0;
+    const dy = { ArrowUp: -0.18, ArrowDown: 0.18 }[e.key] || 0;
+    Object.assign(scene, turn(scene, dx, dy));
+    return;
   }
   if (["ArrowRight", "ArrowLeft"].includes(e.key) && !scene.inspecting) {
     const step = e.key === "ArrowRight" ? 1 : -1;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-DuLJspBKkWzy04d8+Rx+5ykQQjpJJFVI5PIzhyCPdn0='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-M3dm2Mw/QtpdWVxlkQu2KtAZAD0mAFPbWNbKHw+n0KY='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -24,16 +24,17 @@
     />
     <link
       rel="preload"
-      href="./assets/textures/earth-poster.webp"
+      href="./assets/models/earth-small.webp"
       as="image"
       fetchpriority="high"
     />
-    <link rel="stylesheet" href="./style.css?v=atlas-20" />
-    <link rel="stylesheet" href="./object-info.css?v=atlas-20" />
-    <link rel="stylesheet" href="./feedback.css?v=atlas-20" />
-    <link rel="stylesheet" href="./explore.css?v=atlas-20" />
-    <link rel="stylesheet" href="./encounters.css?v=atlas-20" />
-    <link rel="stylesheet" href="./camera.css?v=atlas-20" />
+    <link rel="stylesheet" href="./style.css?v=atlas-24" />
+    <link rel="stylesheet" href="./object-info.css?v=atlas-24" />
+    <link rel="stylesheet" href="./feedback.css?v=atlas-24" />
+    <link rel="stylesheet" href="./explore.css?v=atlas-24" />
+    <link rel="stylesheet" href="./encounters.css?v=atlas-24" />
+    <link rel="stylesheet" href="./encounter-view.css?v=atlas-24" />
+    <link rel="stylesheet" href="./camera.css?v=atlas-24" />
   </head>
   <body>
     <a href="#main" class="skip">Skip to explorer</a>
@@ -272,50 +273,65 @@
     <script type="importmap">
       {
         "imports": {
-          "./astronomy.js": "./astronomy.js?v=atlas-20",
-          "./belt-data.js": "./belt-data.js?v=atlas-20",
-          "./bright-stars.js": "./bright-stars.js?v=atlas-20",
-          "./cosmic-catalog.js": "./cosmic-catalog.js?v=atlas-20",
-          "./cosmic-objects.js": "./cosmic-objects.js?v=atlas-20",
-          "./cosmic-scene.js": "./cosmic-scene.js?v=atlas-20",
-          "./cosmic-sky.js": "./cosmic-sky.js?v=atlas-20",
-          "./deep-projection.js": "./deep-projection.js?v=atlas-20",
-          "./discoveries.js": "./discoveries.js?v=atlas-20",
-          "./explorer-sky.js": "./explorer-sky.js?v=atlas-20",
-          "./feedback.js": "./feedback.js?v=atlas-20",
-          "./fields.js": "./fields.js?v=atlas-20",
-          "./frame-check.js": "./frame-check.js?v=atlas-20",
-          "./galaxies.js": "./galaxies.js?v=atlas-20",
-          "./galaxy-guide.js": "./galaxy-guide.js?v=atlas-20",
-          "./globes.js": "./globes.js?v=atlas-20",
-          "./horizon.js": "./horizon.js?v=atlas-20",
-          "./icons.js": "./icons.js?v=atlas-20",
-          "./identities.js": "./identities.js?v=atlas-20",
-          "./materials.js": "./materials.js?v=atlas-20",
-          "./measured-systems.js": "./measured-systems.js?v=atlas-20",
-          "./night-controls.js": "./night-controls.js?v=atlas-20",
-          "./object-details.js": "./object-details.js?v=atlas-20",
-          "./object-info.js": "./object-info.js?v=atlas-20",
-          "./observations.js": "./observations.js?v=atlas-20",
-          "./observer.js": "./observer.js?v=atlas-20",
-          "./orbit-camera.js": "./orbit-camera.js?v=atlas-20",
-          "./orientation.js": "./orientation.js?v=atlas-20",
-          "./polar-sky.js": "./polar-sky.js?v=atlas-20",
-          "./preview.js": "./preview.js?v=atlas-20",
-          "./scene.js": "./scene.js?v=atlas-20",
-          "./simulation-clock.js": "./simulation-clock.js?v=atlas-20",
-          "./sky-layout.js": "./sky-layout.js?v=atlas-20",
-          "./small-bodies.js": "./small-bodies.js?v=atlas-20",
-          "./small-encounters.js": "./small-encounters.js?v=atlas-20",
-          "./software-globe.js": "./software-globe.js?v=atlas-20",
-          "./solar-telemetry.js": "./solar-telemetry.js?v=atlas-20",
-          "./stars.js": "./stars.js?v=atlas-20",
-          "./stellar-disc.js": "./stellar-disc.js?v=atlas-20",
-          "./transit.js": "./transit.js?v=atlas-20"
+          "./astronomy.js": "./astronomy.js?v=atlas-24",
+          "./belt-data.js": "./belt-data.js?v=atlas-24",
+          "./bright-stars.js": "./bright-stars.js?v=atlas-24",
+          "./cosmic-catalog.js": "./cosmic-catalog.js?v=atlas-24",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=atlas-24",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=atlas-24",
+          "./cosmic-sky.js": "./cosmic-sky.js?v=atlas-24",
+          "./deep-projection.js": "./deep-projection.js?v=atlas-24",
+          "./discoveries.js": "./discoveries.js?v=atlas-24",
+          "./encounter-view.js": "./encounter-view.js?v=atlas-24",
+          "./explorer-sky.js": "./explorer-sky.js?v=atlas-24",
+          "./feedback.js": "./feedback.js?v=atlas-24",
+          "./fields.js": "./fields.js?v=atlas-24",
+          "./frame-check.js": "./frame-check.js?v=atlas-24",
+          "./galaxies.js": "./galaxies.js?v=atlas-24",
+          "./galaxy-guide.js": "./galaxy-guide.js?v=atlas-24",
+          "./globes.js": "./globes.js?v=atlas-24",
+          "./horizon.js": "./horizon.js?v=atlas-24",
+          "./icons.js": "./icons.js?v=atlas-24",
+          "./identities.js": "./identities.js?v=atlas-24",
+          "./materials.js": "./materials.js?v=atlas-24",
+          "./measured-systems.js": "./measured-systems.js?v=atlas-24",
+          "./meteor-model.js": "./meteor-model.js?v=atlas-24",
+          "./mimas-mesh.js": "./mimas-mesh.js?v=atlas-24",
+          "./model-preview.js": "./model-preview.js?v=atlas-24",
+          "./model-view.js": "./model-view.js?v=atlas-24",
+          "./moon-geometry.js": "./moon-geometry.js?v=atlas-24",
+          "./moon-model.js": "./moon-model.js?v=atlas-24",
+          "./moon-shader.js": "./moon-shader.js?v=atlas-24",
+          "./night-controls.js": "./night-controls.js?v=atlas-24",
+          "./object-details.js": "./object-details.js?v=atlas-24",
+          "./object-info.js": "./object-info.js?v=atlas-24",
+          "./observations.js": "./observations.js?v=atlas-24",
+          "./observer.js": "./observer.js?v=atlas-24",
+          "./orbit-camera.js": "./orbit-camera.js?v=atlas-24",
+          "./orientation.js": "./orientation.js?v=atlas-24",
+          "./polar-sky.js": "./polar-sky.js?v=atlas-24",
+          "./preview.js": "./preview.js?v=atlas-24",
+          "./rocks.js": "./rocks.js?v=atlas-24",
+          "./scene.js": "./scene.js?v=atlas-24",
+          "./simulation-clock.js": "./simulation-clock.js?v=atlas-24",
+          "./sky-layout.js": "./sky-layout.js?v=atlas-24",
+          "./small-bodies.js": "./small-bodies.js?v=atlas-24",
+          "./small-encounters.js": "./small-encounters.js?v=atlas-24",
+          "./software-globe.js": "./software-globe.js?v=atlas-24",
+          "./solar-telemetry.js": "./solar-telemetry.js?v=atlas-24",
+          "./stars.js": "./stars.js?v=atlas-24",
+          "./stellar-disc.js": "./stellar-disc.js?v=atlas-24",
+          "./stellar-geometry.js": "./stellar-geometry.js?v=atlas-24",
+          "./transit.js": "./transit.js?v=atlas-24",
+          "./volume-fields.js": "./volume-fields.js?v=atlas-24",
+          "./volume-lensing.js": "./volume-lensing.js?v=atlas-24",
+          "./volume-models.js": "./volume-models.js?v=atlas-24",
+          "./volume-raster.js": "./volume-raster.js?v=atlas-24",
+          "./volumes.js": "./volumes.js?v=atlas-24"
         }
       }
     </script>
-    <script type="module" src="./navigation.js?v=atlas-20"></script>
-    <script type="module" src="./app.js?v=atlas-20"></script>
+    <script type="module" src="./navigation.js?v=atlas-24"></script>
+    <script type="module" src="./app.js?v=atlas-24"></script>
   </body>
 </html>

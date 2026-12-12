@@ -1,6 +1,7 @@
 import { paletteColor } from "./identities.js";
 import { figure } from "./orientation.js";
-import { dustRings, imaginedSurface } from "./materials.js";
+import { SoftwareGlobe } from "./software-globe.js";
+import { dustRings, imaginedSurface, paintSurface } from "./materials.js";
 const base = "./assets/textures/";
 const vertex = `
 attribute vec2 position;
@@ -117,9 +118,6 @@ export class Globes {
       this.maps.clear();
       this.initialize();
     });
-    this.image("thumbs/earth");
-    this.image("earth-poster");
-    this.image("thumbs/moon");
   }
   initialize() {
     try {
@@ -284,32 +282,7 @@ export class Globes {
         return;
     }
     if (!tex) {
-      const key = id === "earth" && large ? "earth-poster" : "thumbs/" + map;
-      const img = !isExo && this.image(key);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (img && img.complete && img.naturalWidth) {
-        const extent =
-          (id === "saturn" ? 2.32 : id === "earth" && large ? 1.055 : 1.1) * r;
-        ctx.drawImage(img, x - extent, y - extent, extent * 2, extent * 2);
-      } else {
-        const gradient = ctx.createRadialGradient(
-          x - r * 0.42,
-          y - r * 0.4,
-          0,
-          x,
-          y,
-          r,
-        );
-        gradient.addColorStop(0, body.color);
-        gradient.addColorStop(0.55, body.color);
-        gradient.addColorStop(1, "#11131b");
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
+      drawMiniature(ctx, body, x, y, r, { yaw: lon, lat, roll }, alpha);
       return;
     }
     const u = this.u,
@@ -352,134 +325,89 @@ export class Globes {
   }
 }
 
-// Tiny moving symbols use the same pole, tilt and foreground ordering as
-// the textured globe. No large surface-map downloads are needed in a map.
-const miniPhotos = new Map();
-export function drawMiniature(c, body, x, y, r, pose, alpha = 1) {
-  const { id } = body;
-  const color = body.letter ? paletteColor(body) : body.color;
-  const { outer, inner, q } = figure(id);
-  const { roll, lat, yaw } = pose;
-  const tau = 2 * Math.PI;
-  const open = Math.sin(lat);
-  const flat = Math.sqrt((1 + q * open * open) / (1 + q));
-  const ring = (near) => {
-    if (!outer) return;
-    const value = near === open >= 0 ? 0 : Math.PI;
-    const n = id === "saturn" ? 7 : 2;
-    for (let k = 0; k < n; k++) {
-      if (n === 7 && k === 4) continue;
-      const scale = r * (inner + ((outer - inner) * (k + 0.5)) / n);
-      c.beginPath();
-      c.ellipse(
-        0,
-        0,
-        scale,
-        Math.max(0.21, scale * Math.abs(open)),
-        0,
-        value,
-        value + Math.PI,
-      );
-      c.lineWidth = Math.max(0.5, (r * (outer - inner)) / n);
-      c.strokeStyle =
-        id === "saturn"
-          ? [
-              "#bba99675",
-              "#dcc7aab0",
-              "#f7e0b9d6",
-              "#e2cbacd9",
-              "",
-              "#dfcaa5ac",
-              "#bdac9480",
-            ][k]
-          : "#d5dee578";
-      c.stroke();
+// Map markers are ray-cast at their on-screen resolution. The CPU cache
+// avoids creating a second WebGL context or downloading full surface maps.
+const miniMaps = new Map(),
+  miniGlobes = new Map();
+function miniatureAsset(id, body) {
+  if (!miniMaps.has(id)) {
+    let image;
+    if (body?.letter) {
+      image = document.createElement("canvas");
+      image.width = 128;
+      image.height = 64;
+      const ctx = image.getContext("2d"),
+        out = ctx.createImageData(128, 64);
+      paintSurface(body, out.data, 128, 64);
+      ctx.putImageData(out, 0, 0);
+    } else if (id.endsWith("-ring") && id !== "saturn-ring") {
+      image = dustRings(id.slice(0, -5));
+    } else {
+      image = new Image();
+      image.decoding = "async";
+      image.src = id.endsWith("-ring")
+        ? base + id + ".webp"
+        : "./assets/models/" + id + "-small.webp";
     }
-  };
-  if (r < 0.4 || alpha < 0.01) return;
-  c.save();
-  c.translate(x, y);
-  c.rotate(-roll);
-  c.globalAlpha *= alpha;
-  ring(false);
-  c.save();
-  c.scale(1, flat);
-  c.beginPath();
-  c.arc(0, 0, r, 0, tau);
-  c.clip();
-  c.fillStyle = color || "#d6bfa9";
-  c.fillRect(-r, -r, 2 * r, 2 * r);
-  if (!outer && !body.letter) {
-    if (!miniPhotos.has(id)) {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = base + "thumbs/" + id + ".webp";
-      miniPhotos.set(id, img);
-    }
-    const image = miniPhotos.get(id);
-    if (image?.naturalWidth)
-      c.drawImage(image, -1.1 * r, -1.1 * r, 2.2 * r, 2.2 * r);
-  } else {
-    const bands =
-      id === "jupiter"
-        ? 9
-        : id === "saturn"
-          ? 7
-          : body.letter && body.radiusEarth >= 2
-            ? 5
-            : 3;
-    for (let j = 1; j < bands; j++) {
-      const v = (2 * j) / bands - 1,
-        a = r * Math.sqrt(1 - v * v);
-      c.beginPath();
-      c.ellipse(
-        0,
-        -r * v * Math.cos(lat),
-        a,
-        Math.max(0.05, a * Math.abs(open)),
-        0,
-        open >= 0 ? 0 : Math.PI,
-        open >= 0 ? Math.PI : tau,
-      );
-      c.strokeStyle =
-        j % 2 === 0
-          ? "#fff2d948"
-          : id === "jupiter"
-            ? "#73321793"
-            : "#442a1834";
-      c.lineWidth = Math.max(0.55, r / (bands * 0.72));
-      c.stroke();
-    }
-    if (id === "jupiter" && Math.cos(yaw) > 0.1) {
-      c.beginPath();
-      c.ellipse(
-        -0.83 * r * Math.sin(yaw),
-        r * (0.32 + open * 0.6),
-        0.21 * r,
-        0.105 * r,
-        0,
-        0,
-        tau,
-      );
-      c.fillStyle = "#b65325";
-      c.fill();
-    }
+    miniMaps.set(id, image);
+    // The Systems page can show all 82 worlds in one frame. Discarding
+    // earlier maps mid-frame caused repeated surface generation on scroll.
+    if (miniMaps.size > 96) miniMaps.delete(miniMaps.keys().next().value);
   }
-  const shade = c.createRadialGradient(
-    -0.46 * r,
-    -0.52 * r,
-    0.13 * r,
-    0,
-    0,
-    1.08 * r,
-  );
-  shade.addColorStop(0, "#fff5dd50");
-  shade.addColorStop(0.47, "#120b2308");
-  shade.addColorStop(0.82, "#08081164");
-  shade.addColorStop(1, "#020612db");
-  c.fillStyle = shade;
-  c.fillRect(-r, -r, 2 * r, 2 * r);
-  c.restore();
-  ring(true);
-  c.restore();
+  return miniMaps.get(id);
+}
+export async function readyPlanetPreview(body) {
+  const maps = [miniatureAsset(body.id, body)];
+  if (figure(body.id).outer) maps.push(miniatureAsset(body.id + "-ring"));
+  await Promise.all(maps.map((image) => image.decode?.().catch(() => {})));
+}
+export function drawMiniature(ctx, body, x, y, r, pose, alpha = 1) {
+  if (r < 0.4 || alpha < 0.005 || !body) return;
+  const { id } = body,
+    { outer } = figure(id);
+  const cacheId = id + (r < 10 ? "/orbit" : "/card");
+  if (!miniGlobes.has(cacheId)) {
+    miniGlobes.set(cacheId, new SoftwareGlobe());
+    if (miniGlobes.size > 118)
+      miniGlobes.delete(miniGlobes.keys().next().value);
+  }
+  const maps = [
+    miniatureAsset(id, body),
+    null,
+    null,
+    outer && miniatureAsset(id + "-ring"),
+  ];
+  const opacity = alpha * ctx.globalAlpha;
+  if (
+    !miniGlobes
+      .get(cacheId)
+      .draw(
+        ctx,
+        body,
+        [x, y, r, pose.yaw, pose.lat, opacity, pose.roll],
+        maps,
+        true,
+      )
+  ) {
+    const g = ctx.createRadialGradient(
+      x - r * 0.45,
+      y - r * 0.52,
+      r * 0.01,
+      x,
+      y,
+      r,
+    );
+    g.addColorStop(
+      0,
+      body.letter ? paletteColor(body) : body.color || "#abaab8",
+    );
+    g.addColorStop(1, "#060913");
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }

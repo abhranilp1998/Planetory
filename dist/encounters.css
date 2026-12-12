@@ -313,43 +313,6 @@ dialog.enc-dialog.enc-out::backdrop {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.enc-trail {
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-  height: 112px;
-  margin-top: 16px;
-  overflow: hidden;
-  border: var(--rule);
-  background:
-    radial-gradient(ellipse at 50% 50%, #25384f, transparent 60%), #060b14;
-}
-.enc-trail span {
-  width: 92px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #c6ecff);
-  rotate: var(--angle);
-  animation: enc-flight var(--flight-time) cubic-bezier(0.23, 0.54, 0.31, 1)
-    both;
-}
-.enc-trail span::after {
-  content: "";
-  display: block;
-  width: 5px;
-  height: 5px;
-  margin: -2px 0 0 auto;
-  border-radius: 50%;
-  background: white;
-  box-shadow:
-    0 0 7px 2px #c6ecff,
-    0 0 24px 4px #9cd4ff;
-}
-@keyframes enc-flight {
-  from {
-    opacity: 0;
-    transform: translateX(-105px);
-  }
-}
 @media (max-height: 490px) {
   .enc-dialog .enc-toolbar {
     padding-block: 9px;
@@ -374,8 +337,7 @@ dialog.enc-dialog.enc-out::backdrop {
 @media (prefers-reduced-motion: reduce) {
   dialog.enc-dialog[open],
   dialog.enc-dialog[open]::backdrop,
-  .enc-view > div,
-  .enc-trail span {
+  .enc-view > div {
     animation: none;
   }
 }

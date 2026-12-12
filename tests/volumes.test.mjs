@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { objects, galaxyIds, fieldIds } from "../dist/cosmic-objects.js";
+import { homePose, turn } from "../dist/orientation.js";
+import { makeVolume } from "../dist/volume-models.js";
+import {
+  volumeCamera,
+  volumePixels,
+  volumePoint,
+} from "../dist/volume-raster.js";
+import { lensPixels, inverseRadius } from "../dist/volume-lensing.js";
+import { Volumes, hasVolume, volumeNote } from "../dist/volumes.js";
+
+const holes = ["sgr-a", "m87-star"];
+const clouds = [
+  ...galaxyIds,
+  ...fieldIds,
+  "galactic-center",
+  "ngc-206",
+  "ngc-604",
+  "tarantula",
+];
+const close = (a, b) =>
+  assert.ok(Math.abs(a - b) < 1e-7, `${a} does not match ${b}`);
+const size = 120;
+const frame = () => new Uint8ClampedArray(size * size * 4);
+
+test("All 25 extended targets have models and interpretation notes", () => {
+  assert.deepEqual(
+    [...objects.values()]
+      .filter(hasVolume)
+      .map((n) => n.id)
+      .sort(),
+    [...clouds, ...holes].sort(),
+  );
+  for (const id of [...clouds, ...holes]) {
+    const n = objects.get(id);
+    assert.ok(n.image && n.imageSource, id);
+    assert.match(volumeNote(n), /illustrat|model|simulat|compressed/i);
+  }
+  for (const id of ["earth", "sun", "mimas", "constructor", "missing"]) {
+    assert.equal(hasVolume({ id }), false);
+    assert.equal(volumeNote({ id }), "");
+  }
+});
+
+test("Each scene has spatial depth, visible structures in multiple directions and registered child markers", () => {
+  for (const id of clouds) {
+    const m = makeVolume(id, 14);
+    const node = objects.get(id);
+    assert.deepEqual(
+      [...m.anchors.keys()].sort(),
+      [...node.children].sort(),
+      id,
+    );
+    assert.ok(m.data.every(Number.isFinite), id);
+    const min = [Infinity, Infinity, Infinity],
+      max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < m.data.length; i += 7)
+      for (let j = 0; j < 3; j++) {
+        min[j] = Math.min(min[j], m.data[i + j]);
+        max[j] = Math.max(max[j], m.data[i + j]);
+      }
+    assert.ok(
+      max.every((t, j) => t - min[j] > 0.14),
+      id,
+    );
+    const a = volumePixels(m, volumeCamera(id), size, frame());
+    const b = volumePixels(
+      m,
+      volumeCamera(id, turn(homePose(id), 1.2, 0.73)),
+      size,
+      frame(),
+    );
+    const brightness = a.reduce((s, v, i) => s + (i % 4 === 3 ? v : 0), 0);
+    assert.ok(brightness > 20000, id);
+    assert.ok(
+      a.some((v, i) => Math.abs(v - b[i]) > 100),
+      id,
+    );
+  }
+});
+
+test("A quarter-turn carries depth into screen x and a reverse turn restores the original point", () => {
+  const start = homePose("andromeda");
+  const end = turn(start, Math.PI / 2, 0);
+  const pos = volumePoint(volumeCamera("andromeda", end), [0, 0, 0.27], 700);
+  close(pos.x, 189);
+  close(pos.y, 0);
+  close(pos.depth, 0);
+  const reset = volumeCamera("andromeda", turn(end, -Math.PI / 2, 0));
+  reset.forEach((v, i) => close(v, i % 4 === 0 ? 1 : 0));
+});
+
+test("NGC 206 follows Andromeda's entire 3D camera, including roll and scale", () => {
+  const n = objects.get("andromeda");
+  const v = new Volumes();
+  const start = homePose(n.id),
+    turned = turn(start, 0.67, 0.38);
+  turned.roll -= 0.35;
+  const p = v.project(n, "ngc-206", 800, start);
+  const q = v.project(n, "ngc-206", 800, turned);
+  const r = v.project(n, "ngc-206", 1600, turned);
+  assert.ok(Math.abs(p.depth - q.depth) > 60);
+  close(q.x * 2, r.x);
+  close(q.y * 2, r.y);
+  const actual = volumePoint(
+    volumeCamera(n.id, turned),
+    v.model.anchors.get("ngc-206"),
+    800,
+  );
+  assert.deepEqual(actual, q);
+  assert.ok(v.model.data.length > 100000 * 7);
+});
+
+test("Light rays inside the Schwarzschild critical impact parameter are captured while outer rays escape", () => {
+  const critical = 1.5 * Math.sqrt(3);
+  assert.equal(inverseRadius(critical - 0.1, Math.PI * 1.99), 1);
+  assert.equal(inverseRadius(critical + 0.1, Math.PI * 1.99), 0);
+  // Gravity bends the ray more strongly than the straight-line result 1/b.
+  assert.ok(inverseRadius(5, Math.PI / 2) > 1 / 5);
+});
+
+test("Both lensed disks animate, respond to a changed viewing axis and preserve a dark center", () => {
+  const shots = [];
+  for (const id of holes) {
+    const m = volumeCamera(id),
+      cache = {};
+    const a = lensPixels(id, m, size, frame(), 0, cache);
+    const b = lensPixels(id, m, size, frame(), 2, cache);
+    const c = lensPixels(
+      id,
+      volumeCamera(id, turn(homePose(id), 1, 0.3)),
+      size,
+      frame(),
+      2,
+      cache,
+    );
+    const center = 4 * ((size * size) / 2 + size / 2);
+    assert.ok(a[center] < 10 && a[center + 3] === 255);
+    assert.ok(a.some((v, i) => Math.abs(v - b[i]) > 10));
+    assert.ok(b.some((v, i) => Math.abs(v - c[i]) > 60));
+    shots.push(a);
+  }
+  assert.ok(shots[0].some((v, i) => Math.abs(v - shots[1][i]) > 70));
+});
+
+test("Chart previews reuse the raster until the camera changes, independently of the main scene", () => {
+  const raster = {
+    createImageData: (frameSize) => ({
+      data: new Uint8ClampedArray(4 * frameSize ** 2),
+    }),
+    putImageData() {
+      this.renders = (this.renders || 0) + 1;
+    },
+  };
+  const ctx = {
+    drawImage() {
+      this.draws = (this.draws || 0) + 1;
+    },
+  };
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => raster }) };
+  try {
+    const v = new Volumes(),
+      n = objects.get("andromeda");
+    assert.ok(v.preview(ctx, n, 10, 10, 57));
+    assert.ok(v.preview(ctx, n, 15, 19, 88));
+    assert.equal(raster.renders, 1);
+    assert.ok(v.preview(ctx, n, 10, 10, 57, turn(homePose(n.id), 0.39, 0.4)));
+    assert.equal(raster.renders, 2);
+    assert.equal(ctx.draws, 3);
+    assert.equal(v.id, null);
+    assert.equal(v.preview(ctx, objects.get("earth"), 0, 0, 50), false);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});

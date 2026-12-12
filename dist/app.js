@@ -12,13 +12,8 @@ import { setupFeedback } from "./feedback.js";
 import { frameCheck } from "./frame-check.js";
 import { SimulationClock } from "./simulation-clock.js";
 import { figure } from "./orientation.js";
-import {
-  systemArt,
-  systemIntro,
-  systemTag,
-  planetIntro,
-  paletteColor,
-} from "./identities.js";
+import { systemIntro, systemTag, planetIntro } from "./identities.js";
+import { bindPreview } from "./model-preview.js";
 import { Scene, localSystem } from "./scene.js";
 
 const $ = (s) => document.querySelector(s);
@@ -484,11 +479,8 @@ function drawDock(system, selected) {
   $("#planet-list").style.setProperty("--count", system.planets.length);
   $("#planet-list").innerHTML = system.planets
     .map((p, i) => {
-      const image = p.letter
-        ? '<span class="exo-thumb"></span>'
-        : '<img src="./assets/textures/thumbs/' +
-          p.id +
-          '.webp" width="52" height="52" alt="">';
+      const image =
+        '<canvas aria-hidden="true" width="52" height="52"></canvas>';
       return (
         '<a data-planet="' +
         p.id +
@@ -511,13 +503,10 @@ function drawDock(system, selected) {
     })
     .join("");
   $("#planet-list")
-    .querySelectorAll(".exo-thumb")
-    .forEach((thumb, index) => {
-      thumb.style.setProperty(
-        "--planet-color",
-        paletteColor(system.planets[index]),
-      );
-    });
+    .querySelectorAll("canvas")
+    .forEach((canvas, i) =>
+      bindPreview(canvas, objects.get(system.planets[i].id)),
+    );
   highlightPlanet();
   const list = $("#planet-list"),
     card = list.querySelector(".selected");
@@ -544,7 +533,7 @@ function showLibrary(kind) {
             '<article class="system-entry"><a class="system-card" href="#/system/' +
             s.id +
             '">' +
-            systemArt(s, simulation.now()) +
+            '<canvas class="mini-scene" aria-hidden="true"></canvas>' +
             '<span class="data-label">' +
             (s === localSystem
               ? "Home system"
@@ -565,6 +554,10 @@ function showLibrary(kind) {
         )
         .join("") +
       "</div>";
+    const epoch = simulation.now();
+    el.querySelectorAll("canvas.mini-scene").forEach((canvas, i) =>
+      bindPreview(canvas, objects.get(systems[i].id), epoch),
+    );
   } else {
     const day = new Date(simulation.now());
     calendarDay = day.toISOString().slice(0, 10);

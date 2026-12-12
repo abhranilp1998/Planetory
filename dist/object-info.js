@@ -1,3 +1,5 @@
+import { bindPreview } from "./model-preview.js";
+import { figure } from "./orientation.js";
 import { makeTransit } from "./transit.js";
 import { icon } from "./icons.js";
 import { objects } from "./cosmic-objects.js";
@@ -43,31 +45,13 @@ const byId = (id) => objects.get(id);
 const portrait = (n) => {
   const el = node("span", "oi-portrait");
   el.setAttribute("aria-hidden", "true");
-  el.style.setProperty(
-    "--tone",
-    n.color || n.body?.color || n.system?.color || "#ffd596",
-  );
-  if (n.starType) el.classList.add("oi-star");
-  else if (n.system) {
-    el.classList.add("oi-orbits");
-    for (const [i, body] of n.system.planets.entries()) {
-      const ring = node("i");
-      ring.style.width = 30 + (68 * i) / (n.system.planets.length - 1) + "%";
-      ring.style.setProperty("--turn", i * 137 + "deg");
-      ring.style.setProperty("--dot", body.color);
-      el.append(ring);
-    }
-  } else if (n.body?.letter) el.classList.add("oi-exo");
-  else {
-    const img = node("img");
-    img.alt = "";
-    img.decoding = "async";
-    img.src =
-      n.thumb || n.image || "./assets/textures/thumbs/" + n.id + ".webp";
-    if (n.image) el.classList.add("oi-photo");
-    if (n.id === "saturn") el.classList.add("oi-ringed");
-    el.append(img);
+  if (n.body && figure(n.id).outer) {
+    el.classList.add("oi-ringed");
+    el.style.setProperty("--scale", figure(n.id).outer);
   }
+  const canvas = node("canvas");
+  el.append(canvas);
+  bindPreview(canvas, n);
   return el;
 };
 

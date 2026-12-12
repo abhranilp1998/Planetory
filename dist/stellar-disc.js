@@ -1,11 +1,19 @@
 import { EXOPLANET_SYSTEMS } from "./astronomy.js";
 import { hostStyle, polarRatio } from "./identities.js";
 import chart from "./bright-stars.js";
+import {
+  stellarView,
+  stellarExtent,
+  activeSites,
+  paintProminences,
+  renderStellarPixels,
+} from "./stellar-geometry.js";
 
 // B−V specifies the measured color, not the surface pattern. A few classes
 // get separate treatments: spots on cool stars, big convection cells on red
 // giants, and magnetic poles on the Crab Pulsar. All motion is illustrative.
 // https://science.nasa.gov/universe/stars/types/
+// https://science.nasa.gov/sun/sunspots/
 // https://science.nasa.gov/image-article/apod-2010-january-6-the-spotty-surface-of-betelgeuse/
 const colors = new Map(chart.map((row) => [row[1], row[6]]));
 const cache = new WeakMap();
@@ -16,19 +24,25 @@ export function stellarStyle(n) {
     (x, c) => (Math.imul(31, x) + c.charCodeAt(0)) >>> 0,
     0,
   );
-  const host = EXOPLANET_SYSTEMS.find((system) => system.id === n.parent);
+  const host = EXOPLANET_SYSTEMS.find(
+    (system) => system.id === n.parent || n.id === system.id + "-star",
+  );
   const style = host && hostStyle(host);
-  const color = style?.color ?? n.color;
-  const warm = style
-    ? clamp((6200 - style.temp) / 3600)
-    : colors.has(n.hip)
-      ? clamp((colors.get(n.hip) + 0.12) / 1.65)
-      : clamp(
-          0.5 +
-            (parseInt(color.slice(1, 3), 16) -
-              parseInt(color.slice(5, 7), 16)) /
-              245,
-        );
+  const color = style?.color ?? n.color ?? "#ffda9e";
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const warm =
+    n.id === "sun"
+      ? clamp((6200 - 5772) / 3600)
+      : style
+        ? clamp((6200 - style.temp) / 3600)
+        : colors.has(n.hip)
+          ? clamp((colors.get(n.hip) + 0.12) / 1.65)
+          : clamp(
+              0.5 +
+                (parseInt(color.slice(1, 3), 16) -
+                  parseInt(color.slice(5, 7), 16)) /
+                  245,
+            );
   const giant =
     n.starType === "giant" ||
     n.starType === "variable" ||
@@ -40,8 +54,20 @@ export function stellarStyle(n) {
   const granular = giant
     ? 1.7 + 2.4 * (1 - warm)
     : 7 + 5 * warm + (seed % 43) * 0.1;
+  const strength =
+    n.id === "sun"
+      ? 0.35
+      : !compact && !remnant && !giant && ratio === 1 && warm > 0.41
+        ? warm * 0.92
+        : 0;
+  const sites = activeSites(phase, strength);
+  const siteVectors = new Float32Array(15);
+  sites.forEach(({ x, y, z }, i) => siteVectors.set([x, y, z], 3 * i));
   const values = {
     color,
+    rgb,
+    sites,
+    siteVectors,
     phase,
     ratio,
     remnant,
@@ -60,7 +86,7 @@ export function stellarStyle(n) {
       ratio < 1
         ? 0.19 + (1 - ratio) * 0.62
         : compact
-          ? 0.8
+          ? -1.67
           : giant
             ? 0.022 + (seed % 13) * 0.001
             : 0.04 + (seed % 37) * 0.001,
@@ -72,6 +98,8 @@ export function stellarStyle(n) {
 
 // Orthographic projection of a rotating stellar photosphere. The corona,
 // granulation and speed are illustrations rather than resolved observations.
+// https://science.nasa.gov/wp-content/uploads/2023/07/mysteriesofthesun-tagged.pdf#page=7
+// https://science.nasa.gov/wp-content/uploads/2024/02/part-2-nasa-science-and-eclipses.pdf#page=10
 const vertex = `
 attribute vec2 position;
 varying vec2 point;
@@ -83,6 +111,7 @@ const fragment = `
 precision highp float;
 varying vec2 point;
 uniform vec3 tint;
+uniform vec3 sites[5];
 uniform float clockTime, longitude, latitude, rollAngle, cellSize, phase, pole;
 uniform vec4 traits; // convection, spots, blue-white tint, magnetic poles
 float hash(vec3 v){
@@ -115,18 +144,27 @@ void main(){
   float zHit=sqrt(max(0.,1.-d2)/w)-q*s*c*xy.y/w;
   vec3 normal=vec3(xy.x,(c*xy.y+s*zHit)/pole,c*zHit-s*xy.y);
   float z=sqrt(max(0.,w*(1.-d2))/(1.+q*normal.y*normal.y));
+  vec3 ray=vec3(0.,s/pole,c)*inversesqrt(w);
   s=sin(longitude);c=cos(longitude);
   normal.xz=mat2(c,-s,s,c)*normal.xz;
   if(d>1.){
-    float edge=d-1.;
-    vec3 dir=normal/d;
-    float plume=fbm(dir*(7.+cellSize*.52)+vec3(phase,t*.55-edge*3.,t*.19));
-    float strands=noise(dir*121.+vec3(t*.1,-edge*11.,phase));
-    float intensity=exp(-edge*(10.+16.*(1.-strands)));
-    float a=(.15+1.1*pow(plume,2.)+.8*strands*plume)*intensity+
-      .45*exp(-edge*88.)+.28*smoothstep(.54,.84,plume)*exp(-edge*7.);
+    // Outside the photosphere, normal is the closest point on this ray to
+    // the star. Integrate luminous wisps on both sides of the tangent plane.
+    ray.xz=mat2(c,-s,s,c)*ray.xz;
+    float stepSize=sqrt(max(0.,1.41*1.41-d2))/3.5;
+    float column=0.;
+    for(int i=0;i<7;i++){
+      vec3 p=normal+ray*((float(i)-3.)*stepSize);
+      float radius=length(p), h=radius-1.;
+      vec3 dir=p/radius;
+      float plume=noise(dir*(8.+cellSize*.52)+vec3(phase,t*.35-h*2.,t*.14));
+      float strands=noise(dir*94.+vec3(-t*.26+h*7.,phase,t*.07));
+      float density=exp(-h*(9.+14.*(1.-plume)));
+      column+=density*(.08+plume*plume*(.62+strands*2.3));
+    }
+    float a=column*stepSize*1.7+.39*exp(-(d-1.)*88.);
     a *= traits.w < 0. ? .18 : .83+.31*traits.y+.51*traits.x;
-    gl_FragColor=vec4(tint,clamp(a*(1.-smoothstep(.26,.4,edge)),0.,1.));
+    gl_FragColor=vec4(tint,clamp(a,0.,1.));
     return;
   }
   vec3 drift=vec3(t*.21,t*.15,-t*.23)*(.82-.52*traits.x)+vec3(phase,.5*phase,-phase);
@@ -135,20 +173,31 @@ void main(){
   float roil=fbm(flow);
   float grain=fbm(normal*142.+roil*3.9+drift*2.);
   float contrast=1.-.37*traits.z;
-  float heat=clamp(.53+(grain-.5)*(.9-.55*traits.x)*contrast+(roil-.5)*.7+(large-.5)*(.58+1.6*traits.x),0.,1.);
+  // Bright upwellings and the darker lanes between adjacent granules.
+  float lanes=1.-smoothstep(.28,.47,grain+.09*(roil-.5));
+  float heat=clamp(.57+(grain-.5)*(.96-.55*traits.x)*contrast+(roil-.5)*.7+
+                   (large-.5)*(.58+1.6*traits.x)-.17*lanes*(1.-traits.x),0.,1.);
   float limb=.62+.38*pow(z,.5+.29*traits.y);
   vec3 shadow=tint*tint*.62;
   vec3 bright=mix(tint,vec3(1.),.41);
   vec3 surface=mix(shadow,bright*1.28,heat);
   surface+=tint*.29*smoothstep(.6,.76,roil)*grain;
   float patches=noise(normal*(18.-13.*traits.y)+phase)+.11*roil;
-  float spots=smoothstep(.73,.97,patches)*traits.y;
+  float region=0.;
+  for(int i=0;i<5;i++) region=max(region,dot(normal,sites[i]));
+  // The Sun's freckles occupy a much smaller fraction of the disk than
+  // the extensive active areas shown on a cool flare star.
+  float width=.018*(1.-.96*traits.z);
+  region+=.45*width*(roil-.5);
+  float spots=max(smoothstep(.74+.24*traits.z,1.04,patches),
+                  smoothstep(1.-width,1.-.11*width,region))*traits.y;
+  surface+=tint*.18*traits.y*smoothstep(1.-2.*width,1.-.45*width,region);
   surface*=limb*(1.-.91*spots);
   surface+=tint*traits.y*.32*smoothstep(.7,.9,grain);
   float darkening=(1.-pole)*(1.54-3.18*normal.y*normal.y);
   surface*=1.-darkening;
   if(traits.w>0.) surface=tint*(.49+.6*grain)+1.5*vec3(.72,.96,1.)*
-    smoothstep(.86,1.,abs(dot(normal,normalize(vec3(.48,1.,.2)))));
+    smoothstep(.86,1.,abs(dot(normal,normalize(vec3(.39,.92,0.)))));
   if(traits.w<0.) surface=mix(tint,vec3(1.),.54*z)*(.88+.10*grain+.11*z);
   surface+=.32*tint*pow(1.-z,7.);
   gl_FragColor=vec4(surface,1.);
@@ -209,6 +258,7 @@ export class StellarDisc {
       "phase",
     ])
       this.u[name] = gl.getUniformLocation(program, name);
+    this.u.sites = gl.getUniformLocation(program, "sites[0]");
     this.gl = gl;
   }
   draw(c, n, x, y, r, t, yaw, lat, roll = 0) {
@@ -221,13 +271,14 @@ export class StellarDisc {
       hot,
       speed,
       cellSize,
-      color,
+      rgb,
+      siteVectors,
       ratio,
       remnant,
     } = stellarStyle(n);
     const angle = yaw + t * speed;
     if (!gl) {
-      paintDisc(c, n, x, y, r, angle, lat, roll);
+      drawSoftwareStar(c, n, x, y, r, angle, lat, roll, t, false);
       return true;
     }
     // Quantize the framebuffer to keep memory stable during a smooth zoom.
@@ -240,12 +291,8 @@ export class StellarDisc {
       gl.viewport(0, 0, target, target);
     }
     gl.uniform1f(u.phase, phase);
-    gl.uniform3f(
-      u.tint,
-      parseInt(color.slice(1, 3), 16) / 255,
-      parseInt(color.slice(3, 5), 16) / 255,
-      parseInt(color.slice(5, 7), 16) / 255,
-    );
+    gl.uniform3f(u.tint, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+    gl.uniform3fv(u.sites, siteVectors);
     gl.uniform4f(u.traits, convection, spots, hot, remnant ? -1 : +compact);
     gl.uniform1f(u.pole, ratio);
     gl.uniform1f(u.longitude, angle);
@@ -257,12 +304,22 @@ export class StellarDisc {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const extent = r * 1.42;
     c.drawImage(canvas, x - extent, y - extent, extent * 2, extent * 2);
+    paintProminences(
+      c,
+      stellarStyle(n),
+      x,
+      y,
+      r,
+      stellarView(ratio, angle, lat),
+      roll,
+      t,
+    );
     return true;
   }
 }
 
-// No-WebGL rendering keeps the same individual palette and 3D drag behavior.
-// The equal-area spiral samples the sphere once, then rotates it analytically.
+// A vector-only context without a backing bitmap can still draw a rotating
+// surface. The equal-area spiral is projected through the same ellipsoid.
 function paintDisc(c, n, x, y, r, yaw, lat, roll) {
   const { color, phase, convection, spots, ratio, remnant } = stellarStyle(n);
   const scaleY = Math.hypot(Math.sin(lat), ratio * Math.cos(lat));
@@ -308,4 +365,114 @@ function paintDisc(c, n, x, y, r, yaw, lat, roll) {
     c.fill();
   }
   c.restore();
+}
+
+// Rasterize previews into separate, reusable CPU canvases. This avoids one
+// WebGL context per star and the cost of reading 15 framebuffers each frame.
+// The catalog owns each star for the lifetime of the page. Bound bitmap
+// memory by area so many tiny hosts fit in the same budget as a few zooms.
+const previews = new Map();
+const previewBudget = 1024 * 1024;
+let softwareDetail,
+  previewArea = 0;
+function surfaceFor(style, small, size) {
+  let surface = small ? previews.get(style) : softwareDetail;
+  if (small) {
+    if (surface) {
+      previews.delete(style);
+      previewArea -= surface.size ** 2;
+    }
+    while (previewArea + size * size > previewBudget && previews.size) {
+      const [oldest, entry] = previews.entries().next().value;
+      previews.delete(oldest);
+      previewArea -= entry.size ** 2;
+      if (!surface) surface = entry;
+      else entry.canvas.width = 0;
+    }
+  }
+  if (!surface) {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    surface = { canvas, ctx };
+  }
+  if (small) {
+    previews.set(style, surface);
+    previewArea += size * size;
+  } else softwareDetail = surface;
+  return surface;
+}
+
+function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, small) {
+  const style = stellarStyle(n);
+  const size = small
+    ? Math.min(224, Math.max(16, Math.ceil((r * 2.8) / 16) * 16))
+    : Math.min(448, Math.max(192, Math.ceil((r * 2.45) / 64) * 64));
+  const surface =
+    typeof document !== "undefined" && c.drawImage
+      ? surfaceFor(style, small, size)
+      : null;
+  if (!surface) {
+    paintDisc(c, n, x, y, r, yaw, lat, roll);
+    return;
+  }
+  const view = stellarView(style.ratio, yaw, lat);
+  const { canvas, ctx } = surface;
+  const fresh = surface.size !== size;
+  if (fresh) {
+    canvas.width = canvas.height = surface.size = size;
+    surface.image = ctx.createImageData(size, size);
+  }
+  // Reuse a frame only if a surface feature has moved less than a fraction
+  // of one display pixel. Roll is continuous as the canvas rotates directly.
+  const threshold = (small ? 0.29 : 0.15) / r;
+  if (
+    fresh ||
+    surface.style !== style ||
+    Math.abs(surface.yaw - yaw) + Math.abs(surface.lat - lat) > threshold ||
+    Math.abs(surface.t - t) > 1.2
+  ) {
+    renderStellarPixels(surface.image.data, size, style, view, t);
+    ctx.putImageData(surface.image, 0, 0);
+    Object.assign(surface, { yaw, lat, t, style });
+  }
+  c.save();
+  c.translate(x, y);
+  c.rotate(-roll);
+  c.scale(r, r * view.scaleY);
+  if (small) {
+    const halo = c.createRadialGradient(0, 0, 0.83, 0, 0, 2.47);
+    halo.addColorStop(0, style.color + "b0");
+    halo.addColorStop(0.26, style.color + "38");
+    halo.addColorStop(1, style.color + "00");
+    c.fillStyle = halo;
+    c.fillRect(-2.5, -2.5, 5, 5);
+  }
+  c.drawImage(
+    canvas,
+    -stellarExtent,
+    -stellarExtent,
+    stellarExtent * 2,
+    stellarExtent * 2,
+  );
+  c.restore();
+  paintProminences(c, style, x, y, r, view, roll, t, small);
+}
+
+export function drawStellarMini(ctx, star, x, y, r, pose = {}, clock = 0) {
+  if (!star || !(r > 0)) return;
+  const { yaw = 0, lat = 0, roll = 0 } = pose;
+  const style = stellarStyle(star);
+  drawSoftwareStar(
+    ctx,
+    star,
+    x,
+    y,
+    r,
+    yaw + clock * style.speed,
+    lat,
+    roll,
+    clock,
+    true,
+  );
 }

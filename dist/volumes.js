@@ -1,0 +1,187 @@
+import { makeVolume, volumeIds } from "./volume-models.js";
+import { volumeCamera, volumePixels, volumePoint } from "./volume-raster.js";
+import { lensPixels } from "./volume-lensing.js";
+
+const hole = (id) => id === "m87-star" || id === "sgr-a";
+export function hasVolume(node) {
+  return hole(node?.id) || volumeIds.has(node?.id);
+}
+export function volumeNote(node) {
+  if (!hasVolume(node)) return "";
+  if (hole(node.id))
+    return "Schwarzschild light bending · illustrative gas, color and speed";
+  if (["jades", "hudf", "smacs-0723"].includes(node.id))
+    return "Bright points sampled from the mosaic · shapes and depths simulated";
+  if (node.id === "andromeda")
+    return "M31 starts at 77° inclination · modeled stars, rings and distances";
+  if (node.id === "stephans-quintet")
+    return "Modeled group · foreground separation greatly compressed";
+  if (node.id === "milky-way")
+    return "Bar and arms informed by Spitzer · illustrative stars and depths";
+  return "3D study based on the reference image · depth and colors illustrated";
+}
+
+// One cached volume and one scratch raster per scene. No external requests,
+// extra GL contexts, per-frame canvas readbacks or large texture downloads.
+export class Volumes {
+  constructor() {
+    this.id = null;
+    this.thumbs = new Map();
+    this.smallModels = new Map();
+    this.nextPreview = 0;
+    this.previewGrid = {};
+    this.previewLens = {};
+  }
+  load(id) {
+    if (id === this.id) return;
+    this.id = id;
+    this.model = makeVolume(id);
+    this.cache = {};
+    this.lastPose = null;
+    this.lights = [];
+    if (this.model) {
+      const data = this.model.data;
+      for (let i = 0; i < data.length; i += 35) {
+        if (data[i + 6] > 4.81 && data[i + 3] > 0)
+          this.lights.push(data.subarray(i, i + 7));
+      }
+    }
+  }
+  project(node, childId, width, pose) {
+    this.load(node.id);
+    const mark = this.model?.anchors.get(childId) || [0, 0, 0];
+    return volumePoint(volumeCamera(node.id, pose), mark, width);
+  }
+  preview(ctx, node, x, y, width, pose) {
+    if (!hasVolume(node) || !(width > 0)) return false;
+    const id = node.id;
+    const n = 152;
+    let thumb = this.thumbs.get(id);
+    if (!pose && thumb?.home) {
+      ctx.drawImage(thumb.layer, x - width / 2, y - width / 2, width, width);
+      return true;
+    }
+    const m = volumeCamera(id, pose),
+      key = m.join(",");
+    // Populate one missing thumbnail at a time. Reuse the previous frame of
+    // an existing model while the active hover turns it through the new pose.
+    if (
+      thumb?.key !== key &&
+      (thumb || performance.now() >= this.nextPreview)
+    ) {
+      if (!thumb) {
+        const layer = document.createElement("canvas");
+        layer.width = layer.height = n;
+        const paint = layer.getContext("2d");
+        thumb = { layer, paint };
+        this.thumbs.set(id, thumb);
+        this.nextPreview = performance.now() + 9;
+      }
+      const image = (this.previewImage ??= thumb.paint.createImageData(n, n));
+      if (hole(id)) lensPixels(id, m, n, image.data, 0, this.previewLens);
+      else {
+        // The Local Group rotates three small galaxies together on hover.
+        let mini = this.smallModels.get(id);
+        if (!mini) {
+          mini = makeVolume(id, 14);
+          if (this.smallModels.size >= 3)
+            this.smallModels.delete(this.smallModels.keys().next().value);
+          this.smallModels.set(id, mini);
+        }
+        volumePixels(mini, m, n, image.data, this.previewGrid);
+      }
+      thumb.paint.putImageData(image, 0, 0);
+      thumb.key = key;
+    }
+    if (!thumb) return false;
+    thumb.home = !pose;
+    ctx.drawImage(thumb.layer, x - width / 2, y - width / 2, width, width);
+    return true;
+  }
+  glints(ctx, m, x, y, width, clock) {
+    if (!this.lights.length) return;
+    if (!this.glint) {
+      const layer = document.createElement("canvas");
+      layer.width = layer.height = 64;
+      const paint = layer.getContext("2d");
+      const glow = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
+      glow.addColorStop(0, "#ffffff");
+      glow.addColorStop(0.09, "#e4f3ffff");
+      glow.addColorStop(0.14, "#bddbff83");
+      glow.addColorStop(0.38, "#8bbdff24");
+      glow.addColorStop(1, "#5c98ff00");
+      paint.fillStyle = glow;
+      paint.fillRect(0, 0, 64, 64);
+      this.glint = layer;
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const alpha = ctx.globalAlpha;
+    for (const light of this.lights) {
+      const p = volumePoint(m, light, width);
+      const edge = (0.5 - Math.max(Math.abs(p.x), Math.abs(p.y)) / width) * 24;
+      if (edge <= 0) continue;
+      const radius = Math.min(
+        19,
+        Math.sqrt(width) * (0.17 + (light[6] - 4.81) * 0.43),
+      );
+      ctx.globalAlpha =
+        alpha *
+        Math.min(1, edge) *
+        (0.54 + 0.17 * Math.sin(light[0] * 600 + clock * 1.9));
+      ctx.drawImage(
+        this.glint,
+        x + p.x - radius,
+        y + p.y - radius,
+        2 * radius,
+        2 * radius,
+      );
+    }
+    ctx.restore();
+  }
+  draw(ctx, node, x, y, width, pose, clock = 0) {
+    if (!hasVolume(node) || !(width > 0) || !Number.isFinite(width))
+      return false;
+    this.load(node.id);
+    const animated = hole(node.id);
+    const m = volumeCamera(node.id, pose);
+    const key = m.join(",");
+    const changed = this.lastPose !== key;
+    const now = performance.now();
+    if (changed) this.moved = now;
+    const turning = now - this.moved < 115;
+    const zooming = Math.abs(width - this.lastWidth) > 0.8;
+    this.lastWidth = width;
+    // Avoid allocating new buffers for every tick in a zoom transition.
+    const dpr = Math.min(1.7, ctx.getTransform?.().a || 1);
+    const max = animated ? 576 : 1120;
+    const n = turning
+      ? width < 490
+        ? 288
+        : 376
+      : zooming && this.layer
+        ? this.layer.width
+        : Math.min(max, Math.max(416, Math.ceil((width * dpr) / 192) * 192));
+    if (!this.layer) {
+      this.layer = document.createElement("canvas");
+      this.paint = this.layer.getContext("2d");
+    }
+    const resized = this.layer.width !== n;
+    const tick = animated ? Math.floor(clock * 28) : 0;
+    if (resized || changed || this.tick !== tick) {
+      if (resized) {
+        this.layer.width = this.layer.height = n;
+        this.frame = this.paint.createImageData(n, n);
+      }
+      if (animated)
+        lensPixels(node.id, m, n, this.frame.data, clock, this.cache);
+      else volumePixels(this.model, m, n, this.frame.data, this.cache);
+      this.paint.putImageData(this.frame, 0, 0);
+      this.lastPose = key;
+      this.tick = tick;
+    }
+    ctx.drawImage(this.layer, x - width / 2, y - width / 2, width, width);
+    if (!animated) this.glints(ctx, m, x, y, width, clock);
+    return true;
+  }
+}

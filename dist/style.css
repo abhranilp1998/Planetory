@@ -660,8 +660,7 @@ button:active:not(:disabled) {
   top: 7px;
   right: 7px;
 }
-.planet-card img,
-.exo-thumb {
+.planet-card canvas {
   width: clamp(31px, 3.65vw, 67px);
   height: clamp(31px, 3.65vw, 67px);
   object-fit: contain;
@@ -883,14 +882,6 @@ dialog a {
   top: 13px;
   right: 13px;
 }
-.exo-thumb {
-  display: inline-block;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 27% 25%, #fff9, transparent 45%),
-    radial-gradient(circle at 26% 30%, var(--planet-color), #07080a 78%);
-  scale: 0.75;
-}
 @media (min-width: 1700px) {
   #app {
     grid-template-rows: 84px minmax(0, 1fr) auto 38px;
@@ -1083,8 +1074,7 @@ dialog a {
     padding: 4px;
     gap: 4px;
   }
-  .planet-card img,
-  .exo-thumb {
+  .planet-card canvas {
     width: 31px;
     height: 31px;
   }
@@ -1487,8 +1477,7 @@ dialog a {
   .planet-card {
     height: 36px;
   }
-  .planet-card img,
-  .exo-thumb {
+  .planet-card canvas {
     height: 27px;
     width: 27px;
   }
@@ -1734,11 +1723,46 @@ dialog a {
     gap: 6px;
   }
 }
-.brand img { transition:transform .35s ease,filter .35s ease; }
-.brand:is(:hover,:focus-visible) img { transform:rotate(-13deg) scale(1.09);filter:drop-shadow(0 0 6px #cca3ec80); }
-.brand{position:relative}
-.brand::after{content:'Open Deep Sky ↗';position:absolute;z-index:12;top:calc(100% + 6px);left:0;padding:6px 11px;white-space:nowrap;border-radius:6px;border:1px solid #6a597c;background:#15121f;color:#edddff;font:500 12px/1.4 Geist,system-ui,sans-serif;letter-spacing:0;pointer-events:none;opacity:0;transform:translateY(-3px);transition:opacity .16s,transform .16s}
-.brand:is(:hover,:focus-visible)::after{opacity:1;transform:none}
+.brand img {
+  transition:
+    transform 0.35s ease,
+    filter 0.35s ease;
+}
+.brand:is(:hover, :focus-visible) img {
+  transform: rotate(-13deg) scale(1.09);
+  filter: drop-shadow(0 0 6px #cca3ec80);
+}
+.brand {
+  position: relative;
+}
+.brand::after {
+  content: "Open Deep Sky ↗";
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 6px);
+  left: 0;
+  padding: 6px 11px;
+  white-space: nowrap;
+  border-radius: 6px;
+  border: 1px solid #6a597c;
+  background: #15121f;
+  color: #edddff;
+  font:
+    500 12px/1.4 Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition:
+    opacity 0.16s,
+    transform 0.16s;
+}
+.brand:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  transform: none;
+}
 
 /* Leave empty space around the text open to the orbital viewport. */
 @media (min-width: 761px) {

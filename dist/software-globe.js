@@ -33,7 +33,7 @@ function texel(map, u, v) {
   return (row * map.width + col) * 4;
 }
 export class SoftwareGlobe {
-  draw(context, body, geometry, maps) {
+  draw(context, body, geometry, maps, miniature = false) {
     const [x, y, r, lon, lat, opacity, roll = 0] = geometry;
     const surface = bitmap(maps[0]);
     if (!surface) return false;
@@ -43,21 +43,22 @@ export class SoftwareGlobe {
     const isEarth = body.id === "earth",
       { outer, inner, q } = figure(body.id);
     const extent = outer ? outer + 0.03 : 1.02;
-    const size = Math.min(
-      460,
-      Math.max(160, Math.ceil((r * extent) / 16) * 32),
-    );
+    const size = miniature
+      ? Math.min(360, Math.max(16, Math.ceil(r * extent * 0.38) * 8))
+      : Math.min(600, Math.max(160, Math.ceil((r * extent) / 16) * 32));
+    const quantize = miniature ? Math.max(16, Math.min(200, size * 0.55)) : 240;
     const key = [
       body.id,
       size,
-      Math.round(lon * 240),
-      Math.round(lat * 240),
-      Math.round(roll * 240),
+      Math.round(lon * quantize),
+      Math.round(lat * quantize),
+      Math.round(roll * quantize),
       !!clouds,
       !!night,
       !!ring,
     ].join("/");
-    if (this.key !== key) {
+    if (this.key !== key || this.lastSurface !== surface) {
+      this.lastSurface = surface;
       this.key = key;
       this.canvas ||= document.createElement("canvas");
       this.canvas.width = this.canvas.height = size;

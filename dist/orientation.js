@@ -5,6 +5,12 @@ const figures = {
   // Circumstellar debris distances are compressed for inspection.
   vega: [0, 1.47, 0, 1.3, 3.3],
   fomalhaut: [0, 0.42, 0.97, 1.3, 3.4],
+  // Frame the south-polar side seen by Voyager. The grid on the far
+  // side of Miranda represents the blank area in NASA's map.
+  miranda: [0, -1.065, 0.08],
+  triton: [0, -0.49, 0.21],
+  mimas: [0, 0.17, 0.07],
+  iapetus: [0, 0.21, -0.09],
   mercury: [0, 0.12, 0],
   venus: [0, 0.16, -0.046],
   earth: [0.003353, 0.27, 0],
@@ -21,7 +27,19 @@ export function figure(id) {
 }
 export function homePose(id) {
   const { lat, roll } = figure(id);
-  return { yaw: 0.35, lat, roll };
+  const yaw =
+    {
+      miranda: -1.37,
+      europa: 1.14,
+      io: -1.81,
+      ganymede: 2.3,
+      callisto: -0.27,
+      enceladus: 0.72,
+      iapetus: 1.11,
+      triton: 1.32,
+      mimas: 0.14,
+    }[id] ?? 0.35;
+  return { yaw, lat, roll };
 }
 // Rotate both the pole and a reference meridian by the same view-space
 // rotation. Reconstruct longitude relative to the new projected equator.

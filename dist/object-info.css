@@ -196,70 +196,11 @@ dialog.oi-dialog.oi-leave::backdrop {
   isolation: isolate;
   pointer-events: none;
 }
-.oi-portrait img {
+.oi-portrait canvas {
+  position: absolute;
+  display: block;
   width: 100%;
   height: 100%;
-  display: block;
-  object-fit: contain;
-}
-.oi-portrait.oi-photo img {
-  width: 143%;
-  height: 119%;
-  position: absolute;
-  mask-image: radial-gradient(
-    ellipse closest-side,
-    black 50%,
-    transparent 100%
-  );
-}
-.oi-star:before,
-.oi-exo:before,
-.oi-orbits:before {
-  content: "";
-  width: 86%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 32% 27%, #fff8, transparent 24%),
-    radial-gradient(ellipse at 23% 28%, var(--tone) 13%, #05070c 75%);
-  box-shadow:
-    inset 2px 1px 1px #fff5,
-    0 0 18px color-mix(in srgb, var(--tone) 25%, transparent);
-}
-.oi-star:before,
-.oi-orbits:before {
-  width: 77%;
-  background:
-    radial-gradient(circle at 46% 48%, #fff4, #ffedcf22 67%, #633a2233),
-    var(--tone) url(./assets/textures/sun.webp) center/cover;
-  background-blend-mode: normal, luminosity;
-  box-shadow:
-    0 0 9px var(--tone),
-    0 0 33px color-mix(in srgb, var(--tone) 66%, transparent);
-}
-.oi-orbits {
-  transform: rotate(-18deg) scaleY(0.69);
-}
-.oi-orbits:before {
-  width: 18%;
-  transform: scaleY(1.4);
-}
-.oi-orbits i {
-  position: absolute;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #ddd7bf60;
-  rotate: var(--turn);
-}
-.oi-orbits i:before {
-  content: "";
-  width: 10%;
-  height: 10%;
-  position: absolute;
-  background: var(--dot);
-  border-radius: 100%;
-  left: -5%;
-  top: 45%;
 }
 .oi-dialog .oi-tabs,
 .oi-dialog .oi-filters {
@@ -544,18 +485,10 @@ dialog.oi-dialog.oi-leave::backdrop {
 .oi-scaled {
   width: calc(90px * var(--ratio));
 }
-.oi-scaled:not(.oi-ringed) img {
-  width: 101%;
-  height: 101%;
-}
-.oi-scaled.oi-exo:before {
-  width: 100%;
-}
-.oi-scaled.oi-ringed img {
-  position: absolute;
+.oi-scaled.oi-ringed canvas {
   max-width: none;
-  width: 209%;
-  height: 209%;
+  width: calc(100% * var(--scale));
+  height: calc(100% * var(--scale));
 }
 .oi-result .oi-caption {
   text-align: center;

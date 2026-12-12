@@ -1,0 +1,187 @@
+import { viewVector } from "./orbit-camera.js";
+import { homePose } from "./orientation.js";
+
+// Our model coordinates are right, up, toward the camera at the reset pose.
+// Apply the difference between the two camera frames, including roll, to both
+// the luminous matter and the navigation markers.
+function basis(pose) {
+  const cols = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ].map(([x, y, z]) => viewVector(pose, { x, y, z }));
+  return [
+    cols.map((p) => p.x),
+    cols.map((p) => -p.y),
+    cols.map((p) => p.depth),
+  ];
+}
+export function volumeCamera(id, pose = homePose(id)) {
+  const start = basis(homePose(id));
+  return basis(pose).flatMap(([x, y, z]) =>
+    start.map(([a, b, c]) => x * a + y * b + z * c),
+  );
+}
+export function volumePoint(m, [x, y, z], width) {
+  const depth = m[6] * x + m[7] * y + m[8] * z,
+    scale = width / (1 - 0.36 * depth);
+  return {
+    x: (m[0] * x + m[1] * y + m[2] * z) * scale,
+    y: -(m[3] * x + m[4] * y + m[5] * z) * scale,
+    depth: depth * width,
+  };
+}
+
+function splat(field, j, d, r, g, b, a) {
+  field[j] += d * r;
+  field[j + 1] += d * g;
+  field[j + 2] += d * b;
+  field[j + 3] += d * a;
+}
+function sample(grid, i, j, t, u) {
+  return (
+    (grid[i] + (grid[i + 4] - grid[i]) * t) * (1 - u) +
+    (grid[j] + (grid[j + 4] - grid[j]) * t) * u
+  );
+}
+// Two scales of volume emission, a nearer dust screen and small point
+// sources. Bilinear splats avoid flickering when a star moves across a pixel.
+// Each particle retains its depth. Extinction is weighted toward the near
+// side of the scene, an approximation rather than full radiative transfer.
+export function volumePixels(model, m, n, out, cache = {}) {
+  const gridWidth = Math.ceil(n * 0.345) + 2,
+    stride = gridWidth * 4;
+  const softWidth = Math.ceil(gridWidth / 6) + 2,
+    step = softWidth * 4;
+  if (cache.size !== n) {
+    cache.size = n;
+    cache.grid = new Float32Array(stride * gridWidth);
+    cache.halo = new Float32Array(step * softWidth);
+    cache.cores = new Float32Array(n * n);
+  }
+  const { grid, halo, cores } = cache;
+  grid.fill(0);
+  halo.fill(0);
+  cores.fill(0);
+  const data = model.data;
+  const resolution = gridWidth - 2,
+    h = softWidth - 2;
+  const intensity = resolution * resolution * 0.00000174 * model.density;
+  const [xx, xy, xz, yx, yy, yz, zx, zy, zz] = m;
+  for (let i = 0; i < data.length; i += 7) {
+    const x = data[i],
+      y = data[i + 1],
+      z = data[i + 2];
+    const depth = x * zx + y * zy + z * zz;
+    const fac = 1 / (1 - 0.36 * depth);
+    const u = 0.5 + (x * xx + y * xy + z * xz) * fac,
+      v = 0.5 - (x * yx + y * yy + z * yz) * fac;
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+    const gx = u * resolution + 0.5,
+      gy = v * resolution + 0.5,
+      ix = gx | 0,
+      iy = gy | 0;
+    const tx = gx - ix,
+      ty = gy - iy;
+    const index = iy * stride + ix * 4;
+    let red = data[i + 3],
+      green = data[i + 4],
+      blue = data[i + 5],
+      dust = 0;
+    if (red < 0) {
+      dust = -red * Math.min(4.9, Math.max(0.15, 1.42 + depth * 9.3));
+      red = green = blue = 0;
+    }
+    splat(grid, index, (1 - tx) * (1 - ty), red, green, blue, dust);
+    splat(grid, index + 4, tx * (1 - ty), red, green, blue, dust);
+    splat(grid, index + stride, (1 - tx) * ty, red, green, blue, dust);
+    splat(grid, index + stride + 4, tx * ty, red, green, blue, dust);
+    if (dust) continue;
+    const a = u * h + 0.5,
+      b = v * h + 0.5,
+      hx = a | 0,
+      hy = b | 0;
+    const fi = hy * step + hx * 4,
+      dx = a - hx,
+      dy = b - hy;
+    splat(halo, fi, (1 - dx) * (1 - dy), red, green, blue, 0);
+    splat(halo, fi + 4, dx * (1 - dy), red, green, blue, 0);
+    splat(halo, fi + step, (1 - dx) * dy, red, green, blue, 0);
+    splat(halo, fi + step + 4, dx * dy, red, green, blue, 0);
+
+    // Keep tight luminous cores at the output resolution.
+    const fx = u * n,
+      fy = v * n,
+      j = fx | 0,
+      k = fy | 0;
+    if (j + 1 < n && k + 1 < n) {
+      const bright = data[i + 6];
+      const energy = ((red + green + blue) * 0.12 + bright * 0.84) * fac;
+      const p = k * n + j,
+        du = fx - j,
+        dv = fy - k;
+      cores[p] += energy * (1 - du) * (1 - dv);
+      cores[p + 1] += energy * du * (1 - dv);
+      cores[p + n] += energy * (1 - du) * dv;
+      cores[p + n + 1] += energy * du * dv;
+    }
+  }
+  const broad = h * h * 0.000000746 * model.density;
+  let p = 0;
+  for (let y = 0; y < n; y++) {
+    const v = (y + 0.5) / n,
+      gy = v * resolution + 0.5,
+      b = v * h + 0.5,
+      ty = gy - (gy | 0),
+      dy = b - (b | 0);
+    const row = (gy | 0) * stride,
+      low = (b | 0) * step;
+    for (let x = 0; x < n; x++, p++) {
+      const u = (x + 0.5) / n,
+        gx = u * resolution + 0.5,
+        a = u * h + 0.5,
+        tx = gx - (gx | 0),
+        dx = a - (a | 0);
+      const i = row + (gx | 0) * 4,
+        j = i + stride,
+        l = low + (a | 0) * 4,
+        q = l + step;
+      const dust = sample(grid, i + 3, j + 3, tx, ty) * intensity;
+      const transmission = 1 / (1 + dust);
+      const star = cores[p];
+      const haze = broad * (1 + 0.24 * star);
+      let r =
+        sample(grid, i, j, tx, ty) * intensity +
+        sample(halo, l, q, dx, dy) * haze;
+      let g =
+        sample(grid, i + 1, j + 1, tx, ty) * intensity +
+        sample(halo, l + 1, q + 1, dx, dy) * haze;
+      let b =
+        sample(grid, i + 2, j + 2, tx, ty) * intensity +
+        sample(halo, l + 2, q + 2, dx, dy) * haze;
+      const power = Math.max(r, g, b);
+      const dim = transmission / (0.058 + power);
+      const high = star * dim * 0.34;
+      r = r * (transmission + high) + star * 0.036;
+      g =
+        g * (transmission * (0.66 + 0.34 * transmission) + high) + star * 0.047;
+      b =
+        b * (transmission * (0.39 + 0.61 * transmission) + high) + star * 0.067;
+      r = r / (0.81 + r);
+      g = g / (0.81 + g);
+      b = b / (0.81 + b);
+      const fade = Math.min(
+        1,
+        (0.5 - Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5))) * 24,
+      );
+      const alpha = Math.max(r, g, b, 0.32 * (1 - transmission));
+      const k = 4 * p,
+        exposure = 255 / (alpha + 0.00001);
+      out[k] = r * exposure;
+      out[k + 1] = g * exposure;
+      out[k + 2] = b * exposure;
+      out[k + 3] = alpha * 255 * fade;
+    }
+  }
+  return out;
+}

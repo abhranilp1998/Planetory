@@ -27,7 +27,7 @@ function observation(id, mission, credit, source, archive) {
       ? "https://images.nasa.gov/details/" + archive
       : source,
     evidence:
-      "Spacecraft observation. Select Full image to inspect the original framing. The map uses enlarged targets and schematic spacing",
+      "Drag to rotate the model. Full image opens the spacecraft observation at its original framing. The map enlarges small objects",
   };
 }
 function moon(

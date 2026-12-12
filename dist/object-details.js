@@ -1,3 +1,5 @@
+import { smallNote, smallSources } from "./model-view.js";
+import { volumeNote } from "./volumes.js";
 import {
   objects,
   galaxyIds,
@@ -287,6 +289,7 @@ export function referencesFor(n) {
         messier[n.id] +
         "/",
     ]);
+  refs.push(...smallSources(n));
   if (n.imageSource) refs.push([n.medium, n.imageSource]);
   if (n.starType) refs.push(["NASA · Star types", objects.get("stars").source]);
   if (n.category === "galaxies")
@@ -294,7 +297,8 @@ export function referencesFor(n) {
   return [...new Map(refs.map((pair) => [pair[1], pair])).values()];
 }
 export function notesFor(n) {
-  const notes = [n.evidence + "."];
+  const method = smallNote(n) || volumeNote(n);
+  const notes = [...(method ? [method] : []), n.evidence + "."];
   if (physical[n.id]) {
     notes.push(
       "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
@@ -495,7 +499,7 @@ export function comparisonText(a, b) {
       (a.asteroid ? "effective " : "") +
       "diameter of " +
       small.name +
-      ". The images use different scales."
+      ". The models use different scales."
     );
   }
   if (a.body) {
@@ -529,7 +533,7 @@ export function comparisonText(a, b) {
   const d1 = distanceLy(a),
     d2 = distanceLy(b);
   if (!d1 || !d2)
-    return "Our Solar System is inside the Milky Way. The two images use different scales.";
+    return "Our Solar System is inside the Milky Way. The models use different scales.";
   if (d1 === d2)
     return "Both lie at about the same distance from Earth. Portraits use different scales.";
   const [far, near] = d1 > d2 ? [a, b] : [b, a];

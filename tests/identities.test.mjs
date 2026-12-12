@@ -36,10 +36,21 @@ test("Every system and planet has a distinct description and every card projects
     assert.ok(label);
     assert.equal(new URL(url).protocol, "https:");
     const art = systemArt(system, epoch);
-    assert.doesNotMatch(art, /NaN|undefined|Infinity/);
-    assert.equal((art.match(/<polygon /g) || []).length, system.planets.length);
-    assert.notEqual(art, systemArt(system, epoch + 86400000), system.id);
-    assert.equal(art, systemArt(system, epoch));
+    assert.deepEqual(
+      art.map((p) => p.id),
+      system.planets.map((b) => b.id),
+    );
+    for (const p of art) {
+      assert.ok(p.path.length >= 52);
+      for (const q of [p, ...p.path])
+        assert.ok([q.x, q.y, q.depth].every(Number.isFinite), p.id);
+      assert.ok(
+        p.path.some((q) => q.depth > 0) && p.path.some((q) => q.depth < 0),
+        p.id,
+      );
+    }
+    assert.notDeepEqual(art, systemArt(system, epoch + 86400000), system.id);
+    assert.deepEqual(art, systemArt(system, epoch));
     const style = hostStyle(system);
     assert.ok(style.radius > 0 && style.temp > 0);
     assert.match(style.color, /^#[\da-f]{6}$/i);

@@ -476,163 +476,15 @@ export function starIntro(n) {
   return `${description} ${brighter} appears about ${ratio} times as bright as ${fainter} in visible light.`;
 }
 
-// Cached, deterministic spherical markings for the small host in both maps.
-// Larger, full-page stars use the stellar photosphere shader.
-const hostCache = new WeakMap();
-const tau = 2 * Math.PI;
-function markings(system) {
-  const style = hostStyle(system);
-  const phase = style.temp * 0.023 + style.radius * 31;
-  const cells = Array.from({ length: 84 }, (_, i) => {
-    const v = (i + 0.5) / 42 - 1;
-    const lon = phase + i * 2.399963;
-    return {
-      v,
-      w: Math.sqrt(1 - v * v),
-      lon,
-      size: 0.036 + 0.028 * Math.sin(3.24 * i + phase),
-      dark: i % 13 === 0,
-    };
-  });
-  const result = { ...style, cells };
-  hostCache.set(system, result);
-  return result;
-}
-export function drawHost(c, system, x, y, r, t = 0, pose = {}) {
-  if (!(r > 0)) return;
-  const { color, temp, flare, cells } =
-    hostCache.get(system) ?? markings(system);
-  c.save();
-  c.translate(x, y);
-  c.rotate(-(pose.roll || 0));
-  c.scale(r, r);
-  const glow = c.createRadialGradient(0, 0, 0.7, 0, 0, 3 + flare);
-  for (const [pos, opacity] of [
-    [0, "dd"],
-    [0.13, "66"],
-    [0.36, "25"],
-    [1, "00"],
-  ])
-    glow.addColorStop(pos, color + opacity);
-  c.fillStyle = glow;
-  c.fillRect(-4, -4, 8, 8);
-  const disk = c.createRadialGradient(0, 0, 0.08, 0, 0, 1);
-  disk.addColorStop(0, blend(color, "#ffffff", temp / 11000));
-  disk.addColorStop(0.72, color);
-  disk.addColorStop(1, blend(color, "#b75228", 0.47));
-  c.fillStyle = disk;
-  c.beginPath();
-  c.arc(0, 0, 1, 0, tau);
-  c.fill();
-  c.clip();
-  if (r > 5) {
-    const angle = pose.lat || 0,
-      u = Math.sin(angle),
-      v = Math.cos(angle);
-    const spin = (pose.yaw || 0) + t * 0.042;
-    for (const cell of cells) {
-      const a = cell.lon - spin,
-        z = cell.w * Math.cos(a),
-        depth = cell.v * u + z * v;
-      if (depth <= 0) continue;
-      const px = cell.w * Math.sin(a),
-        py = z * u - cell.v * v;
-      c.fillStyle = cell.dark ? "#6225037a" : "#fff8d273";
-      c.beginPath();
-      c.ellipse(
-        px,
-        py,
-        cell.size * depth,
-        cell.size,
-        Math.atan2(py, px),
-        0,
-        tau,
-      );
-      c.fill();
-    }
-  }
-  c.restore();
-}
-
-const rounded = (n) => Number(n.toFixed(1));
-export function systemArt(system, epoch = Date.now()) {
-  const pose = systemPose(system);
-  const r = Math.min(
-    97,
-    46 / Math.hypot(Math.sin(pose.lat), Math.sin(pose.roll)),
-  );
-  const tracks = projectOrbits(
-    system,
-    pose,
-    { x: 110, y: 52, r },
-    sampleOrbits(system, epoch, 52),
-  );
-  const { color, radius } = hostStyle(system);
-  const starRadius = 3.8 + 3.2 * Math.sqrt(radius);
-  const gradient = "host-" + system.id;
-  const planets = [];
-  const orbits = tracks.map(({ x, y, depth, path }, index) => {
-    const body = system.planets[index];
-    const points = path.map((p) => rounded(p.x) + "," + rounded(p.y));
-    const size = rounded(1.6 + 1.55 * Math.sqrt(body.diameterKm / 12742));
-    const ring =
-      body.id === "saturn"
-        ? '<ellipse rx="' +
-          rounded(size * 1.95) +
-          '" ry="' +
-          rounded(size * 0.36) +
-          '" transform="rotate(-19)" stroke="#edcb94" stroke-width="1.4" fill="none"/>'
-        : "";
-    planets.push({
-      depth,
-      svg:
-        '<g transform="translate(' +
-        rounded(x) +
-        " " +
-        rounded(y) +
-        ')"><circle r="' +
-        size +
-        '" fill="' +
-        paletteColor(body) +
-        '"/><circle r="' +
-        size +
-        '" fill="url(#shade-' +
-        gradient +
-        ')"/>' +
-        ring +
-        "</g>",
-    });
-    return '<polygon points="' + points.join(" ") + '"/>';
-  });
-  const rr = rounded(5 * starRadius);
-  planets.push({
-    depth: 0,
-    svg:
-      '<circle cx="110" cy="52" r="' + rr + '" fill="url(#' + gradient + ')"/>',
-  });
-  return (
-    '<svg class="mini-scene" viewBox="0 0 220 104" aria-hidden="true"><defs>' +
-    '<radialGradient id="' +
-    gradient +
-    '"><stop stop-color="#fff8e4"/><stop offset=".18" stop-color="' +
-    color +
-    '"/><stop offset=".21" stop-color="' +
-    color +
-    '" stop-opacity=".56"/><stop offset="1" stop-color="' +
-    color +
-    '" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="shade-' +
-    gradient +
-    '" cx=".24" cy=".22" r=".82"><stop stop-color="#fff" stop-opacity=".45"/><stop offset=".54" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#020611" stop-opacity=".88"/></radialGradient></defs>' +
-    '<g stroke="#c2cfde" stroke-opacity=".43" stroke-width=".92" fill="none">' +
-    orbits.join("") +
-    "</g>" +
-    planets
-      .sort((a, b) => a.depth - b.depth)
-      .map((p) => p.svg)
-      .join("") +
-    "</svg>"
-  );
+// Keep depth for occlusion in every system preview, including the small
+// cards. Paths and positions use the same orbital camera as the full view.
+export function systemArt(
+  system,
+  epoch = Date.now(),
+  pose = systemPose(system),
+  geometry = { x: 0, y: 0, r: 0.47 },
+) {
+  return projectOrbits(system, pose, geometry, sampleOrbits(system, epoch, 52));
 }
 
 // Fast rotators whose equatorial and polar radii have both been resolved.
@@ -670,7 +522,29 @@ const rapidRotators = {
 };
 export function stellarReferences(star) {
   const record = rapidRotators[star.id];
-  return record ? [record.source] : [];
+  if (record) return [record.source];
+  if (star.id === "sun")
+    return [
+      [
+        "NASA · Solar prominences",
+        "https://science.nasa.gov/earth/earth-observatory/solar-prominence-40771/",
+      ],
+    ];
+  if (star.id === "crab-pulsar")
+    return [
+      [
+        "NASA · Pulsar beams",
+        "https://science.nasa.gov/mission/hubble/science/science-behind-the-discoveries/hubble-pulsars/",
+      ],
+    ];
+  if (/red dwarf/i.test(star.kind))
+    return [
+      [
+        "NASA · Flaring red dwarfs",
+        "https://www.nasa.gov/image-article/flaring-red-dwarf-star/",
+      ],
+    ];
+  return [];
 }
 export function polarRatio(star) {
   return rapidRotators[star.id]?.ratio ?? 1;

@@ -423,11 +423,10 @@
   #focus-object:active {
     cursor: grabbing;
   }
-  .planet-card img,
-  .planet-card .exo-thumb {
+  .planet-card canvas {
     transition: transform 0.32s cubic-bezier(0.18, 0.85, 0.35, 1);
   }
-  .planet-card:hover :is(img, .exo-thumb) {
+  .planet-card:hover canvas {
     transform: scale(1.15);
   }
 }
