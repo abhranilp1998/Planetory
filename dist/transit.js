@@ -145,13 +145,17 @@ export function makeTransit(planet, system) {
   };
   box.ontoggle = () => {
     if (!box.open) stop();
+    else if (matchMedia("(min-width:550px) and (max-height:490px)").matches) {
+      box.scrollIntoView({ block: "start", behavior: "instant" });
+    }
   };
   controls.append(play, scrub);
+  const model = element("div");
+  model.className = "transit-model";
+  model.append(chart, controls, value);
   box.append(
     summary,
-    chart,
-    controls,
-    value,
+    model,
     element(
       "p",
       "Drag to move the planet across " +

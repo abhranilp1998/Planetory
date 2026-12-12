@@ -142,3 +142,45 @@ test("The star chart projects catalog directions around each pole and fits both 
     assert.ok(p.separation > 0 && p.y > 120 && p.y < 650);
   }
 });
+
+test("landscape maps reserve their control column and keep at least 44px between targets", () => {
+  for (const [width, height] of [
+    [568, 320],
+    [667, 375],
+    [740, 360],
+    [844, 390],
+    [915, 412],
+  ]) {
+    for (const id of [
+      "universe",
+      "moons",
+      "asteroids",
+      "stars",
+      "worlds",
+      "galaxies",
+      "solar-neighborhood",
+      "fields",
+      "local-group",
+      "black-holes",
+    ]) {
+      for (let page = 0; page < pageCount(id); page++) {
+        const points = projectChart(id, width, height, page);
+        for (const p of points) {
+          assert.ok(
+            p.x > width * 0.35 + 21 &&
+              p.x < width - 21 &&
+              p.y > (width <= 730 ? 100 : 84) &&
+              p.y < height - 72,
+            p.id,
+          );
+          for (const other of points)
+            if (p !== other)
+              assert.ok(
+                Math.hypot(p.x - other.x, p.y - other.y) > 44,
+                p.id + " / " + other.id,
+              );
+        }
+      }
+    }
+  }
+});

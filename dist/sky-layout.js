@@ -161,18 +161,31 @@ export function projectChart(id, w, h, page = 0) {
   const vertical = w / h < 1.13;
   const mobile = w < 600;
   const items = charts[id].slice(page * batchSize, (page + 1) * batchSize);
-  if ((id === "moons" || id === "asteroids") && w >= 550 && h < 560) {
-    const cols = id === "moons" ? 5 : 3,
-      rows = items.length / cols;
-    const top = w <= 730 ? 83 : 63,
-      cell = (h - top - 71) / rows;
-    return items.map(([key], i) => ({
-      id: key,
-      x: w * (0.34 + (0.635 * ((i % cols) + 0.5)) / cols),
-      y: top + (Math.floor(i / cols) + 0.37) * cell,
-      width: Math.max(25, Math.min((w * 0.55) / cols, cell - 26)),
-      depth: 1,
-    }));
+  // Short landscape displays reserve the left column for controls.
+  // Keep a consistent grid even on the last (partly filled) sheet.
+  if (w >= 550 && h < 560) {
+    const rows = Math.ceil(items.length / 5);
+    const cols = Math.ceil(items.length / rows);
+    const top = w <= 730 ? 85 : 63;
+    const cell = (h - top - 68) / rows;
+    const colWidth = (w * 0.638) / cols;
+    return items.map(([key, , , relative], i) => {
+      const target = objects.get(key);
+      const gap = target.body ? 24 : 20;
+      const fit = Math.min(colWidth * 0.92, cell - gap);
+      const scale = target.starType
+        ? Math.min(1, relative * 13)
+        : target.body?.letter
+          ? 0.63
+          : 1;
+      return {
+        id: key,
+        x: w * 0.35 + colWidth * ((i % cols) + 0.5),
+        y: top + cell * (Math.floor(i / cols) + 0.39),
+        width: Math.max(19, fit * scale),
+        depth: 1,
+      };
+    });
   }
   if (id === "asteroids") {
     const cols = vertical ? 2 : 3,

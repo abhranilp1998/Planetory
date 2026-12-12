@@ -312,17 +312,20 @@ function renderUI(v) {
   $("#system-crumb").textContent = system.name;
   $("#system-crumb").setAttribute("aria-label", system.name + " info");
   const companions = $("#companions");
-  const count = objects.get(body.id)?.children.length || 0;
+  const moons = (objects.get(body.id)?.children || [])
+    .map((id) => objects.get(id))
+    .filter((child) => child.satellite);
+  const count = moons.length;
   const asteroids = kind === "map" && system.id === "sol";
   companions.hidden = !asteroids && !(kind === "profile" && count);
   companions.textContent = asteroids
     ? "Asteroids"
     : count === 1
-      ? "Moon"
+      ? moons[0].name
       : "Moons · " + count;
   companions.href =
     "./cosmos.html#" +
-    (asteroids ? "asteroids" : body.id === "earth" ? "moon" : body.id);
+    (asteroids ? "asteroids" : count === 1 ? moons[0].id : body.id);
   const secondary = $("#hero-secondary");
   secondary.hidden = kind === "shower";
   const [secondIcon, secondText] =

@@ -174,10 +174,6 @@ export class CosmicScene {
       "aria-label",
       "Info about " + displayName(n),
     );
-    this.stage.classList.toggle(
-      "compact-collection",
-      this.polar || n.id === "moons" || n.id === "asteroids",
-    );
     this.stage.dataset.chart = String(!!chartFor(n.id));
     this.stage.dataset.model = String(!!n.scaleFactor);
     this.layout();
@@ -290,11 +286,14 @@ export class CosmicScene {
     if (!n) return;
     const portrait = w / h < 1.13,
       small = w < 600;
-    const cx = w * (portrait ? 0.5 : 0.65),
-      cy = h * (portrait ? 0.38 : 0.463);
+    // In a short landscape viewport, leave the left column to the summary
+    // and keep the satellites inside the two navigation rails.
+    const widePhone = w >= 550 && h < 560 && !portrait;
+    const cx = w * (portrait ? 0.5 : widePhone ? 0.706 : 0.65),
+      cy = h * (portrait ? 0.38 : widePhone ? 0.495 : 0.463);
     const span = Math.min(
       w * (portrait ? 0.95 : 0.69),
-      h * (portrait ? 0.61 : 0.93),
+      h * (portrait ? 0.61 : widePhone ? 0.66 : 0.93),
     );
     this.focus = { x: cx, y: cy, width: span };
     this.points.clear();
@@ -311,7 +310,10 @@ export class CosmicScene {
     } else if (n.image) {
       const ratio =
         n.asteroid || n.satellite ? 0.83 : n.id === "milky-way" ? 1.24 : 1.12;
-      this.focus.width = Math.min(span * ratio, w * (portrait ? 1.04 : 0.765));
+      this.focus.width = Math.min(
+        span * ratio,
+        w * (portrait ? 1.04 : widePhone ? 0.44 : 0.765),
+      );
       n.children.forEach((id, i) => {
         const [dx, dy] = landmarks[n.id]?.[i] || [0, 0];
         this.points.set(id, {
@@ -347,8 +349,9 @@ export class CosmicScene {
             x: cx + radius * col,
             y:
               cy +
-              (row - (rowCount - 1) * 0.5) * Math.min(h * 0.125, span * 0.275) -
-              12 +
+              (row - (rowCount - 1) * 0.5) *
+                Math.min(h * (widePhone ? 0.15 : 0.125), span * 0.275) -
+              (widePhone ? 5 : 12) +
               (rowCount === 1 ? col * span * 0.12 : 0),
             width: Math.min(75, span * 0.135),
             depth: 1,
@@ -366,9 +369,15 @@ export class CosmicScene {
       }
     } else if (n.scaleFactor) {
       this.focus = {
-        x: w * (portrait ? 0.52 : 0.597),
-        y: h * (portrait ? 0.306 : 0.394),
-        width: span,
+        x: w * (widePhone ? 0.237 : portrait ? 0.52 : 0.597),
+        y: widePhone
+          ? w <= 730
+            ? 132
+            : 116
+          : portrait && h < 715
+            ? 152
+            : h * (portrait ? 0.306 : 0.394),
+        width: widePhone ? Math.min(w * 0.36, span) : span,
       };
     }
   }
@@ -956,8 +965,10 @@ export class CosmicScene {
         small ? 44 : 46,
         this.w * 0.247,
       );
-      const dy =
-        target && (n.asteroid || (n.satellite && n.image))
+      const tightMap = target && this.w >= 550 && this.h < 560;
+      const dy = tightMap
+        ? Math.min(this.h * 0.073, Math.max(16, size * 0.45 + 7))
+        : target && (n.asteroid || (n.satellite && n.image))
           ? size * 0.45 + 9
           : target && n.body
             ? Math.min(34, size * 0.36) + (small ? 12 : 16)

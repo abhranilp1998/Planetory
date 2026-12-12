@@ -164,7 +164,7 @@ export class Scene {
         this.inLibrary ||
         (article && article.scrollHeight > article.clientHeight + 1) ||
         !!e.target.closest(
-          ".hero button,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
+          ".hero button,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
         )
       );
     };
@@ -253,21 +253,33 @@ export class Scene {
         ? Math.min(this.w * 0.226, this.h * 0.32)
         : Math.min(this.w * 0.197, this.h * 0.367);
     const { outer } = figure(this.body.id);
+    const shortWide = !mobile && this.h < 380 && this.w / this.h > 1.6;
     // Reserve room for the full ring ellipse, even at polar inclinations.
     const span = mobile
       ? Math.min(1.52 * r, this.h * 0.235)
       : Math.min(1.52 * r, this.h * 0.46);
     return {
-      x: this.w * (mobile ? 0.5 : compact ? 0.63 : 0.602),
-      y: this.h * (mobile ? (outer ? 0.303 : 0.285) : compact ? 0.432 : 0.495),
+      x: this.w * (mobile ? 0.5 : shortWide ? 0.663 : compact ? 0.63 : 0.602),
+      y:
+        this.h *
+        (mobile
+          ? outer
+            ? 0.303
+            : 0.285
+          : shortWide
+            ? 0.48
+            : compact
+              ? 0.432
+              : 0.495),
       r: (outer ? span / outer : r) * this.close,
     };
   }
   mapGeometry() {
     const small = this.w <= 540,
-      middle = this.w <= 760;
+      middle = this.w <= 760,
+      shortWide = !small && this.h < 380 && this.w / this.h > 1.6;
     return {
-      x: this.w * (small ? 0.5 : middle ? 0.58 : 0.603),
+      x: this.w * (small ? 0.5 : shortWide ? 0.655 : middle ? 0.58 : 0.603),
       y: this.h * (small ? 0.31 : 0.49),
       radius: small
         ? Math.min(this.w * 0.435, this.h * 0.269)

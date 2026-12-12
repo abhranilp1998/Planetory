@@ -220,7 +220,7 @@ function labelFor(n) {
     n.category === "black-holes"
   )
     return n.name;
-  if (n.body) return n.name;
+  if (n.body || n.satellite || n.asteroid) return n.name;
   if (n.starType)
     return n.id !== "sun" && objects.get(n.parent)?.system
       ? "Host star"
