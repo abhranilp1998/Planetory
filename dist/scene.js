@@ -724,9 +724,11 @@ export class Scene {
       this.pointers.size ||
       Math.abs(this.close - this.targetClose) > 0.001 ||
       this.entry < 1;
+    // Match Deep Sky's idle cadence. Leave a little headroom for jitter
+    // so two near-16.7 ms callbacks do not routinely cost a third refresh.
     if (
       now - this.prevFrame <
-      (moving ? 14 : this.inLibrary ? 180 : this.reduced.matches ? 185 : 33)
+      (moving ? 14 : this.inLibrary ? 180 : this.reduced.matches ? 185 : 32)
     )
       return;
     const dt = Math.min(90, now - this.prevFrame);
