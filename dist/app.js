@@ -5,6 +5,7 @@ import {
   activeShowers,
 } from "./astronomy.js";
 import { applyIcons, icon } from "./icons.js";
+import { ObjectInfo } from "./object-info.js";
 import { SimulationClock } from "./simulation-clock.js";
 import { Scene, localSystem } from "./scene.js";
 
@@ -71,12 +72,29 @@ let routeSerial = 0,
   lastDock = "",
   motionEffects = [];
 const simulation = new SimulationClock();
-const scene = new Scene(
-  $("#main"),
-  (id) => navigate("/planet/" + id),
-  onZoom,
-  simulation,
-);
+const heroFrame = $(".hero-frame");
+const heroSize = new ResizeObserver(() => {
+  heroFrame.classList.toggle(
+    "can-scroll",
+    heroFrame.scrollHeight > heroFrame.clientHeight + 1,
+  );
+});
+heroSize.observe(heroFrame);
+heroSize.observe($("#hero"));
+const info = new ObjectInfo({
+  sceneId: () =>
+    view.kind === "profile"
+      ? view.body.id
+      : view.kind === "map"
+        ? view.system.id
+        : null,
+});
+function selectBody(id) {
+  if (!byId.has(id) || (view.kind === "profile" && view.body.id === id))
+    info.open(id);
+  else navigate("/planet/" + id);
+}
+const scene = new Scene($("#main"), selectBody, onZoom, simulation);
 let explorerPath = "/explorer";
 let calendarDay;
 let hoveredPlanet = "",
@@ -219,7 +237,9 @@ async function transition(first = false) {
     for (const effect of motionEffects) effect.cancel();
     motionEffects = [];
   }
+  const previousId = info.sceneId();
   view = route();
+  info.syncScene(previousId);
   const lib = ["systems", "phenomena"].includes(view.kind);
   scene.inLibrary = lib;
   if (!lib)
@@ -236,7 +256,7 @@ async function transition(first = false) {
   if (
     !first &&
     document.activeElement &&
-    !document.activeElement.closest(".main-nav,.index,.mast-tools")
+    !document.activeElement.closest(".main-nav,.index,.mast-tools,.oi-dialog")
   )
     $("#main").focus({ preventScroll: true });
 }
@@ -279,6 +299,16 @@ function renderUI(v) {
   $("#profile-extra").hidden = kind !== "profile";
   $("#main").classList.toggle("profile-mode", kind === "profile");
   $("#system-crumb").textContent = system.name;
+  $("#system-crumb").setAttribute("aria-label", system.name + " info");
+  const secondary = $("#hero-secondary");
+  secondary.hidden = kind === "shower";
+  const [secondIcon, secondText] =
+    kind === "map"
+      ? ["systems", "Star systems"]
+      : kind === "profile"
+        ? ["orbit", "System view"]
+        : ["info", "Planet info"];
+  secondary.innerHTML = icon(secondIcon) + "<span>" + secondText + "</span>";
   $("#view-crumb").textContent =
     kind === "map"
       ? "Orbital map"
@@ -303,7 +333,7 @@ function renderUI(v) {
       kicker: solar ? "Planetary system" : system.starType,
       sub: solar ? "Our planetary neighborhood" : "Exoplanet system",
       copy: solar
-        ? "Eight worlds orbit a single star. Select a planet to enter its local region."
+        ? "Eight worlds orbit a single star. Select a world to open its profile, or select the Sun to inspect the star."
         : system.description,
       facts: [
         fact("Planets", system.planets.length),
@@ -311,8 +341,8 @@ function renderUI(v) {
           ? fact("Central star", "Sol")
           : fact("Distance", fmt(system.distanceLy, 1) + " ly"),
       ],
-      action: "Star systems",
-      actionIcon: "systems",
+      action: "System info",
+      actionIcon: "info",
     });
     $("#view-crumb").textContent = "System view";
     $("#hero-copy").title =
@@ -342,7 +372,15 @@ function renderUI(v) {
       exo = !!body.letter;
     const [sub, copy] = blurbs[body.id] || [
       "Orbiting " + system.name,
-      "A distant planet reconstructed from its measured orbit and transit size. Its surface is an artist’s interpretation.",
+      "Planet " +
+        (system.planets.indexOf(body) + 1) +
+        " of " +
+        system.planets.length +
+        " around a " +
+        system.starType.toLowerCase() +
+        " " +
+        fmt(system.distanceLy, 1) +
+        " light-years away. Its surface is an artist’s interpretation.",
     ];
     setHero({
       name: body.name,
@@ -356,18 +394,18 @@ function renderUI(v) {
           fmt(body.periodDays, body.periodDays < 100 ? 2 : 1) + " days",
         ),
       ],
-      action: local ? "Explore planet" : "System view",
-      actionIcon: local ? "book" : "orbit",
+      action: local ? "Explore planet" : "Planet info",
+      actionIcon: local ? "book" : "info",
     });
     $("#hero-copy").removeAttribute("title");
     if (!local) {
       $("#profile-extra").innerHTML =
-        '<span class="data-label" style="color:var(--gold);margin-bottom:13px">Orbital data</span>' +
+        '<button id="orbital-data" aria-label="More orbital data"><span class="data-label" style="color:var(--gold);margin-bottom:13px">Orbital data ↗</span>' +
         fact("Semimajor axis", fmt(body.distanceAU, 4) + " AU") +
         (exo
           ? fact("Radius", fmt(body.radiusEarth, 3) + " Earth radii")
           : fact("Gravity", body.gravity + " m/s²")) +
-        '<a target="_blank" rel="noreferrer" href="' +
+        '</button><a target="_blank" rel="noreferrer" href="' +
         body.source +
         '">NASA planet record</a>';
     }
@@ -466,7 +504,7 @@ function showLibrary(kind) {
       systems
         .map(
           (s) =>
-            '<a class="system-card" href="#/system/' +
+            '<article class="system-entry"><a class="system-card" href="#/system/' +
             s.id +
             '">' +
             systemArt(s) +
@@ -480,7 +518,13 @@ function showLibrary(kind) {
             (s.starType || "G-type main-sequence star") +
             " · " +
             s.planets.length +
-            " planets</p></a>",
+            ' planets</p></a><button class="card-info" data-system-info="' +
+            s.id +
+            '" aria-label="' +
+            s.name +
+            ' info" title="System info">' +
+            icon("info") +
+            "</button></article>",
         )
         .join("") +
       "</div>";
@@ -527,10 +571,32 @@ function showLibrary(kind) {
   }
 }
 $("#hero-action").addEventListener("click", () => {
-  if (view.kind === "map") navigate("/systems");
-  else if (view.kind === "profile") navigate("/system/" + view.system.id);
+  if (view.kind === "map") info.open(view.system.id);
+  else if (view.kind === "profile") info.open(view.body.id);
   else if (view.kind === "shower") navigate("/phenomena");
   else navigate("/planet/" + view.body.id);
+});
+$("#hero-secondary").onclick = () => {
+  if (view.kind === "map") navigate("/systems");
+  else if (view.kind === "profile") navigate("/system/" + view.system.id);
+  else info.open(view.body.id);
+};
+$("#find-info").onclick = () => info.open();
+$("#system-crumb").onclick = () => info.open(view.system.id);
+$("#profile-extra").addEventListener("click", (e) => {
+  if (e.target.closest("#orbital-data")) info.open(view.body.id);
+});
+$("#planet-list").addEventListener("click", (e) => {
+  const card = e.target.closest("[data-planet]");
+  if (!card || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (view.kind === "profile" && card.dataset.planet === view.body.id) {
+    e.preventDefault();
+    info.open(view.body.id);
+  }
+});
+$("#library").addEventListener("click", (e) => {
+  const card = e.target.closest("[data-system-info]");
+  if (card) info.open(card.dataset.systemInfo);
 });
 $("#map-link").addEventListener("click", () =>
   navigate(
@@ -578,7 +644,10 @@ fullscreen.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", syncFullscreen);
 document.addEventListener("webkitfullscreenchange", syncFullscreen);
-$("#about").onclick = () => $("#credits").showModal();
+$("#about").onclick = () => {
+  info.close(true);
+  $("#credits").showModal();
+};
 $(".dialog-close").onclick = () => $("#credits").close();
 $("#credits").addEventListener("click", (e) => {
   if (e.target === $("#credits")) {
@@ -593,14 +662,18 @@ $("#credits").addEventListener("click", (e) => {
   }
 });
 window.addEventListener("keydown", (e) => {
-  if (
-    e.altKey ||
-    e.ctrlKey ||
-    e.metaKey ||
-    $("#credits").open ||
-    scene.inLibrary
-  )
+  if (e.altKey || e.ctrlKey || e.metaKey || $("#credits").open || info.opened)
     return;
+  if (e.key === "/") {
+    e.preventDefault();
+    info.open();
+    return;
+  }
+  if (scene.inLibrary) return;
+  if (e.key.toLowerCase() === "i" && view.kind !== "shower") {
+    info.open(view.kind === "map" ? view.system.id : view.body.id);
+    return;
+  }
   if (e.key === "+" || e.key === "=") {
     e.preventDefault();
     scene.zoom(-0.34);
@@ -628,6 +701,7 @@ const rateNames = { 0: "Paused", 1: "1×", 3600: "1 hour/s", 86400: "1 day/s" };
 function clock() {
   const d = new Date(simulation.now()),
     iso = d.toISOString();
+  info.syncTime(d.getTime(), simulation.live);
   const replay =
     view.kind === "shower" &&
     !activeShowers(d).some((s) => s.id === view.shower.id);
@@ -700,6 +774,7 @@ document.addEventListener("focusin", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("#time-panel").hidden) {
+    e.preventDefault();
     toggleTime(false);
     $("#time-toggle").focus({ preventScroll: true });
   }
@@ -710,6 +785,13 @@ setInterval(clock, 1000);
 window.addEventListener("hashchange", () => transition());
 transition(true);
 
-$(".brand").addEventListener("click", () => {
-  try { sessionStorage.setItem("atlas-explorer-location", location.hash || "#/explorer"); } catch {}
-});
+document.querySelectorAll(".brand,.deep-link").forEach((link) =>
+  link.addEventListener("click", () => {
+    try {
+      sessionStorage.setItem(
+        "atlas-explorer-location",
+        location.hash || "#/explorer",
+      );
+    } catch {}
+  }),
+);

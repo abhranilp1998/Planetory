@@ -1,3 +1,5 @@
+import { icon } from "./icons.js";
+import { groupOf, displayName } from "./object-details.js";
 import { objects } from "./cosmic-objects.js";
 import { orbitalPosition, orbitPath, exoplanetPosition } from "./astronomy.js";
 import { chartFor, projectChart, shortName, measure } from "./sky-layout.js";
@@ -34,7 +36,9 @@ const skyParticles = Array.from({ length: 900 }, () => ({
 }));
 
 export class CosmicScene {
-  constructor(stage, travel, interrupt, zoomState) {
+  constructor(stage, travel, interrupt, zoomState, showDetails) {
+    this.showDetails = showDetails;
+    this.subjectTarget = stage.querySelector("#focus-object");
     this.zoomState = zoomState;
     this.stage = stage;
     this.travel = travel;
@@ -152,6 +156,12 @@ export class CosmicScene {
     this.node = n;
     this.prepare(n);
     this.glCanvas.hidden = !n.body;
+    this.subjectTarget.classList.toggle("ringed-target", n.id === "saturn");
+    this.subjectTarget.hidden = !(n.body || n.starType || n.image || n.system);
+    this.subjectTarget.setAttribute(
+      "aria-label",
+      "Info about " + displayName(n),
+    );
     this.stage.dataset.chart = String(!!chartFor(n.id));
     this.stage.dataset.model = String(!!n.scaleFactor);
     this.layout();
@@ -197,19 +207,35 @@ export class CosmicScene {
     this.pins.replaceChildren();
     for (const [id] of this.points) {
       const obj = objects.get(id),
-        pin = document.createElement("a");
+        pin = document.createElement("div");
       pin.className = "map-pin";
-      pin.href = "#" + id;
       pin.dataset.id = id;
-      pin.setAttribute("aria-label", "Travel to " + obj.name);
+      const link = document.createElement("a");
+      link.className = "pin-link";
+      link.href = "#" + id;
+      link.draggable = false;
+      link.setAttribute("aria-label", "Travel to " + obj.name);
       const label = document.createElement("span");
       label.className = "pin-label";
-      label.textContent = shortName(obj);
+      label.textContent =
+        this.node.system && obj.starType && obj.id !== "sun"
+          ? "Host star"
+          : shortName(obj);
       const info = document.createElement("span");
       info.className = "pin-info";
       info.textContent = measure(obj);
       label.append(info);
-      pin.append(label);
+      link.append(label);
+      pin.append(link);
+      if (groupOf(obj)) {
+        const more = document.createElement("button");
+        more.className = "pin-quick";
+        more.innerHTML = icon("info");
+        more.setAttribute("aria-label", "Info about " + displayName(obj));
+        more.title = "Info about " + displayName(obj);
+        more.onclick = () => this.showDetails(id);
+        pin.append(more);
+      }
       const enter = () => {
         this.hovered = id;
         clearTimeout(this.warmup);
@@ -220,8 +246,8 @@ export class CosmicScene {
       const leave = () => {
         if (this.hovered === id) this.hovered = null;
       };
-      pin.onmouseenter = pin.onfocus = enter;
-      pin.onmouseleave = pin.onblur = leave;
+      pin.onmouseenter = pin.onfocusin = enter;
+      pin.onmouseleave = pin.onfocusout = leave;
       this.pins.append(pin);
       this.pinsById.set(id, pin);
     }
@@ -268,6 +294,15 @@ export class CosmicScene {
             : n.companion
               ? 0.49
               : 0.635);
+      if (n.id === "earth") {
+        const d = this.focus.width;
+        this.points.set("moon", {
+          x: cx + d * 0.703,
+          y: cy - d * 0.33,
+          width: d * 0.205,
+          depth: 1,
+        });
+      }
     } else if (n.scaleFactor) {
       this.focus = {
         x: w * (portrait ? 0.52 : 0.597),
@@ -308,13 +343,12 @@ export class CosmicScene {
       });
       return path.map(project);
     });
-    if (n.id === "sol")
-      this.points.set("sun", {
-        x: cx,
-        y: cy,
-        width: clamp(width * 0.06, 28, 52),
-        depth: 1,
-      });
+    this.points.set(n.starId, {
+      x: cx,
+      y: cy,
+      width: clamp(width * 0.06, 28, 52),
+      depth: 1,
+    });
   }
   frame(t) {
     this.frameId = 0;
@@ -464,7 +498,8 @@ export class CosmicScene {
       point.py = py;
       point.size = size;
       if (chartFor(n.id)) this.drawTarget(c, obj, px, py, size, clock);
-      else if (n.system) this.drawOrbiter(c, obj, px, py, size);
+      else if (n.system || obj.satellite)
+        this.drawOrbiter(c, obj, px, py, size);
       else {
         glow(c, px, py, 14, "#ffdfa1", 0.68);
         c.strokeStyle = "#ffe3ab";
@@ -476,7 +511,25 @@ export class CosmicScene {
       if (!f) labels.push({ id, x: px, y: py, size });
     }
     c.restore();
-    if (!f) this.placePins(labels);
+    if (!f) {
+      this.placePins(labels);
+      if (!this.subjectTarget.hidden) {
+        const wide = n.companion ? 1.92 : 1;
+        const high = n.system ? 0.64 : n.image ? 0.78 : 1;
+        const tw = Math.round(this.width * wide),
+          th = Math.round(this.width * high);
+        this.subjectTarget.style.cssText =
+          "width:" +
+          tw +
+          "px;height:" +
+          th +
+          "px;transform:translate3d(" +
+          (x - tw / 2) +
+          "px," +
+          (y - th / 2) +
+          "px,0)";
+      }
+    }
   }
   drawTarget(c, obj, x, y, size, t) {
     if (obj.id === "local-group") {
@@ -628,8 +681,6 @@ export class CosmicScene {
       c.lineWidth = 0.85;
       c.stroke();
     }
-    if (this.node.id !== "sol")
-      flare(c, this.x, this.y, this.width * 0.18, this.node.system.color);
   }
   drawOrbiter(c, obj, x, y, size) {
     if (obj.starType) {
@@ -704,7 +755,7 @@ export class CosmicScene {
     // Measure once per layout, before writing the new positions.
     if (this.labelWidthsDirty) {
       for (const el of this.pinsById.values())
-        el.labelWidth = el.firstElementChild.offsetWidth;
+        el.labelWidth = el.firstElementChild.firstElementChild.offsetWidth;
       this.labelWidthsDirty = false;
     }
     for (const { id, x, y, size } of items) {
@@ -819,7 +870,9 @@ export class CosmicScene {
         "px," +
         (y - box / 2).toFixed(1) +
         "px,0)";
-      const text = el.firstElementChild;
+      const text = el.firstElementChild.firstElementChild;
+      if (el.children.length > 1)
+        el.lastElementChild.style.left = (box / 2 + left - x).toFixed(1) + "px";
       text.style.left = (box / 2 + left + w / 2 - x).toFixed(1) + "px";
       el.style.setProperty("--offset", (labelY - y).toFixed(1) + "px");
     }
@@ -850,7 +903,7 @@ export class CosmicScene {
     const before = this.goalZoom;
     const limit = inspection
       ? 6
-      : this.node.children.length || chartFor(this.node.id)
+      : (!this.node.body && this.node.children.length) || chartFor(this.node.id)
         ? 1.85
         : 3.5;
     this.goalZoom = clamp(before * factor, inspection || root ? 1 : 0.6, limit);
@@ -877,7 +930,11 @@ export class CosmicScene {
       this.wheelTarget = this.nearest(px, py) || this.hovered;
     if (!inward) this.wheelTarget = null;
     this.lastWheel = now;
-    if (this.goalZoom > 1.51 && this.points.size)
+    if (
+      this.goalZoom > 1.51 &&
+      this.points.size &&
+      (!this.node.body || this.wheelTarget)
+    )
       this.travel(1, this.wheelTarget || this.nearest(px, py));
     else if (this.goalZoom < 0.77 && !root) this.travel(-1);
   }
@@ -888,6 +945,7 @@ export class CosmicScene {
       start,
       dragged = false;
     const onUI = (e) =>
+      !e.target.closest("#focus-object") &&
       e.target.closest(
         "button,input,section,nav,dialog,#credits,#tour-controls,#siblings,#image-tools",
       );
@@ -967,7 +1025,12 @@ export class CosmicScene {
         if (!fingers.size) this.dragging = false;
       });
     stage.addEventListener("click", (e) => {
-      if (onUI(e) || e.detail === 0) return;
+      if (onUI(e)) return;
+      const onObject = e.target.closest("#focus-object");
+      if (e.detail === 0) {
+        if (onObject) this.showDetails(this.node.id);
+        return;
+      }
       if (dragged) {
         e.preventDefault();
         dragged = false;
@@ -981,7 +1044,8 @@ export class CosmicScene {
       )
         return;
       const id = this.nearest(e.clientX, e.clientY);
-      if (id) this.travel(1, id);
+      if (id && (!onObject || this.node.system)) this.travel(1, id);
+      else if (onObject) this.showDetails(this.node.id);
     });
     stage.addEventListener("dblclick", (e) => {
       if (!onUI(e) && this.inspecting)

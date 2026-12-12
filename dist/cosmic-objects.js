@@ -219,16 +219,60 @@ const solar = {
 };
 for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
   const isSolar = system === solar;
+  const starId = isSolar ? "sun" : system.id + "-star";
+  if (!isSolar) {
+    const isTrappist = system.id === "trappist-1";
+    add({
+      id: starId,
+      name: system.name,
+      kind: system.starType,
+      starType: "dwarf",
+      color: system.color,
+      parent: system.id,
+      category: "stars",
+      children: [],
+      description: isTrappist
+        ? "A star barely larger than Jupiter lights seven rocky planets. Astronomers measure the tiny dips in its brightness as each planet passes in front of it."
+        : "Kepler watched this cool star dim in five repeating patterns. Four planets circle close to the star. The fifth, Kepler-186 f, takes about 130 days to complete an orbit.",
+      facts: [
+        ["Distance from Earth", system.distanceLy + " light-years"],
+        ["Radius", isTrappist ? "≈0.12 solar radii" : "≈0.52 solar radii"],
+        isTrappist
+          ? ["Mass", "≈0.09 solar masses"]
+          : ["Effective temperature", "≈3,880 K"],
+        ["Known planets", String(system.planets.length)],
+        ["Detection method", "Transits"],
+      ],
+      source: system.source,
+      sourceLabel: "NASA Exoplanet Archive · " + system.name,
+      additionalSources: [
+        isTrappist
+          ? [
+              "NASA · The TRAPPIST-1 system",
+              "https://science.nasa.gov/exoplanets/trappist1/",
+            ]
+          : [
+              "NASA · Kepler-186 and the Solar System",
+              "https://science.nasa.gov/photojournal/kepler-186-and-the-solar-system/",
+            ],
+      ],
+      evidence:
+        "Stellar illustration · radius rounded from the NASA Exoplanet Archive",
+    });
+    starIds.push(starId);
+  }
   add({
     id: system.id,
     name: system.name,
     kind: "Star system",
     parent: "solar-neighborhood",
-    children: [...system.planets.map((p) => p.id), ...(isSolar ? ["sun"] : [])],
+    starId,
+    children: [...system.planets.map((p) => p.id), starId],
     description: system.description,
     system,
     facts: [
-      ["Central star", isSolar ? "Sun" : system.starType],
+      ["Central star", isSolar ? "Sun" : system.name],
+      ["Stellar type", system.starType],
       ["Planets in this system", String(system.planets.length)],
       ...(isSolar
         ? []
@@ -272,6 +316,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
             " Earth days",
         ],
         ["Semimajor axis", p.distanceAU + " AU"],
+        ["Host star", isSolar ? "Sun" : system.name],
       ],
       source: p.source,
       sourceLabel: "NASA · Planet record",
@@ -281,6 +326,50 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
     });
   }
 }
+at("earth").children.push("moon");
+add({
+  id: "moon",
+  name: "Moon",
+  kind: "Natural satellite",
+  parent: "earth",
+  children: [],
+  satellite: true,
+  body: {
+    id: "moon",
+    name: "Moon",
+    color: "#b6b5ae",
+    diameterKm: 3475,
+    gravity: 1.6,
+    periodDays: 27.3,
+    dayHours: 708.7,
+  },
+  description:
+    "The Moon turns once in the time it takes to orbit Earth, so we see nearly the same face throughout the month. Its dark plains are ancient lava flows.",
+  facts: [
+    ["Diameter", "3,475 km"],
+    ["Mean distance to Earth", "384,400 km"],
+    ["Orbital period", "27.3 Earth days"],
+    ["Solar day", "29.5 Earth days"],
+    ["Gravity", "1.6 m/s²"],
+    ["Light time to Earth", "≈1.28 seconds"],
+  ],
+  source: "https://science.nasa.gov/moon/facts/",
+  sourceLabel: "NASA · Moon facts",
+  additionalSources: [["NASA · Planetary fact sheet", SOURCES.facts]],
+  evidence: "The Moon’s position and size in the scene are illustrative",
+});
+at("sun").facts.push(
+  ["Diameter", "≈1.4 million km"],
+  ["Photosphere", "≈5,500 °C"],
+  ["Galactic location", "Orion Spur"],
+);
+for (const [id, kind] of [
+  ["milky-way", "Barred spiral galaxy"],
+  ["andromeda", "Spiral galaxy"],
+  ["triangulum", "Spiral galaxy"],
+  ["lmc", "Dwarf irregular galaxy"],
+])
+  at(id).kind = kind;
 export const defaultChild = (id) =>
   ({
     universe: "local-group",
@@ -290,7 +379,7 @@ export const defaultChild = (id) =>
     sol: "earth",
     stars: "sirius",
     galaxies: "whirlpool",
-  })[id] || at(id)?.children[0];
+  })[id] || (at(id)?.body ? undefined : at(id)?.children[0]);
 export function pathTo(id) {
   const path = [];
   for (let node = at(id); node; node = at(node.parent)) path.unshift(node);

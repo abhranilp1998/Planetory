@@ -15,7 +15,7 @@ export const galaxies = [
     description:
       "Follow a spiral arm from its dark dust lane through pink clouds of glowing gas to clusters of young blue stars. The smaller galaxy beside the Whirlpool is NGC 5195.",
     facts: [
-      ["Distance from Earth", "≈25 million light-years"],
+      ["Distance from Earth", "≈31 million light-years"],
       ["Catalog", "M51 · NGC 5194"],
       ["Constellation", "Canes Venatici"],
     ],

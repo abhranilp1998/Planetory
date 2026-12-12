@@ -26,13 +26,18 @@
       as="image"
       fetchpriority="high"
     />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=info-5" />
+    <link rel="stylesheet" href="./object-info.css?v=info-5" />
   </head>
   <body>
     <a href="#main" class="skip">Skip to explorer</a>
     <div id="app">
       <header class="mast">
-        <a class="brand" href="./cosmos.html#universe" aria-label="Orbital Atlas · Open Deep Sky" title="Open the Deep Sky cosmic map"
+        <a
+          class="brand"
+          href="./cosmos.html#universe"
+          aria-label="Orbital Atlas · Open Deep Sky"
+          title="Open the Deep Sky cosmic map"
           ><img src="./assets/mark.svg" alt="" width="40" height="40" /><span
             >Orbital <b>Atlas</b></span
           ></a
@@ -47,8 +52,22 @@
           <a href="#/phenomena" data-nav="phenomena"
             ><i data-icon="comet"></i><span>Phenomena</span></a
           >
+          <a
+            href="./cosmos.html#universe"
+            class="deep-link"
+            title="Explore stars and galaxies"
+            ><i data-icon="deep"></i><span>Deep Sky</span></a
+          >
         </nav>
         <div class="mast-tools">
+          <button
+            class="icon-btn"
+            id="find-info"
+            title="Find an object (/)"
+            aria-label="Find an object"
+          >
+            <i data-icon="search"></i>
+          </button>
           <span class="live" id="time-badge"><b></b><span>LIVE</span></span
           ><time id="utc">--:--:-- UTC</time><span class="tool-rule"></span
           ><button
@@ -74,7 +93,8 @@
         <div class="edge-shade"></div>
         <div class="callouts" id="tags"></div>
         <div class="locator">
-          <i data-icon="scope"></i><span id="system-crumb">Sol system</span
+          <i data-icon="scope"></i
+          ><button id="system-crumb" title="System info">Sol system</button
           ><em>/</em><strong id="view-crumb">Local region</strong>
         </div>
         <div class="hero-frame">
@@ -90,9 +110,14 @@
               Our home in the cosmos.
             </p>
             <div class="measurements" id="hero-facts"></div>
-            <button class="action" id="hero-action">
-              <i data-icon="book"></i><span>Explore planet</span>
-            </button>
+            <div class="hero-actions">
+              <button class="action" id="hero-action">
+                <i data-icon="book"></i><span>Explore planet</span>
+              </button>
+              <button class="action hero-secondary" id="hero-secondary">
+                <i data-icon="info"></i>Planet info
+              </button>
+            </div>
           </section>
         </div>
         <section id="profile-extra" class="profile-extra" hidden></section>
@@ -226,6 +251,18 @@
         >
       </p>
     </dialog>
-    <script type="module" src="./app.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "./icons.js": "./icons.js?v=info-5",
+          "./galaxies.js": "./galaxies.js?v=info-5",
+          "./object-info.js": "./object-info.js?v=info-5",
+          "./object-details.js": "./object-details.js?v=info-5",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=info-5",
+          "./scene.js": "./scene.js?v=info-5"
+        }
+      }
+    </script>
+    <script type="module" src="./app.js?v=info-5"></script>
   </body>
 </html>

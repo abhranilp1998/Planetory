@@ -1,4 +1,8 @@
 const paths = {
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4" stroke-width="2"/>',
+  forward: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  external: '<path d="M5 19 19 5M7 5h12v12"/>',
+  compare: '<circle cx="8" cy="12" r="6"/><circle cx="16" cy="12" r="6"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
   play: '<path d="M7 4.8v14.4L19 12Z" fill="currentColor"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',

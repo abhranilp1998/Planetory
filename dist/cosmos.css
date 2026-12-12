@@ -1552,3 +1552,113 @@ dialog dd {
     }
   }
 }
+#focus-object {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+#focus-object:active {
+  cursor: grabbing;
+}
+#focus-object span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff1d3;
+  background: #0b0e15d6;
+  border: 1px solid #ffe4bb55;
+  box-shadow: 0 3px 16px #0003;
+  border-radius: 22px;
+  opacity: 0;
+  translate: 0 38px;
+  transition:
+    opacity 0.22s,
+    translate 0.26s;
+  pointer-events: none;
+}
+#focus-object span svg {
+  width: 16px;
+  height: 16px;
+}
+#focus-object:focus-visible span {
+  opacity: 1;
+  translate: 0 28px;
+}
+@media (hover: hover) {
+  #focus-object:hover:not(:active) span {
+    opacity: 1;
+    translate: 0 28px;
+    transition-delay: 0.28s;
+  }
+}
+.touring #focus-object,
+.inspecting #focus-object,
+.flying #focus-object {
+  visibility: hidden;
+  pointer-events: none;
+}
+.pin-link {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  touch-action: none;
+}
+.pin-quick {
+  position: absolute;
+  top: calc(50% + var(--offset));
+  width: 25px;
+  height: 25px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: #101721f7;
+  border: 1px solid #d6a967aa;
+  box-shadow: 0 1px 10px #01020399;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    background 0.18s;
+}
+.pin-quick svg {
+  width: 17px;
+  height: 17px;
+}
+.map-pin:focus-within,
+.map-pin:hover {
+  z-index: 4;
+}
+.map-pin:is(:focus-within, :hover) .pin-quick {
+  pointer-events: auto;
+  opacity: 1;
+}
+.pin-quick:hover {
+  background: #55432e;
+}
+#sky-stage[data-labels="off"] .map-pin:focus-within .pin-label {
+  opacity: 1;
+}
+#sky-stage.flying :is(.pin-link, .pin-quick) {
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .map-pin .pin-quick {
+    width: 20px;
+    height: 20px;
+  }
+  .map-pin .pin-quick svg {
+    width: 15px;
+    height: 15px;
+  }
+}

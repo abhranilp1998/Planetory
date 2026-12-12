@@ -1,0 +1,449 @@
+import { objects, galaxyIds, starIds } from "./cosmic-objects.js";
+import { orbitalPosition, SOURCES } from "./astronomy.js";
+
+// NASA's metric Planetary Fact Sheet. Average orbital speed (km/s),
+// axial tilt (degrees), density (kg/m³) and mean temperature (°C).
+const physical = {
+  mercury: [47.4, 0.034, 5429, 167],
+  venus: [35, 177.4, 5243, 464],
+  earth: [29.8, 23.4, 5514, 15],
+  mars: [24.1, 25.2, 3934, -65],
+  jupiter: [13.1, 3.1, 1326, -110],
+  saturn: [9.7, 26.7, 687, -140],
+  uranus: [6.8, 97.8, 1270, -195],
+  neptune: [5.4, 28.3, 1638, -200],
+};
+// Each row uses the source attached to the object or its Hubble Messier entry.
+const messier = { andromeda: 31, triangulum: 33, whirlpool: 51, sombrero: 104 };
+const highlights = {
+  "milky-way": [
+    ["Our location", "Orion Spur"],
+    ["Central black hole", "Sagittarius A*"],
+    ["Distance to center", "≈26,000 light-years"],
+  ],
+  andromeda: [
+    ["Constellation", "Andromeda"],
+    ["Apparent magnitude", "3.1"],
+    ["Stellar association", "NGC 206"],
+  ],
+  triangulum: [
+    ["Star-forming region", "NGC 604"],
+    ["Apparent magnitude", "5.7"],
+    ["Constellation", "Triangulum"],
+  ],
+  lmc: [
+    ["Star-forming region", "Tarantula Nebula"],
+    ["Orbits", "Milky Way"],
+  ],
+  whirlpool: [
+    ["Companion galaxy", "NGC 5195"],
+    ["Apparent magnitude", "8.4"],
+    ["Recorded by", "Charles Messier, 1773"],
+  ],
+  sombrero: [
+    ["Diameter", "≈50,000 light-years"],
+    ["Apparent magnitude", "8.0"],
+    ["Viewing angle", "≈6° above the disk"],
+  ],
+  pinwheel: [
+    ["Diameter", "≈170,000 light-years"],
+    ["Estimated stars", "At least 1 trillion"],
+    ["Apparent magnitude", "7.9"],
+  ],
+  "centaurus-a": [
+    ["Constellation", "Centaurus"],
+    ["Inner filaments", "≈30,000 ly from center"],
+    ["Outer filaments", "≈65,000 ly from center"],
+  ],
+  m87: [
+    ["Black hole mass", "≈6.5 billion Suns"],
+    ["Globular clusters", "≈15,000"],
+    ["Apparent magnitude", "9.6"],
+  ],
+  sculptor: [
+    ["Telescope", "ESO’s VISTA"],
+    ["Prominent in infrared", "Cool red stars"],
+  ],
+  cigar: [
+    ["Constellation", "Ursa Major"],
+    ["Core star formation", "≈10× the Milky Way’s total"],
+    ["Apparent magnitude", "8.4"],
+  ],
+  bodes: [
+    ["Constellation", "Ursa Major"],
+    ["Black hole mass", "≈70 million Suns"],
+    ["Apparent magnitude", "6.9"],
+  ],
+  cartwheel: [
+    ["Expanding rings", "Two"],
+    ["Dust in the spokes", "Silicates"],
+    ["Instruments", "NIRCam and MIRI"],
+  ],
+  "stephans-quintet": [
+    ["Interacting galaxies", "Four of the five"],
+    ["Source of shock waves", "NGC 7318B"],
+  ],
+  "ngc-1300": [
+    ["Bar center", "Galactic nucleus"],
+    ["Visible features", "Gas and dark dust lanes"],
+  ],
+  "proxima-centauri": [
+    ["Proxima b orbit", "≈11 Earth days"],
+    ["Distance to Proxima b", "≈7 million km"],
+  ],
+  "barnards-star": [
+    ["Detection method", "Radial velocity"],
+    ["Barnard b temperature", "≈125 °C (estimate)"],
+  ],
+  sirius: [
+    ["Sirius B diameter", "≈12,100 km"],
+    ["Orbit semimajor axis", "19.7 AU"],
+  ],
+  vega: [
+    ["Dust halo radius", "≈37 billion km"],
+    ["Disk observations", "Hubble and Webb"],
+  ],
+  fomalhaut: [
+    ["Dust belts", "Three"],
+    ["Inner belts discovered by", "Webb"],
+  ],
+  polaris: [
+    ["Primary mass", "≈5 solar masses"],
+    ["Close companion’s orbit", "≈30 years"],
+  ],
+  antares: [
+    ["Estimated mass", "≈12 solar masses"],
+    ["Diameter", "≈700 times the Sun’s"],
+  ],
+  betelgeuse: [
+    ["Companion", "Siwarha"],
+    ["Companion’s orbit", "≈6 years"],
+  ],
+  rigel: [
+    ["Constellation", "Orion"],
+    ["Color", "Blue-white"],
+  ],
+  "crab-pulsar": [
+    ["Supernova seen in", "1054 CE"],
+    ["Emissions", "Radio and visible light"],
+  ],
+  "eta-carinae": [
+    ["Nebula length", "≈1 light-year"],
+    ["Cloud expansion", "Over 2 million km/h"],
+  ],
+};
+export const fmt = (x, digits = 2) =>
+  x.toLocaleString("en-US", { maximumFractionDigits: digits });
+export const planets = [...objects.values()]
+  .filter((o) => o.body && !o.satellite)
+  .map((o) => o.id);
+export const systems = [...objects.values()]
+  .filter((o) => o.system)
+  .map((o) => o.id);
+export const groups = {
+  Planets: [...planets, "moon"],
+  Stars: starIds,
+  Galaxies: galaxyIds,
+  Systems: systems,
+};
+export const groupOf = (n) =>
+  n.body
+    ? "Planets"
+    : n.system
+      ? "Systems"
+      : n.starType
+        ? "Stars"
+        : n.category === "galaxies"
+          ? "Galaxies"
+          : null;
+export const infoLabel = (n) =>
+  n.satellite
+    ? "Moon info"
+    : {
+        Planets: "Planet info",
+        Systems: "System info",
+        Galaxies: n.id === "stephans-quintet" ? "Group info" : "Galaxy info",
+        Stars: "Star info",
+      }[groupOf(n)] || "Field notes";
+export const displayName = (n) =>
+  n.system && n.id !== "sol" ? n.name + " system" : n.name;
+const systemRange = (n) => {
+  const p = n.system.planets;
+  return [p[0], p.at(-1)];
+};
+export function factsFor(n) {
+  const rows = [...n.facts];
+  const p = n.body;
+  if (physical[n.id]) {
+    const [speed, tilt, density, temp] = physical[n.id];
+    rows.push(
+      ["Solar day", fmt(p.dayHours) + " hours"],
+      ["Equatorial gravity", fmt(p.gravity) + " m/s²"],
+      ["Average orbital speed", fmt(speed) + " km/s"],
+      ["Axial tilt", fmt(tilt, 3) + "°"],
+      ["Mean density", fmt(density) + " kg/m³"],
+      ["Mean temperature", fmt(temp) + " °C"],
+      ["Sidereal rotation", fmt(Math.abs(p.rotationHours), 3) + " hours"],
+      ["Spin", p.rotationHours < 0 ? "Retrograde" : "Prograde"],
+    );
+  } else if (p?.letter) {
+    const system = objects.get(n.parent).system;
+    rows.push(
+      ["Radius", fmt(p.radiusEarth, 3) + " Earth radii"],
+      ["Host distance", fmt(system.distanceLy) + " light-years"],
+      ["Orbits per Earth year", fmt(365.256 / p.periodDays)],
+      ["Detection method", "Transit"],
+    );
+  } else if (n.system) {
+    const [first, last] = systemRange(n);
+    rows.push(
+      ["Galaxy", "Milky Way"],
+      ["Innermost planet", first.name],
+      ["Outermost planet", last.name],
+      ["Shortest year", fmt(first.periodDays, 3) + " Earth days"],
+      ["Longest year", fmt(last.periodDays, 3) + " Earth days"],
+    );
+    if (n.id === "sol") rows.push(["Galactic location", "Orion Spur"]);
+  } else if (highlights[n.id]) rows.push(...highlights[n.id]);
+  if (n.starType) rows.push(["Galaxy", "Milky Way"]);
+  if (n.starType && n.parent !== "stars")
+    rows.push(["Planetary system", displayName(objects.get(n.parent))]);
+  if (n.category === "galaxies") {
+    rows.push(["Image", n.medium]);
+    if (n.parent === "local-group") rows.push(["Galaxy group", "Local Group"]);
+  }
+  return rows;
+}
+export function referencesFor(n) {
+  const refs = [[n.sourceLabel, n.source], ...(n.additionalSources || [])];
+  if (physical[n.id])
+    refs.push(
+      ["NASA · Planetary fact sheet", SOURCES.facts],
+      ["JPL · Planet positions", SOURCES.orbits],
+    );
+  if (n.body)
+    refs.push(
+      ["JPL · Light time and units", "https://ssd.jpl.nasa.gov/astro_par.html"],
+      ["Planet texture credits", "./assets/textures/credits.html"],
+    );
+  if (n.body?.letter)
+    refs.push([
+      "NASA Exoplanet Archive · " + objects.get(n.parent).name,
+      objects.get(n.parent).source,
+    ]);
+  if (n.id === "milky-way" || n.id === "sol")
+    refs.push(["NASA · The Sun’s location", objects.get("sun").source]);
+  if (n.id === "milky-way")
+    refs.push(
+      ["NASA · Solar System", objects.get("sol").source],
+      ["NASA · Galactic center", objects.get("galactic-center").source],
+    );
+  if (messier[n.id])
+    refs.push([
+      "NASA / Hubble · Messier " + messier[n.id],
+      "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-" +
+        messier[n.id] +
+        "/",
+    ]);
+  if (n.imageSource) refs.push([n.medium, n.imageSource]);
+  if (n.starType) refs.push(["NASA · Star types", objects.get("stars").source]);
+  if (n.category === "galaxies")
+    refs.push(["NASA · Galaxy types", objects.get("galaxies").source]);
+  return [...new Map(refs.map((pair) => [pair[1], pair])).values()];
+}
+export function notesFor(n) {
+  const notes = [n.evidence + "."];
+  if (physical[n.id]) {
+    notes.push(
+      "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
+    );
+    if (n.id === "earth")
+      notes.push("The model uses the Earth–Moon barycenter.");
+    if (["Gas giant", "Ice giant"].includes(n.kind))
+      notes.push(
+        "Giant planets have no solid surface. Atmospheric temperature and effective gravity are given at a pressure of one bar.",
+      );
+  }
+  if (n.body?.letter)
+    notes.push(
+      "Estimated size uses the measured radius relative to Earth. The light time uses the orbital semimajor axis.",
+    );
+  if (n.system)
+    notes.push(
+      "The map enlarges planets and compresses orbital spacing for visibility.",
+    );
+  if (n.id === "whirlpool")
+    notes.push(
+      "Distance follows the NASA Hubble Messier catalog. Other estimates vary.",
+    );
+  if (factsFor(n).some(([k]) => k === "Apparent magnitude"))
+    notes.push(
+      "Lower apparent magnitudes mean brighter objects as seen from Earth.",
+    );
+  if (n.credit) notes.push(n.credit);
+  if (n.acknowledgments) notes.push(n.acknowledgments);
+  return notes.join(" ");
+}
+// Round the model to a meaningful resolution. The result is a calculated
+// one-way light time, independent of NOAA's measured solar wind.
+export function orbitReading(n, epoch) {
+  const au = n.body.letter ? n.body.distanceAU : orbitalPosition(n.id, epoch).r;
+  const sec = au * 499.004783836;
+  const rounded = Math.round(sec);
+  const duration =
+    sec < 60
+      ? fmt(sec, 1) + " s"
+      : Math.floor(rounded / 60) +
+        " min " +
+        String(rounded % 60).padStart(2, "0") +
+        " s";
+  return { au, km: au * 149597870.7, seconds: sec, duration };
+}
+export function relatedObjects(n) {
+  if (n.system)
+    return [
+      n.starId,
+      ...n.system.planets.map((p) => p.id),
+      ...systems.filter((id) => id !== n.id),
+    ];
+  if (n.satellite)
+    return ["earth", "sol", "sun", ...planets.slice(0, 2), "mars"];
+  if (n.body) {
+    const system = objects.get(n.parent);
+    return [
+      n.parent,
+      system.starId,
+      ...(n.id === "earth" ? ["moon"] : []),
+      ...system.system.planets.map((p) => p.id).filter((id) => id !== n.id),
+    ];
+  }
+  if (n.starType) {
+    const host = objects.get(n.parent);
+    return [
+      ...(host.system
+        ? [host.id, ...host.system.planets.map((p) => p.id)]
+        : []),
+      "milky-way",
+      ...starIds.filter((id) => id !== n.id),
+    ];
+  }
+  return [
+    ...(n.id === "milky-way" ? [...systems, "sun"] : []),
+    ...galaxyIds.filter((id) => id !== n.id),
+  ];
+}
+export function defaultPeer(o) {
+  if (o.body) return o.id === "earth" ? "mars" : "earth";
+  if (o.system) return o.id === "sol" ? "trappist-1" : "sol";
+  if (o.starType) return o.id === "sirius" ? "betelgeuse" : "sirius";
+  return o.id === "andromeda" ? "whirlpool" : "andromeda";
+}
+export function comparisonRows(n) {
+  if (n.body) {
+    const p = n.body;
+    return [
+      ["Diameter", fmt(p.diameterKm) + " km"],
+      ["Orbit", fmt(p.periodDays, 3) + " d"],
+      [
+        "Orbits around",
+        objects.get(n.parent).starId
+          ? objects.get(objects.get(n.parent).starId).name
+          : "Earth",
+      ],
+      [
+        "Semimajor axis",
+        p.distanceAU ? fmt(p.distanceAU, 5) + " AU" : "384,400 km",
+      ],
+      ["Solar day", p.dayHours ? fmt(p.dayHours) + " h" : "Unknown"],
+      ["Gravity", p.gravity ? fmt(p.gravity) + " m/s²" : "Not listed"],
+    ];
+  }
+  if (n.system) {
+    const [inner, outer] = systemRange(n);
+    return [
+      ["Planets", String(n.system.planets.length)],
+      ["Host type", n.system.starType],
+      ["Inner orbit", fmt(inner.distanceAU, 5) + " AU"],
+      ["Outer orbit", fmt(outer.distanceAU, 5) + " AU"],
+      ["Shortest year", fmt(inner.periodDays, 3) + " d"],
+      ["Longest year", fmt(outer.periodDays, 3) + " d"],
+    ];
+  }
+  const distance = n.facts.find(([k]) => /distance/i.test(k))?.[1];
+  if (n.starType)
+    return [
+      ["Type", n.kind],
+      ["Earth distance", distance],
+      ["Galaxy", "Milky Way"],
+      ["Feature", (highlights[n.id]?.[0] || n.facts[1]).join(" · ")],
+    ];
+  return [
+    ["Type", n.kind],
+    ["Earth distance", distance || "Our home galaxy"],
+    [
+      "Location",
+      n.parent === "local-group" ? "Local Group" : "Beyond Local Group",
+    ],
+    ["Image", n.medium],
+    ["Feature", highlights[n.id][0].join(" · ")],
+  ];
+}
+
+// Use the same rounded measures shown in the table, including the interacting
+// group distance for Stephan’s Quintet. Spans are never treated as distances.
+function distanceLy(n) {
+  const value = n.facts.find(([key]) => /distance/i.test(key))?.[1];
+  const match = value
+    ?.replaceAll(",", "")
+    .match(/^≈?([0-9.]+) (million )?light-(years|minutes)$/);
+  if (!match) return null;
+  return (
+    (Number(match[1]) * (match[2] ? 1e6 : 1)) /
+    (match[3] === "minutes" ? 365.25 * 24 * 60 : 1)
+  );
+}
+export function comparisonText(a, b) {
+  const ratio = (x, y) =>
+    (x / y).toLocaleString("en-US", { maximumSignificantDigits: 3 });
+  if (a.body) {
+    const [big, small] = [a, b].sort(
+      (x, y) => y.body.diameterKm - x.body.diameterKm,
+    );
+    return (
+      big.name +
+      " has about " +
+      ratio(big.body.diameterKm, small.body.diameterKm) +
+      " times the diameter of " +
+      small.name +
+      "."
+    );
+  }
+  if (a.system) {
+    const orbit = (n) => systemRange(n)[1].distanceAU;
+    const [wide, compact] = [a, b].sort((x, y) => orbit(y) - orbit(x));
+    return (
+      "The outermost listed orbit in the " +
+      displayName(wide) +
+      " is about " +
+      ratio(orbit(wide), orbit(compact)) +
+      " times as wide as in the " +
+      displayName(compact) +
+      "."
+    );
+  }
+  const d1 = distanceLy(a),
+    d2 = distanceLy(b);
+  if (!d1 || !d2)
+    return "Our Solar System is inside the Milky Way. The two images use different scales.";
+  if (d1 === d2)
+    return "Both lie at about the same distance from Earth. Portraits use different scales.";
+  const [far, near] = d1 > d2 ? [a, b] : [b, a];
+  return (
+    far.name +
+    " is about " +
+    ratio(distanceLy(far), distanceLy(near)) +
+    " times as far from Earth as " +
+    near.name +
+    ". Portraits use different scales."
+  );
+}

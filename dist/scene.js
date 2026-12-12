@@ -145,7 +145,7 @@ export class Scene {
         this.inLibrary ||
         (article && article.scrollHeight > article.clientHeight + 1) ||
         !!e.target.closest(
-          ".hero button,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
+          ".hero button,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
         )
       );
     };
@@ -345,13 +345,14 @@ export class Scene {
         0.05,
         amp,
       );
-      if (this.labels && amp > 0.65)
+      if (!this.inLibrary && amp > 0.65)
+        this.hit(moon, position.x, position.y, radius);
+      if (!this.inLibrary && this.labels && amp > 0.65)
         this.tag(
           "moon",
           "Moon",
           position.x + radius + 6,
           position.y,
-          false,
           false,
           false,
         );
@@ -641,16 +642,34 @@ export class Scene {
     this.used.add(key);
     let el = this.tagNodes.get(key);
     if (!el) {
-      el = document.createElement("span");
-      el.setAttribute("aria-hidden", "true");
+      el = document.createElement("button");
+      el.type = "button";
+      // Native pointer capture handles clicks after a drag check. Keyboard
+      // activation and assistive clicks arrive without pointer coordinates.
+      el.addEventListener("click", (e) => {
+        if (e.detail === 0) this.onBody(body.id);
+      });
       el.className = "hit";
       el.dataset.id = body.id;
       el.dataset.planet = body.id;
       this.tags.prepend(el);
       this.tagNodes.set(key, el);
     }
+    const detail =
+      body.id === "moon" ||
+      body.id === "sun" ||
+      body.id.endsWith("-star") ||
+      this.profile;
+    const hint = detail
+      ? "Info about " + body.name
+      : "Open " + body.name + " profile";
+    if (el.title !== hint) {
+      el.title = hint;
+      el.setAttribute("aria-label", hint);
+    }
     el.toggleAttribute("data-highlighted", this.highlightId === body.id);
-    const area = Math.max(13, r);
+    el.classList.toggle("ringed-target", body.id === "saturn" && r >= 15);
+    const area = Math.max(15, r);
     el.hidden = false;
     el.style.cssText =
       "left:" +
@@ -719,6 +738,15 @@ export class Scene {
         0.1,
         t,
       );
+      if (t > 0.75 && !this.inLibrary) {
+        const host =
+          this.system.id === "sol"
+            ? sun
+            : { id: this.system.id + "-star", name: this.system.name };
+        const radius = Math.max(10, m.radius * 0.06);
+        this.hit(host, m.x, m.y, radius);
+        labels.push({ body: host, q: { x: m.x, y: m.y }, radius });
+      }
       this.system.planets.forEach((body, i) => {
         const q = this.project(mapPositions[i], body, i, m),
           isCurrent = body.id === this.body.id;

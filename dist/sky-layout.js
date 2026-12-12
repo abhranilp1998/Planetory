@@ -47,6 +47,8 @@ const starMap = [
   ["fomalhaut", 0.888, 0.376, 0.042, 0.8],
   ["crab-pulsar", 0.875, 0.724, 0.044, 0.85],
   ["eta-carinae", 0.289, 0.509, 0.058, 0.95],
+  ["trappist-1-star", 0.535, 0.766, 0.039, 0.75],
+  ["kepler-186-star", 0.889, 0.175, 0.034, 0.69],
 ];
 const charts = {
   universe: sky,
