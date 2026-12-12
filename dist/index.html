@@ -49,7 +49,7 @@
           >
         </nav>
         <div class="mast-tools">
-          <span class="live"><b></b> LIVE</span
+          <span class="live" id="time-badge"><b></b><span>LIVE</span></span
           ><time id="utc">--:--:-- UTC</time><span class="tool-rule"></span
           ><button
             class="icon-btn"
@@ -77,22 +77,24 @@
           <i data-icon="scope"></i><span id="system-crumb">Sol system</span
           ><em>/</em><strong id="view-crumb">Local region</strong>
         </div>
-        <section class="hero" id="hero" aria-live="polite">
-          <div class="eyebrow">
-            <span class="accent-line"></span
-            ><span id="hero-kicker">Terrestrial planet</span>
-          </div>
-          <h1 id="hero-title">Earth</h1>
-          <div class="subtitle" id="hero-sub">The blue planet</div>
-          <p class="intro" id="hero-copy">
-            Liquid oceans, drifting continents, and a thin blue atmosphere. Our
-            home in the cosmos.
-          </p>
-          <div class="measurements" id="hero-facts"></div>
-          <button class="action" id="hero-action">
-            <i data-icon="book"></i><span>Explore planet</span>
-          </button>
-        </section>
+        <div class="hero-frame">
+          <section class="hero" id="hero" aria-live="polite">
+            <div class="eyebrow">
+              <span class="accent-line"></span
+              ><span id="hero-kicker">Terrestrial planet</span>
+            </div>
+            <h1 id="hero-title">Earth</h1>
+            <div class="subtitle" id="hero-sub">The blue planet</div>
+            <p class="intro" id="hero-copy">
+              Liquid oceans, drifting continents, and a thin blue atmosphere.
+              Our home in the cosmos.
+            </p>
+            <div class="measurements" id="hero-facts"></div>
+            <button class="action" id="hero-action">
+              <i data-icon="book"></i><span>Explore planet</span>
+            </button>
+          </section>
+        </div>
         <section id="profile-extra" class="profile-extra" hidden></section>
         <div class="view-tools" id="view-tools">
           <button id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">
@@ -135,8 +137,35 @@
       <footer class="status">
         <span class="online"><b></b> Simulation online</span>
         <div>
-          <span>Time rate <strong>1×</strong></span
-          ><span class="status-rule"></span
+          <div class="time-control">
+            <button
+              id="time-toggle"
+              aria-expanded="false"
+              aria-controls="time-panel"
+            >
+              <i data-icon="clock"></i> Time rate
+              <strong id="rate-label">1×</strong>
+            </button>
+            <section id="time-panel" aria-labelledby="time-title" hidden>
+              <h2 id="time-title">Simulation time</h2>
+              <time id="panel-date"></time>
+              <p id="time-limit" hidden>
+                Playback reached the end of the orbital model in 2050.
+              </p>
+              <div
+                class="time-presets"
+                role="group"
+                aria-label="Playback speed"
+              >
+                <button data-rate="0" aria-pressed="false">Pause</button>
+                <button data-rate="1" aria-pressed="true">1×</button>
+                <button data-rate="3600" aria-pressed="false">1 hour/s</button>
+                <button data-rate="86400" aria-pressed="false">1 day/s</button>
+              </div>
+              <button id="return-now">Return to now</button>
+            </section>
+          </div>
+          <span class="status-rule"></span
           ><button id="about">Data &amp; credits</button>
         </div>
       </footer>

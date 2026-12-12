@@ -29,9 +29,13 @@ const stars = Array.from({ length: 410 }, () => ({
   phase: random() * TAU,
 }));
 export const localSystem = { id: "sol", name: "Sol system", planets: PLANETS };
-const orbitCache = new Map();
+
 export class Scene {
-  constructor(el, onBody, onZoom) {
+  constructor(el, onBody, onZoom, simulation) {
+    this.simulation = simulation;
+    this.startEpoch = simulation.now();
+    this.orbitCache = new Map();
+    this.highlightId = "";
     this.el = el;
     this.onBody = onBody;
     this.onZoom = onZoom;
@@ -53,7 +57,6 @@ export class Scene {
     this.orbits = true;
     this.inLibrary = false;
     this.profile = false;
-    this.hits = new Map();
     this.tagNodes = new Map();
     this.pointers = new Map();
     this.started = performance.now();
@@ -64,7 +67,7 @@ export class Scene {
     this.active = activeShowers();
     this.activeDay = Math.floor(Date.now() / 86400000);
     this.prevFrame = 0;
-    this.clock = Date.now();
+    this.skyTime = this.started;
     this.shower = null;
     this.dragged = false;
     this.size();
@@ -74,6 +77,7 @@ export class Scene {
   }
   size() {
     const box = this.el.getBoundingClientRect();
+    this.toolBounds = null;
     this.w = Math.max(1, box.width);
     this.h = Math.max(1, box.height);
     this.ratio = Math.min(
@@ -94,6 +98,7 @@ export class Scene {
   }
   setView(system, body, isMap, profile, shower = null) {
     const changed = body.id !== this.body.id || this.system.id !== system.id;
+    this.toolBounds = null;
     this.system = system;
     this.body = body;
     this.profile = profile;
@@ -107,7 +112,7 @@ export class Scene {
       this.meteors = [];
     }
     if (shower) {
-      this.nextMeteor = performance.now() + 380;
+      this.nextMeteor = this.skyTime + 380;
     }
   }
   zoom(delta) {
@@ -124,7 +129,8 @@ export class Scene {
     if (!this.profile) this.onZoom(this.target);
     else if (this.target > 0.01) this.onZoom(this.target);
   }
-  reset() {
+  reset(isMap) {
+    this.target = isMap ? 1 : 0;
     this.yaw = 0.35;
     this.lat = 0.27;
     this.mapYaw = -0.45;
@@ -133,11 +139,16 @@ export class Scene {
   }
   bind() {
     const el = this.el;
-    const disallowed = (e) =>
-      this.inLibrary ||
-      !!e.target.closest(
-        ".hero button,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
+    const disallowed = (e) => {
+      const article = e.target.closest(".hero-frame");
+      return (
+        this.inLibrary ||
+        (article && article.scrollHeight > article.clientHeight + 1) ||
+        !!e.target.closest(
+          ".hero button,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
+        )
       );
+    };
     el.addEventListener(
       "wheel",
       (e) => {
@@ -260,7 +271,7 @@ export class Scene {
       y: geom.y + dx * Math.sin(a) + dy * Math.cos(a),
     };
   }
-  drawLocal(geom, t, now) {
+  drawLocal(geom, t, epoch) {
     const ctx = this.ctx,
       amp = 1 - t,
       w = this.w,
@@ -321,7 +332,7 @@ export class Scene {
     if (this.body.id === "earth" && amp > 0.01) {
       const position = this.pathPoint(
         geom,
-        -0.47 + ((now - this.started) * TAU) / (27.32 * 86400000),
+        -0.47 + ((epoch - this.startEpoch) * TAU) / (27.32 * 86400000),
       );
       const radius = geom.r * 0.104;
       this.globes.render(
@@ -368,8 +379,8 @@ export class Scene {
     ctx.globalAlpha = t;
     ctx.lineWidth = 0.8;
     this.system.planets.forEach((p, i) => {
-      const key = p.id + "-" + Math.floor(now / 86400000);
-      if (!orbitCache.has(key)) {
+      const day = Math.floor(now / 86400000);
+      if (this.orbitCache.get(p.id)?.day !== day) {
         const path =
           this.system.id === "sol"
             ? orbitPath(p.id, 120, now)
@@ -378,11 +389,17 @@ export class Scene {
                 y: Math.sin((k * TAU) / 120) * p.distanceAU,
                 z: 0,
               }));
-        orbitCache.set(key, path);
+        this.orbitCache.set(p.id, { day, path });
       }
-      ctx.strokeStyle = p.id === this.body.id ? "#c89f6c99" : "#a7b0bd54";
+      const highlighted = p.id === this.highlightId;
+      ctx.lineWidth = highlighted ? 2 : 0.8;
+      ctx.strokeStyle = highlighted
+        ? "#ffd19b"
+        : p.id === this.body.id
+          ? "#c89f6c99"
+          : "#a7b0bd54";
       ctx.beginPath();
-      orbitCache.get(key).forEach((v, j) => {
+      this.orbitCache.get(p.id).path.forEach((v, j) => {
         const q = this.project(v, p, i, m);
         if (j) ctx.lineTo(q.x, q.y);
         else ctx.moveTo(q.x, q.y);
@@ -391,7 +408,7 @@ export class Scene {
     });
     ctx.restore();
   }
-  drawSky(now, t) {
+  drawSky(now, t, epoch) {
     const ctx = this.ctx;
     for (const star of stars) {
       const x = (star.x * this.w + this.mapYaw * 0.6 + this.w) % this.w,
@@ -409,10 +426,10 @@ export class Scene {
       }
     }
     if (t > 0.7 || this.body.id !== "earth") return;
-    const utcDay = Math.floor(Date.now() / 86400000);
+    const utcDay = Math.floor(epoch / 86400000);
     if (utcDay !== this.activeDay) {
       this.activeDay = utcDay;
-      this.active = activeShowers();
+      this.active = activeShowers(epoch);
     }
     const shower = this.shower || this.active[0],
       focused = !!this.shower;
@@ -514,12 +531,13 @@ export class Scene {
     this.used.add(key);
     let el = this.tagNodes.get(key);
     if (!el) {
-      el = document.createElement(clickable ? "button" : "span");
+      el = document.createElement("span");
+      el.setAttribute("aria-hidden", "true");
       el.innerHTML = '<span class="leader"></span><span></span>';
       el.lastChild.textContent = name;
       if (clickable) {
         el.addEventListener("click", () => this.onBody(id));
-        el.setAttribute("aria-label", "Open " + name + " profile");
+        el.dataset.planet = id;
       } else el.style.pointerEvents = "none";
       this.tags.append(el);
       this.tagNodes.set(key, el);
@@ -533,24 +551,105 @@ export class Scene {
       (flip ? " label-left" : "") +
       (major ? " major" : "") +
       (map ? " map-tag" : "");
+    el.toggleAttribute(
+      "data-highlighted",
+      clickable && this.highlightId === id,
+    );
     el.style.left = x + "px";
     el.style.top = y + "px";
+  }
+  placeMapLabels(labels, geometry) {
+    const height = this.w > 760 ? 20 : 18;
+    // Protect the visible planets and the camera toolbar before placing any names.
+    const occupied = labels.map(({ q, radius }) => ({
+      x: q.x - radius - 2,
+      y: q.y - radius - 2,
+      w: 2 * radius + 4,
+      h: 2 * radius + 4,
+    }));
+    const sunRadius = Math.max(10, geometry.radius * 0.06);
+    occupied.push({
+      x: geometry.x - sunRadius,
+      y: geometry.y - sunRadius,
+      w: 2 * sunRadius,
+      h: 2 * sunRadius,
+    });
+    if (!this.toolBounds) {
+      const toolbar = this.el
+        .querySelector(".view-tools")
+        .getBoundingClientRect();
+      const scene = this.el.getBoundingClientRect();
+      this.toolBounds = {
+        x: toolbar.x - scene.x - 4,
+        y: toolbar.y - scene.y - 4,
+        w: toolbar.width + 8,
+        h: toolbar.height + 8,
+      };
+    }
+    occupied.push(this.toolBounds);
+    for (const { body, q, radius } of labels) {
+      const width =
+        Math.ceil(body.name.length * (this.w > 760 ? 8.5 : 7.3)) + 9;
+      const gap = radius + 4;
+      let best,
+        smallestOverlap = Infinity;
+      for (const dy of [
+        0,
+        -height,
+        height,
+        -height * 2,
+        height * 2,
+        -height * 3,
+        height * 3,
+      ]) {
+        for (const left of [q.x + gap, q.x - gap - width]) {
+          const x = limit(left, 3, this.w - width - 3),
+            y = limit(q.y - height / 2 + dy, 3, this.h - height - 3);
+          let overlap = 0;
+          for (const box of occupied) {
+            overlap +=
+              Math.max(
+                0,
+                Math.min(x + width, box.x + box.w) - Math.max(x, box.x),
+              ) *
+              Math.max(
+                0,
+                Math.min(y + height, box.y + box.h) - Math.max(y, box.y),
+              );
+          }
+          if (overlap < smallestOverlap) {
+            best = { x, y, w: width, h: height };
+            smallestOverlap = overlap;
+          }
+          if (!overlap) break;
+        }
+        if (!smallestOverlap) break;
+      }
+      occupied.push(best);
+      this.tag(
+        body.id,
+        body.name,
+        best.x,
+        best.y + height / 2,
+        body.id === this.body.id,
+        true,
+      );
+    }
   }
   hit(body, x, y, r) {
     const key = "hit-" + body.id;
     this.used.add(key);
     let el = this.tagNodes.get(key);
     if (!el) {
-      el = document.createElement("button");
+      el = document.createElement("span");
+      el.setAttribute("aria-hidden", "true");
       el.className = "hit";
       el.dataset.id = body.id;
-      el.setAttribute("aria-label", "Open " + body.name + " planet profile");
-      el.addEventListener("click", (e) => {
-        if (e.detail === 0) this.onBody(body.id);
-      });
+      el.dataset.planet = body.id;
       this.tags.prepend(el);
       this.tagNodes.set(key, el);
     }
+    el.toggleAttribute("data-highlighted", this.highlightId === body.id);
     const area = Math.max(13, r);
     el.hidden = false;
     el.style.cssText =
@@ -587,13 +686,14 @@ export class Scene {
       l = this.localGeometry(),
       m = this.mapGeometry(),
       ctx = this.ctx,
-      epoch = Date.now();
+      epoch = this.simulation.now();
     l.r *= 0.93 + 0.07 * smooth(this.entry);
     const entryOpacity = 0.2 + 0.8 * smooth(this.entry);
     this.used = new Set();
     ctx.clearRect(0, 0, this.w, this.h);
     this.globes.start(this.w, this.h, this.ratio);
-    this.drawSky(now, t);
+    if (this.simulation.rate !== 0) this.skyTime += dt;
+    this.drawSky(this.skyTime, t, epoch);
     const mapPositions = t > 0.001 ? this.positions(epoch) : null;
     const activeIndex = this.system.planets.indexOf(this.body);
     const destination = mapPositions
@@ -603,8 +703,9 @@ export class Scene {
     const x = mix(l.x, destination.x, t);
     const y = mix(l.y, destination.y, t);
     const r = l.r * Math.pow(mapRadius / l.r, t);
-    this.drawLocal({ x, y, r }, t, now);
+    this.drawLocal({ x, y, r }, t, epoch);
     this.drawMapLines(m, t, epoch);
+    const labels = [];
     if (t > 0.001) {
       const star =
         this.system.id === "sol" ? sun : { ...sun, color: this.system.color };
@@ -618,12 +719,14 @@ export class Scene {
         0.1,
         t,
       );
-      const labels = [];
       this.system.planets.forEach((body, i) => {
         const q = this.project(mapPositions[i], body, i, m),
           isCurrent = body.id === this.body.id;
         const radius = 3.4 + Math.sqrt(body.diameterKm / 12756) * 2.05;
-        if (isCurrent) return;
+        if (isCurrent) {
+          labels.push({ body, q, radius });
+          return;
+        }
         this.globes.render(
           ctx,
           body,
@@ -640,31 +743,11 @@ export class Scene {
         }
       });
       if (this.labels && t > 0.75 && !this.inLibrary) {
-        const occupied = [
-          { x: m.x - 20, y: m.y, width: 40 },
-          { x: m.x - 16, y: m.y - 10, width: 32 },
-        ];
-        labels.forEach(({ body, q, radius }) => {
-          const x = limit(q.x + radius + 2, 4, this.w - 60);
-          let y = q.y - radius - 5;
-          const width = body.name.length * 6 + 8;
-          for (
-            let i = 0;
-            i < 6 &&
-            occupied.some(
-              (r) =>
-                Math.abs(y - r.y) < 13 && x < r.x + r.width && x + width > r.x,
-            );
-            i++
-          )
-            y += 14;
-          occupied.push({ x, y, width });
-          this.tag(body.id, body.name, x, y, false, true);
-        });
+        this.placeMapLabels(labels, m);
       }
     }
     const rotation =
-      ((now - this.started) * TAU) /
+      ((epoch - this.startEpoch) * TAU) /
       ((this.body.rotationHours || 25) * 3600000);
     this.globes.render(
       ctx,
@@ -678,16 +761,15 @@ export class Scene {
     );
     if (!this.inLibrary) {
       this.hit(this.body, x, y, r);
-      if (this.labels && (t < 0.42 || t > 0.75)) {
-        const local = t < 0.42;
-        const tight = local && this.w <= 540;
+      if (this.labels && t < 0.42) {
+        const tight = this.w <= 540;
         this.tag(
           this.body.id,
           this.body.name,
-          x + r * (tight ? 0.56 : local ? 0.9 : 1) + 5,
-          y + (local ? r * (tight ? 0.84 : 0.405) : -10),
+          x + r * (tight ? 0.56 : 0.9) + 5,
+          y + r * (tight ? 0.84 : 0.405),
           true,
-          !local,
+          false,
         );
       }
     }

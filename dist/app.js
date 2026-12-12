@@ -5,6 +5,7 @@ import {
   activeShowers,
 } from "./astronomy.js";
 import { applyIcons, icon } from "./icons.js";
+import { SimulationClock } from "./simulation-clock.js";
 import { Scene, localSystem } from "./scene.js";
 
 const $ = (s) => document.querySelector(s);
@@ -69,7 +70,45 @@ let routeSerial = 0,
   noticeTimer,
   lastDock = "",
   motionEffects = [];
-const scene = new Scene($("#main"), (id) => navigate("/planet/" + id), onZoom);
+const simulation = new SimulationClock();
+const scene = new Scene(
+  $("#main"),
+  (id) => navigate("/planet/" + id),
+  onZoom,
+  simulation,
+);
+let explorerPath = "/explorer";
+let calendarDay;
+let hoveredPlanet = "",
+  focusedPlanet = "";
+function highlightPlanet() {
+  const id = hoveredPlanet || focusedPlanet;
+  scene.highlightId = id;
+  document.querySelectorAll(".planet-card").forEach((card) => {
+    card.toggleAttribute("data-highlighted", card.dataset.planet === id);
+  });
+}
+const planetAt = (node) =>
+  node?.closest?.("[data-planet]")?.dataset.planet || "";
+for (const [enter, leave, focus] of [
+  ["pointerover", "pointerout", false],
+  ["focusin", "focusout", true],
+]) {
+  const update = (node) => {
+    const id = planetAt(node);
+    if (focus) {
+      if (id === focusedPlanet) return;
+      focusedPlanet = id;
+      hoveredPlanet = "";
+    } else {
+      if (id === hoveredPlanet) return;
+      hoveredPlanet = id;
+    }
+    highlightPlanet();
+  };
+  document.addEventListener(enter, (e) => update(e.target));
+  document.addEventListener(leave, (e) => update(e.relatedTarget));
+}
 function notify(message) {
   const el = $("#notice");
   el.textContent = message;
@@ -231,6 +270,10 @@ function renderUI(v) {
   });
   for (const id of ["hero", "view-tools", "scene-footer"])
     $("#" + id).hidden = library;
+  if (!library && kind !== "shower")
+    explorerPath = location.hash.slice(1) || "/explorer";
+  $(".index").hidden = kind === "phenomena";
+  $(".hero-frame").hidden = library;
   $("#library").hidden = !library;
   $("#main").classList.toggle("library-mode", library);
   $("#profile-extra").hidden = kind !== "profile";
@@ -341,6 +384,7 @@ function renderUI(v) {
             ? v.shower.name
             : body.name + (kind === "profile" ? " profile" : ""));
   drawDock(system, kind === "map" || library ? "" : body.id);
+  clock();
 }
 function drawDock(system, selected) {
   const key = system.id + ":" + selected;
@@ -359,7 +403,9 @@ function drawDock(system, selected) {
           p.id +
           '.webp" width="52" height="52" alt="">';
       return (
-        '<a href="#/planet/' +
+        '<a data-planet="' +
+        p.id +
+        '" href="#/planet/' +
         p.id +
         '" aria-label="' +
         p.name +
@@ -377,6 +423,7 @@ function drawDock(system, selected) {
       );
     })
     .join("");
+  highlightPlanet();
 }
 function systemArt(system) {
   const colors = system.planets.map((p) => p.color);
@@ -438,9 +485,10 @@ function showLibrary(kind) {
         .join("") +
       "</div>";
   } else {
-    const active = new Set(activeShowers().map((s) => s.id));
-    const day = new Date(),
-      d = Date.UTC(2000, day.getUTCMonth(), day.getUTCDate()),
+    const day = new Date(simulation.now());
+    calendarDay = day.toISOString().slice(0, 10);
+    const active = new Set(activeShowers(day).map((s) => s.id));
+    const d = Date.UTC(2000, day.getUTCMonth(), day.getUTCDate()),
       next = (s) =>
         (Date.UTC(2000, s.month - 1, s.day) - d + 366 * 86400000) %
         (366 * 86400000);
@@ -450,7 +498,11 @@ function showLibrary(kind) {
         next(a) - next(b),
     );
     el.innerHTML =
-      '<div class="eyebrow"><span class="accent-line"></span> Earth observations</div><h1>Phenomena</h1><p class="intro">Explore the annual meteor showers. Select a radiant to watch an animated reconstruction.</p><div class="library-grid">' +
+      '<div class="calendar-head"><div class="eyebrow"><span class="accent-line"></span> Earth observations</div><a class="calendar-return" href="#' +
+      explorerPath +
+      '">' +
+      icon("radar") +
+      ' Return to explorer</a></div><h1>Phenomena</h1><p class="intro">Explore the annual meteor showers. Select a radiant to watch an animated reconstruction.</p><div class="library-grid">' +
       list
         .map(
           (s) =>
@@ -490,8 +542,8 @@ $("#map-link").addEventListener("click", () =>
 $("#zoom-in").onclick = () => scene.zoom(-0.34);
 $("#zoom-out").onclick = () => scene.zoom(0.34);
 $("#recenter").onclick = () => {
-  scene.reset();
-  notify("Camera centered");
+  scene.reset(view.kind === "map");
+  notify("Camera reset");
 };
 for (const key of ["orbits", "labels"])
   $("#" + key).addEventListener("click", (e) => {
@@ -565,12 +617,93 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
 });
+const isoDay = (date) => date.toISOString().slice(0, 10);
+const dateDisplay = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const rateNames = { 0: "Paused", 1: "1×", 3600: "1 hour/s", 86400: "1 day/s" };
 function clock() {
-  const d = new Date();
-  $("#utc").textContent = d.toISOString().slice(11, 19) + " UTC";
-  $("#utc").dateTime = d.toISOString();
+  const d = new Date(simulation.now()),
+    iso = d.toISOString();
+  const replay =
+    view.kind === "shower" &&
+    !activeShowers(d).some((s) => s.id === view.shower.id);
+  const badge = $("#time-badge");
+  badge.lastElementChild.textContent = replay
+    ? "REPLAY"
+    : simulation.live
+      ? "LIVE"
+      : simulation.rate === 0
+        ? "PAUSED"
+        : "SIM";
+  badge.classList.toggle("time-shifted", replay || !simulation.live);
+  if (view.kind === "shower") {
+    const seasonLabel = replay
+      ? "Meteor shower · Seasonal replay"
+      : "Meteor shower · In season";
+    if ($("#hero-kicker").textContent !== seasonLabel)
+      $("#hero-kicker").textContent = seasonLabel;
+  }
+  const date = dateDisplay.format(d),
+    time = iso.slice(11, 19) + " UTC";
+  $("#utc").textContent = simulation.live ? time : date + " · " + time;
+  $("#utc").dateTime = iso;
   $("#utc").title = d.toUTCString();
+  $("#panel-date").textContent = date + " · " + time;
+  $("#panel-date").dateTime = iso;
+  $("#rate-label").textContent = rateNames[simulation.rate];
+  $("#time-limit").hidden = !simulation.atLimit;
+  $("#return-now").disabled = simulation.live;
+  $("#time-toggle").classList.toggle("time-shifted", !simulation.live);
+  document.querySelectorAll("[data-rate]").forEach((b) => {
+    b.disabled = simulation.atLimit;
+    b.setAttribute(
+      "aria-pressed",
+      String(Number(b.dataset.rate) === simulation.rate),
+    );
+  });
+  if (view.kind === "phenomena" && calendarDay !== isoDay(d)) {
+    calendarDay = isoDay(d);
+    const active = new Set(activeShowers(d).map((s) => s.id));
+    for (const shower of METEOR_SHOWERS) {
+      const badge = $(
+        "#library a[href='#/shower/" + shower.id + "'] .data-label",
+      );
+      if (badge)
+        badge.innerHTML = active.has(shower.id)
+          ? '<span class="active-shower"><b></b> In season</span>'
+          : "Peak " + dateLabel(shower.month, shower.day);
+    }
+  }
 }
+function toggleTime(open) {
+  $("#time-panel").hidden = !open;
+  $("#time-toggle").setAttribute("aria-expanded", String(open));
+}
+$("#time-toggle").onclick = () => toggleTime($("#time-panel").hidden);
+$("#time-panel").addEventListener("click", (e) => {
+  const preset = e.target.closest("[data-rate]");
+  if (preset) simulation.setRate(Number(preset.dataset.rate));
+  else if (e.target.closest("#return-now")) simulation.returnToNow();
+  else return;
+  clock();
+  if (!preset) $("#time-toggle").focus({ preventScroll: true });
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest(".time-control")) toggleTime(false);
+});
+document.addEventListener("focusin", (e) => {
+  if (!e.target.closest(".time-control")) toggleTime(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#time-panel").hidden) {
+    toggleTime(false);
+    $("#time-toggle").focus({ preventScroll: true });
+  }
+});
 applyIcons();
 clock();
 setInterval(clock, 1000);
