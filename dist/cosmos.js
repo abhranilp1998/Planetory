@@ -767,10 +767,12 @@ function renderPanel() {
             ? 1
             : name.includes(q)
               ? 2
-              : haystack.some((s) => s.includes(q))
+              : clean(obj.kind).includes(q)
                 ? 3
-                : 4;
-      if (rank < 4) matches.push({ obj, rank });
+                : haystack.some((s) => s.includes(q))
+                  ? 4
+                  : 5;
+      if (rank < 5) matches.push({ obj, rank });
     }
     const fragment = document.createDocumentFragment();
     for (const { obj } of matches.sort((a, b) => a.rank - b.rank)) {

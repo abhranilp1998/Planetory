@@ -270,7 +270,7 @@ export class Scene {
       x: this.w * (small ? 0.5 : middle ? 0.58 : 0.603),
       y: this.h * (small ? 0.31 : 0.49),
       radius: small
-        ? Math.min(this.w * 0.45, this.h * 0.3)
+        ? Math.min(this.w * 0.435, this.h * 0.269)
         : Math.min(this.w * (middle ? 0.38 : 0.345), this.h * 0.59),
     };
   }

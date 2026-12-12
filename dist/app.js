@@ -305,6 +305,7 @@ function renderUI(v) {
     !["local", "profile"].includes(kind) || !figure(body.id).outer;
   showAngle(0);
   $("#main").classList.toggle("profile-mode", kind === "profile");
+  $("#main").classList.toggle("map-mode", kind === "map");
   $("#system-crumb").textContent = system.name;
   $("#system-crumb").setAttribute("aria-label", system.name + " info");
   const secondary = $("#hero-secondary");

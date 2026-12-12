@@ -571,3 +571,32 @@
     padding: 7px;
   }
 }
+
+/* Preserve the entire outermost orbit, including Neptune's touch target. */
+@media (max-width: 540px) {
+  .map-mode .view-tools {
+    grid-auto-flow: column;
+    top: 5px;
+    right: var(--gutter);
+    transform: none;
+    border-radius: 22px;
+  }
+  .map-mode .view-tools button + button {
+    border-top: 0;
+    border-left: 1px solid #ffffff19;
+  }
+  .map-mode .view-tools button {
+    min-width: 39px;
+    min-height: 36px;
+  }
+  .map-mode .locator {
+    gap: 6px;
+    letter-spacing: 0.075em;
+  }
+}
+@media (max-width: 374px) {
+  .map-mode .locator em,
+  .map-mode #view-crumb {
+    display: none;
+  }
+}

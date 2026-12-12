@@ -355,11 +355,16 @@ export class ObjectInfo {
             clean(val).includes(q),
           ),
         );
-      matches.sort(
-        (a, b) =>
-          Number(clean(b.name).startsWith(q)) -
-          Number(clean(a.name).startsWith(q)),
-      );
+      // Direct type matches outrank incidental mentions in other records.
+      const rank = (o) =>
+        clean(o.name).startsWith(q)
+          ? 0
+          : clean(o.name).includes(q)
+            ? 1
+            : clean(o.kind).includes(q)
+              ? 2
+              : 3;
+      matches.sort((a, b) => rank(a) - rank(b));
       this.content.replaceChildren();
       this.content.scrollTop = 0;
       this.list(matches);
