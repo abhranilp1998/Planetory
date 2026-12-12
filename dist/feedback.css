@@ -29,7 +29,7 @@
   width: 18px;
   height: 18px;
 }
-@media (max-width: 1380px) {
+@media (max-width: 1179px) {
   .mast-end #feedback span {
     display: none;
   }
@@ -133,7 +133,7 @@
   padding: 30px var(--inset) 26px;
   border-bottom: var(--edge-line);
   background:
-    linear-gradient(90deg, #101620 6%, #101620ea 32%, #10162012 92%),
+    linear-gradient(90deg, #101620 44%, #10162012 91%),
     linear-gradient(0deg, #0d121af0, transparent 45%),
     url("./assets/deep-sky/andromeda-thumb.webp") right -45px center / 295px
       auto no-repeat,

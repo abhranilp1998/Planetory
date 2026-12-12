@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-j3WVXOGHtgmI5XZyJkKZgq1NytgIIBikjitG1B5RO9s='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-2b7xWBePixHlIxJHy6eXjV4geEBLvsYCZwgUrbxNpas='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -29,9 +29,9 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./cosmos.css?v=info-5" />
+    <link rel="stylesheet" href="./cosmos.css?v=feedback-2" />
     <link rel="stylesheet" href="./object-info.css?v=info-5" />
-    <link rel="stylesheet" href="./feedback.css?v=1" />
+    <link rel="stylesheet" href="./feedback.css?v=2" />
   </head>
   <body>
     <div class="observatory">
@@ -64,6 +64,7 @@
           </button>
           <button
             id="feedback"
+            disabled
             title="Feedback"
             aria-label="Feedback"
             aria-haspopup="dialog"
@@ -251,7 +252,7 @@
       {
         "imports": {
           "./icons.js": "./icons.js?v=feedback-1",
-          "./feedback.js": "./feedback.js?v=1",
+          "./feedback.js": "./feedback.js?v=2",
           "./galaxies.js": "./galaxies.js?v=info-5",
           "./object-info.js": "./object-info.js?v=info-5",
           "./object-details.js": "./object-details.js?v=info-5",
@@ -261,6 +262,7 @@
         }
       }
     </script>
+    <script type="module" src="./navigation.js?v=1"></script>
     <script type="module" src="./cosmos.js?v=feedback-1"></script>
   </body>
 </html>

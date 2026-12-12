@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-BR8h5K/JqhULK4S9YzSTW3yYalulfFjOlzPXAQcIjTE='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-O7JyqPc8NuqfcEo36aTnI0Nfoon4EpPc99n/eIFaZII='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -28,9 +28,9 @@
       as="image"
       fetchpriority="high"
     />
-    <link rel="stylesheet" href="./style.css?v=info-5" />
+    <link rel="stylesheet" href="./style.css?v=feedback-2" />
     <link rel="stylesheet" href="./object-info.css?v=info-5" />
-    <link rel="stylesheet" href="./feedback.css?v=1" />
+    <link rel="stylesheet" href="./feedback.css?v=2" />
   </head>
   <body>
     <a href="#main" class="skip">Skip to explorer</a>
@@ -196,7 +196,7 @@
           <span class="status-rule"></span
           ><button id="about">Data &amp; credits</button>
           <span class="status-rule"></span>
-          <button id="feedback" aria-haspopup="dialog">
+          <button id="feedback" aria-haspopup="dialog" disabled>
             <i data-icon="feedback"></i>Feedback
           </button>
         </div>
@@ -262,7 +262,7 @@
       {
         "imports": {
           "./icons.js": "./icons.js?v=feedback-1",
-          "./feedback.js": "./feedback.js?v=1",
+          "./feedback.js": "./feedback.js?v=2",
           "./galaxies.js": "./galaxies.js?v=info-5",
           "./object-info.js": "./object-info.js?v=info-5",
           "./object-details.js": "./object-details.js?v=info-5",
@@ -271,6 +271,7 @@
         }
       }
     </script>
+    <script type="module" src="./navigation.js?v=1"></script>
     <script type="module" src="./app.js?v=feedback-1"></script>
   </body>
 </html>

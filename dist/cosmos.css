@@ -1529,27 +1529,27 @@ dialog dd {
     scroll-behavior: auto !important;
   }
 }
-@view-transition {
-  navigation: auto;
-}
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root) {
-    animation: atlas-out 0.29s ease both;
+@media (max-width: 405px) {
+  #signal {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    row-gap: 2px;
   }
-  ::view-transition-new(root) {
-    animation: atlas-in 0.55s ease both;
+  .signal-heading {
+    font-size: 10px;
+    gap: 4px;
   }
-  @keyframes atlas-out {
-    to {
-      opacity: 0;
-      transform: scale(1.04);
-    }
+  #signal .signal-stamp {
+    font-size: clamp(8px, 2.58vw, 10px);
+    letter-spacing: 0;
   }
-  @keyframes atlas-in {
-    from {
-      opacity: 0;
-      transform: scale(0.94);
-    }
+  #signal #sparkline {
+    display: block;
+    height: 16px;
+    width: 44px;
+  }
+  .signal-main {
+    align-items: center;
   }
 }
 #focus-object {

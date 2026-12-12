@@ -1736,8 +1736,6 @@ dialog a {
 }
 .brand img { transition:transform .35s ease,filter .35s ease; }
 .brand:is(:hover,:focus-visible) img { transform:rotate(-13deg) scale(1.09);filter:drop-shadow(0 0 6px #cca3ec80); }
-@view-transition {navigation:auto;}
-@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}
 .brand{position:relative}
 .brand::after{content:'Open Deep Sky ↗';position:absolute;z-index:12;top:calc(100% + 6px);left:0;padding:6px 11px;white-space:nowrap;border-radius:6px;border:1px solid #6a597c;background:#15121f;color:#edddff;font:500 12px/1.4 Geist,system-ui,sans-serif;letter-spacing:0;pointer-events:none;opacity:0;transform:translateY(-3px);transition:opacity .16s,transform .16s}
 .brand:is(:hover,:focus-visible)::after{opacity:1;transform:none}

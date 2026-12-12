@@ -110,7 +110,8 @@ function createPanel() {
 
 export function setupFeedback(getContext) {
   let panel;
-  document.querySelector("#feedback").onclick = () => {
+  const trigger = document.querySelector("#feedback");
+  trigger.onclick = () => {
     panel ??= createPanel();
     const context = getContext();
     const links = feedbackLinks(context);
@@ -118,10 +119,11 @@ export function setupFeedback(getContext) {
       link.href = links[link.dataset.feedback];
     }
     panel.querySelector('[data-feedback="issue"] small').textContent =
-      "Open a public issue about " + context.topic;
+      "Public issue · " + context.topic;
     panel.querySelector('[data-feedback="edit"] small').textContent =
       "Propose an edit in " + context.file;
     panel.showModal();
     panel.scrollTop = 0;
   };
+  trigger.disabled = false;
 }
