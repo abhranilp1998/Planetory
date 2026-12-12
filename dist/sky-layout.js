@@ -1,22 +1,17 @@
 import { objects, starIds } from "./cosmic-objects.js";
 // The wide views are navigable montages, not angular sky coordinates.
 // Each entry specifies a projected center, apparent width and a depth plane.
+// Chapters are represented by a single example each. Their positions
+// organize the catalog and carry no implication of relative distance.
 const sky = [
-  ["whirlpool", 0.57, 0.462, 0.342, 1.14],
-  ["milky-way", 0.235, 0.269, 0.194, 0.82],
-  ["sombrero", 0.853, 0.39, 0.2, 0.9],
-  ["cartwheel", 0.724, 0.726, 0.112, 0.82],
-  ["cigar", 0.414, 0.717, 0.117, 0.65],
-  ["stephans-quintet", 0.89, 0.694, 0.098, 0.75],
-  ["local-group", 0.104, 0.48, 0.113, 0.78],
-  ["andromeda", 0.707, 0.195, 0.096, 0.62],
-  ["smacs-0723", 0.409, 0.193, 0.111, 0.72],
-  ["sirius", 0.337, 0.443, 0.048, 1.05],
-  ["betelgeuse", 0.876, 0.193, 0.04, 0.83],
-  ["vega", 0.596, 0.751, 0.035, 0.87],
-  ["polaris", 0.087, 0.222, 0.027, 0.76],
-  ["rigel", 0.796, 0.573, 0.035, 1.1],
-  ["veil", 0.222, 0.497, 0.102, 0.64],
+  ["galaxies", 0.532, 0.468, 0.323, 1.05],
+  ["stars", 0.313, 0.367, 0.076, 1.08],
+  ["solar-neighborhood", 0.84, 0.295, 0.16, 1],
+  ["worlds", 0.808, 0.666, 0.167, 0.87],
+  ["moons", 0.137, 0.316, 0.089, 0.83],
+  ["asteroids", 0.337, 0.669, 0.084, 0.78],
+  ["black-holes", 0.672, 0.231, 0.095, 0.93],
+  ["fields", 0.6, 0.772, 0.12, 0.98],
 ];
 const galaxyMap = [
   ["whirlpool", 0.385, 0.395, 0.195, 0.9],
@@ -135,6 +130,8 @@ export function shortName(n) {
     {
       "smacs-0723": "Webb’s First Deep Field",
       jades: "JADES",
+      fields: "Telescope",
+      "solar-neighborhood": "Systems",
       hudf: "Hubble Ultra Deep Field",
       lmc: "Magellanic Cloud",
       m87: "M87",
@@ -184,6 +181,30 @@ export function projectChart(id, w, h, page = 0) {
         y: top + cell * (Math.floor(i / cols) + 0.39),
         width: Math.max(19, fit * scale),
         depth: 1,
+      };
+    });
+  }
+  if (id === "universe" && (vertical || mobile)) {
+    const slots = [
+      [0.5, 0.412, 0.478],
+      [0.187, 0.13, 0.127],
+      [0.749, 0.125, 0.271],
+      [0.744, 0.716, 0.268],
+      [0.178, 0.556, 0.154],
+      [0.21, 0.83, 0.141],
+      [0.852, 0.415, 0.161],
+      [0.475, 0.86, 0.194],
+    ];
+    const top = mobile ? 119 : 144,
+      bottom = h - (mobile ? (h < 715 ? 161 : 199) : 238);
+    return items.map(([id, , , , depth], i) => {
+      const [x, y, scale] = slots[i];
+      return {
+        id,
+        x: x * w,
+        y: top + y * (bottom - top),
+        width: Math.min(w, 1.1 * (bottom - top)) * scale,
+        depth,
       };
     });
   }

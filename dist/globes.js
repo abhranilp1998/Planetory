@@ -1,3 +1,4 @@
+import { paletteColor } from "./identities.js";
 import { figure } from "./orientation.js";
 import { dustRings, imaginedSurface } from "./materials.js";
 const base = "./assets/textures/";
@@ -231,13 +232,24 @@ export class Globes {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
-  render(ctx, body, x, y, r, lon, lat, alpha = 1, roll = 0) {
+  render(
+    ctx,
+    body,
+    x,
+    y,
+    r,
+    lon,
+    lat,
+    alpha = 1,
+    roll = 0,
+    forceLarge = false,
+  ) {
     if (alpha < 0.005 || r < 0.65) return;
     const gl = this.gl,
       id = body.id,
       isExo = !!body.letter,
       map = id,
-      large = r > 28;
+      large = forceLarge || r > 28 || (id === "moon" && r > 6);
     const { outer, inner, q } = figure(id);
     const rings = id + "-ring";
     if (large && outer && id !== "saturn" && !this.images.has(rings))
@@ -338,4 +350,136 @@ export class Globes {
     gl.uniform3fv(u.tint, rgb(body.color));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
+}
+
+// Tiny moving symbols use the same pole, tilt and foreground ordering as
+// the textured globe. No large surface-map downloads are needed in a map.
+const miniPhotos = new Map();
+export function drawMiniature(c, body, x, y, r, pose, alpha = 1) {
+  const { id } = body;
+  const color = body.letter ? paletteColor(body) : body.color;
+  const { outer, inner, q } = figure(id);
+  const { roll, lat, yaw } = pose;
+  const tau = 2 * Math.PI;
+  const open = Math.sin(lat);
+  const flat = Math.sqrt((1 + q * open * open) / (1 + q));
+  const ring = (near) => {
+    if (!outer) return;
+    const value = near === open >= 0 ? 0 : Math.PI;
+    const n = id === "saturn" ? 7 : 2;
+    for (let k = 0; k < n; k++) {
+      if (n === 7 && k === 4) continue;
+      const scale = r * (inner + ((outer - inner) * (k + 0.5)) / n);
+      c.beginPath();
+      c.ellipse(
+        0,
+        0,
+        scale,
+        Math.max(0.21, scale * Math.abs(open)),
+        0,
+        value,
+        value + Math.PI,
+      );
+      c.lineWidth = Math.max(0.5, (r * (outer - inner)) / n);
+      c.strokeStyle =
+        id === "saturn"
+          ? [
+              "#bba99675",
+              "#dcc7aab0",
+              "#f7e0b9d6",
+              "#e2cbacd9",
+              "",
+              "#dfcaa5ac",
+              "#bdac9480",
+            ][k]
+          : "#d5dee578";
+      c.stroke();
+    }
+  };
+  if (r < 0.4 || alpha < 0.01) return;
+  c.save();
+  c.translate(x, y);
+  c.rotate(-roll);
+  c.globalAlpha *= alpha;
+  ring(false);
+  c.save();
+  c.scale(1, flat);
+  c.beginPath();
+  c.arc(0, 0, r, 0, tau);
+  c.clip();
+  c.fillStyle = color || "#d6bfa9";
+  c.fillRect(-r, -r, 2 * r, 2 * r);
+  if (!outer && !body.letter) {
+    if (!miniPhotos.has(id)) {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = base + "thumbs/" + id + ".webp";
+      miniPhotos.set(id, img);
+    }
+    const image = miniPhotos.get(id);
+    if (image?.naturalWidth)
+      c.drawImage(image, -1.1 * r, -1.1 * r, 2.2 * r, 2.2 * r);
+  } else {
+    const bands =
+      id === "jupiter"
+        ? 9
+        : id === "saturn"
+          ? 7
+          : body.letter && body.radiusEarth >= 2
+            ? 5
+            : 3;
+    for (let j = 1; j < bands; j++) {
+      const v = (2 * j) / bands - 1,
+        a = r * Math.sqrt(1 - v * v);
+      c.beginPath();
+      c.ellipse(
+        0,
+        -r * v * Math.cos(lat),
+        a,
+        Math.max(0.05, a * Math.abs(open)),
+        0,
+        open >= 0 ? 0 : Math.PI,
+        open >= 0 ? Math.PI : tau,
+      );
+      c.strokeStyle =
+        j % 2 === 0
+          ? "#fff2d948"
+          : id === "jupiter"
+            ? "#73321793"
+            : "#442a1834";
+      c.lineWidth = Math.max(0.55, r / (bands * 0.72));
+      c.stroke();
+    }
+    if (id === "jupiter" && Math.cos(yaw) > 0.1) {
+      c.beginPath();
+      c.ellipse(
+        -0.83 * r * Math.sin(yaw),
+        r * (0.32 + open * 0.6),
+        0.21 * r,
+        0.105 * r,
+        0,
+        0,
+        tau,
+      );
+      c.fillStyle = "#b65325";
+      c.fill();
+    }
+  }
+  const shade = c.createRadialGradient(
+    -0.46 * r,
+    -0.52 * r,
+    0.13 * r,
+    0,
+    0,
+    1.08 * r,
+  );
+  shade.addColorStop(0, "#fff5dd50");
+  shade.addColorStop(0.47, "#120b2308");
+  shade.addColorStop(0.82, "#08081164");
+  shade.addColorStop(1, "#020612db");
+  c.fillStyle = shade;
+  c.fillRect(-r, -r, 2 * r, 2 * r);
+  c.restore();
+  ring(true);
+  c.restore();
 }

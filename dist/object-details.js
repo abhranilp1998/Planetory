@@ -224,6 +224,11 @@ export function factsFor(n) {
     );
     if (n.id === "sol") rows.push(["Galactic location", "Orion Spur"]);
   } else if (highlights[n.id]) rows.push(...highlights[n.id]);
+  if (n.companionOf) {
+    rows.push(["Stellar type", n.kind]);
+    if (n.id === "antares-b")
+      rows.push(["Illuminates", "Gas shed by Antares A"]);
+  }
   if (n.starType) rows.push(["Galaxy", "Milky Way"]);
   if (n.starType && n.parent !== "stars")
     rows.push(["Planetary system", displayName(objects.get(n.parent))]);
@@ -374,12 +379,14 @@ export function relatedObjects(n) {
   }
   if (n.starType) {
     const host = objects.get(n.parent);
+    const pair = n.companionOf || (n.companion ? n.id + "-b" : "");
     return [
+      ...(pair ? [pair] : []),
       ...(host.system
         ? [host.id, ...host.system.planets.map((p) => p.id)]
         : []),
       "milky-way",
-      ...starIds.filter((id) => id !== n.id),
+      ...starIds.filter((id) => id !== n.id && id !== pair),
     ];
   }
   return [

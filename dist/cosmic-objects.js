@@ -1,3 +1,11 @@
+import {
+  systemIntro,
+  systemSource,
+  stellarReferences,
+  starIntro,
+  planetIntro,
+  incidentFlux,
+} from "./identities.js";
 import { satellites, asteroids } from "./small-bodies.js";
 import { blackHoles, chartStars } from "./discoveries.js";
 import { galaxies } from "./galaxies.js";
@@ -316,7 +324,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
     parent: "solar-neighborhood",
     starId,
     children: [...system.planets.map((p) => p.id), starId],
-    description: system.description,
+    description: systemIntro(system),
     system,
     facts: [
       ["Central star", isSolar ? "Sun" : system.name],
@@ -337,6 +345,15 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       ? "Orbits computed for current UTC · distances compressed"
       : "Circular reconstruction from measured periods and transits",
   });
+  for (const record of [at(system.id), at(starId)]) {
+    const ref = systemSource(system);
+    record.additionalSources ??= [];
+    if (
+      ref[1] !== record.source &&
+      !record.additionalSources.some((r) => r[1] === ref[1])
+    )
+      record.additionalSources.push(ref);
+  }
   for (const p of system.planets) {
     add({
       id: p.id,
@@ -345,14 +362,8 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       parent: system.id,
       children: [],
       body: p,
-      description:
-        p.description ||
-        p.name +
-          " circles its star in " +
-          p.periodDays.toLocaleString("en-US", { maximumFractionDigits: 2 }) +
-          " Earth days. Its measured radius is " +
-          p.radiusEarth +
-          " times Earth’s.",
+      description: planetIntro(p),
+      additionalSources: isSolar ? [] : [systemSource(system)],
       facts: [
         [
           isSolar ? "Equatorial diameter" : "Estimated diameter",
@@ -365,6 +376,14 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
         ],
         ["Semimajor axis", p.distanceAU + " AU"],
         ["Host star", isSolar ? "Sun" : system.name],
+        ...(isSolar
+          ? []
+          : [
+              [
+                "Estimated starlight at orbit",
+                Number(incidentFlux(p).toPrecision(3)) + " × Earth",
+              ],
+            ]),
       ],
       source: p.source,
       sourceLabel: isSolar ? "NASA · Planet record" : "NASA · Exoplanet record",
@@ -467,6 +486,16 @@ add({
   evidence:
     "Spacecraft images use different scales. The shapes of these bodies are irregular. Catalog diameters describe effective sizes",
 });
+for (const sat of moonIds) {
+  const record = at(sat);
+  record.additionalSources ??= [];
+  record.additionalSources.push([
+    "JPL Horizons · Orbital elements",
+    "https://ssd.jpl.nasa.gov/horizons/",
+  ]);
+  record.evidence +=
+    ". The orbit uses a 12 December 2026 reference ellipse and mean period. Its scale is compressed and its phase approximate";
+}
 const worldIds = [...objects.values()]
   .filter((o) => o.body && !o.satellite)
   .map((o) => o.id);
@@ -590,6 +619,14 @@ add({
   evidence:
     "Calculated for a level horizon at sea level with standard refraction. The Sun’s geometric altitude sets the light level. Targets above the horizon may be hidden by daylight, terrain, weather or light pollution. Ringed dots mark Solar System objects. Symbols are enlarged. Stars use HYG v4.0 J2000 directions rotated to the time of observation, without individual proper motions. The atlas keeps your chosen location in this tab until reload",
 });
+for (const id of starIds) {
+  const star = at(id);
+  star.description = starIntro(star);
+  star.additionalSources = [
+    ...(star.additionalSources || []),
+    ...stellarReferences(star),
+  ];
+}
 at("universe").children.push(
   "worlds",
   "moons",

@@ -12,6 +12,13 @@ import { setupFeedback } from "./feedback.js";
 import { frameCheck } from "./frame-check.js";
 import { SimulationClock } from "./simulation-clock.js";
 import { figure } from "./orientation.js";
+import {
+  systemArt,
+  systemIntro,
+  systemTag,
+  planetIntro,
+  paletteColor,
+} from "./identities.js";
 import { Scene, localSystem } from "./scene.js";
 
 const $ = (s) => document.querySelector(s);
@@ -94,8 +101,18 @@ const info = new ObjectInfo({
         ? view.system.id
         : null,
 });
+function visitSky(id) {
+  const anchor = document.createElement("a");
+  anchor.href = "./cosmos.html#" + id;
+  anchor.hidden = true;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+}
 function selectBody(id) {
-  if (!byId.has(id) || (view.kind === "profile" && view.body.id === id))
+  const record = objects.get(id);
+  if (record?.satellite || record?.starType) visitSky(id);
+  else if (!byId.has(id) || (view.kind === "profile" && view.body.id === id))
     info.open(id);
   else navigate("/planet/" + id);
 }
@@ -176,6 +193,8 @@ function route() {
   return { kind: "local", system: localSystem, body: PLANETS[2] };
 }
 function onZoom(amount) {
+  if (amount === 2) return visitSky("solar-neighborhood");
+  if (view.kind === "shower" && amount === 0) return navigate("/explorer");
   const map = amount >= 0.53;
   if (map && view.kind !== "map") {
     history.replaceState(null, "", "#/system/" + view.system.id);
@@ -304,8 +323,9 @@ function renderUI(v) {
   $("#library").hidden = !library;
   $("#main").classList.toggle("library-mode", library);
   $("#profile-extra").hidden = kind !== "profile";
-  $("#angle").hidden =
-    !["local", "profile"].includes(kind) || !figure(body.id).outer;
+  $("#angle").hidden = !["local", "profile", "map"].includes(kind);
+  $("#trails").hidden =
+    library || body.id !== "earth" || kind === "map" || kind === "shower";
   showAngle(0);
   $("#main").classList.toggle("profile-mode", kind === "profile");
   $("#main").classList.toggle("map-mode", kind === "map");
@@ -317,7 +337,8 @@ function renderUI(v) {
     .filter((child) => child.satellite);
   const count = moons.length;
   const asteroids = kind === "map" && system.id === "sol";
-  companions.hidden = !asteroids && !(kind === "profile" && count);
+  companions.hidden =
+    !asteroids && !(["profile", "local"].includes(kind) && count);
   companions.textContent = asteroids
     ? "Asteroids"
     : count === 1
@@ -327,13 +348,17 @@ function renderUI(v) {
     "./cosmos.html#" +
     (asteroids ? "asteroids" : count === 1 ? moons[0].id : body.id);
   const secondary = $("#hero-secondary");
-  secondary.hidden = kind === "shower";
+  secondary.hidden = false;
   const [secondIcon, secondText] =
-    kind === "map"
-      ? ["systems", "Star systems"]
-      : kind === "profile"
-        ? ["orbit", "System view"]
-        : ["info", "Planet info"];
+    kind === "shower"
+      ? ["comet", "Trail log"]
+      : kind === "map" && system.id === "sol"
+        ? ["orbit", "Main belt"]
+        : kind === "map"
+          ? ["systems", "Star systems"]
+          : kind === "profile"
+            ? ["orbit", "System view"]
+            : ["info", "Planet info"];
   secondary.innerHTML = icon(secondIcon) + "<span>" + secondText + "</span>";
   $("#view-crumb").textContent =
     kind === "map"
@@ -357,10 +382,10 @@ function renderUI(v) {
     setHero({
       name: solar ? "Solar system" : system.name,
       kicker: solar ? "Planetary system" : system.starType,
-      sub: solar ? "Our planetary neighborhood" : "Exoplanet system",
+      sub: systemTag(system),
       copy: solar
-        ? "Eight worlds orbit a single star. Select a world to open its profile, or select the Sun to inspect the star."
-        : system.description,
+        ? "Between Mars and Jupiter, select any of 480 main-belt objects to inspect its orbit. Drag to turn the system."
+        : systemIntro(system),
       facts: [
         fact("Planets", system.planets.length),
         solar
@@ -373,7 +398,7 @@ function renderUI(v) {
     $("#view-crumb").textContent = "System view";
     $("#hero-copy").title =
       "Orbital distances are compressed and body sizes are enlarged.";
-    $("#hero-sub").textContent = "Orbital map · distances compressed";
+    $("#hero-sub").textContent = systemTag(system) + " · Compressed distances";
   } else if (kind === "shower") {
     const s = v.shower;
     setHero({
@@ -412,7 +437,7 @@ function renderUI(v) {
       name: body.name,
       kicker: exo ? "Exoplanet · Artist’s view" : body.type,
       sub,
-      copy: local ? copy : body.description || copy,
+      copy: exo ? planetIntro(body) : local ? copy : body.description || copy,
       facts: [
         fact(exo ? "Est. diameter" : "Diameter", fmt(body.diameterKm) + " km"),
         fact(
@@ -488,7 +513,10 @@ function drawDock(system, selected) {
   $("#planet-list")
     .querySelectorAll(".exo-thumb")
     .forEach((thumb, index) => {
-      thumb.style.setProperty("--planet-color", system.planets[index].color);
+      thumb.style.setProperty(
+        "--planet-color",
+        paletteColor(system.planets[index]),
+      );
     });
   highlightPlanet();
   const list = $("#planet-list"),
@@ -503,37 +531,6 @@ function drawDock(system, selected) {
       behavior: scene.reduced.matches ? "instant" : "smooth",
     });
 }
-function systemArt(system) {
-  const colors = system.planets.map((p) => p.color);
-  let marks = "";
-  colors.forEach((color, i) => {
-    const radius = 13 + i * 9.9,
-      angle = i * 1.65 + 0.4,
-      x = 110 + radius * Math.cos(angle),
-      y = 52 + radius * 0.41 * Math.sin(angle);
-    marks +=
-      '<ellipse cx="110" cy="52" rx="' +
-      radius +
-      '" ry="' +
-      radius * 0.41 +
-      '" stroke="#929da955" fill="none" stroke-width=".8"/><circle cx="' +
-      x +
-      '" cy="' +
-      y +
-      '" r="' +
-      ((i % 3) + 1.9) +
-      '" fill="' +
-      color +
-      '"/>';
-  });
-  return (
-    '<svg class="mini-scene" viewBox="0 0 220 104" aria-hidden="true"><g transform="rotate(-12 110 52)">' +
-    marks +
-    '<circle cx="110" cy="52" r="7" fill="' +
-    (system.color || "#ecc288") +
-    '"/></g></svg>'
-  );
-}
 function showLibrary(kind) {
   const el = $("#library");
   el.scrollTop = 0;
@@ -547,7 +544,7 @@ function showLibrary(kind) {
             '<article class="system-entry"><a class="system-card" href="#/system/' +
             s.id +
             '">' +
-            systemArt(s) +
+            systemArt(s, simulation.now()) +
             '<span class="data-label">' +
             (s === localSystem
               ? "Home system"
@@ -555,7 +552,7 @@ function showLibrary(kind) {
             "</span><h2>" +
             s.name +
             "</h2><p>" +
-            (s.starType || "G-type main-sequence star") +
+            systemTag(s) +
             " · " +
             s.planets.length +
             ' planets</p></a><button class="card-info" data-system-info="' +
@@ -616,7 +613,12 @@ $("#hero-action").addEventListener("click", () => {
   else if (view.kind === "shower") navigate("/phenomena");
   else navigate("/planet/" + view.body.id);
 });
+const openTrails = () => scene.encounters.meteors(scene.events);
+$("#trails").onclick = openTrails;
 $("#hero-secondary").onclick = () => {
+  if (view.kind === "shower") return openTrails();
+  if (view.kind === "map" && view.system.id === "sol")
+    return scene.encounters.browse();
   if (view.kind === "map") navigate("/systems");
   else if (view.kind === "profile") navigate("/system/" + view.system.id);
   else info.open(view.body.id);
@@ -750,12 +752,16 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     scene.zoom(0.34);
   } else if (e.key === "ArrowLeft" && e.target === $("#main")) {
-    scene.yaw -= 0.12;
-    scene.mapYaw -= 0.12;
+    scene.rotate(-0.12, 0);
     e.preventDefault();
   } else if (e.key === "ArrowRight" && e.target === $("#main")) {
-    scene.yaw += 0.12;
-    scene.mapYaw += 0.12;
+    scene.rotate(0.12, 0);
+    e.preventDefault();
+  } else if (
+    ["ArrowUp", "ArrowDown"].includes(e.key) &&
+    e.target === $("#main")
+  ) {
+    scene.rotate(0, e.key === "ArrowUp" ? -0.12 : 0.12);
     e.preventDefault();
   }
 });

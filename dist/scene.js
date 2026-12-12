@@ -1,5 +1,18 @@
 import { figure, turn, homePose, ringTarget } from "./orientation.js";
-import { Globes } from "./globes.js";
+import { Globes, drawMiniature } from "./globes.js";
+import { objects } from "./cosmic-objects.js";
+import { SkyPhotos } from "./cosmic-sky.js";
+import {
+  satelliteTracks,
+  systemCamera,
+  systemPose,
+  planetPose,
+  reorient,
+  viewVector,
+} from "./orbit-camera.js";
+import { drawHost, hostStyle } from "./identities.js";
+import { createEncounters } from "./small-encounters.js";
+import { drawTrails, trailAt, drawStarField } from "./explorer-sky.js";
 import {
   PLANETS,
   orbitalPosition,
@@ -12,23 +25,8 @@ const TAU = Math.PI * 2;
 const limit = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
-const moon = { id: "moon", name: "Moon", color: "#aca9a2" };
+const moon = objects.get("moon").body;
 const sun = { id: "sun", name: "Sun", color: "#ffc879" };
-const rnd = (seed) => {
-  let n = seed;
-  return () => {
-    n = (1664525 * n + 1013904223) >>> 0;
-    return n / 4294967296;
-  };
-};
-const random = rnd(1947);
-const stars = Array.from({ length: 410 }, () => ({
-  x: random(),
-  y: random(),
-  radius: 0.18 + random() ** 3 * 1.0,
-  alpha: 0.16 + random() * 0.65,
-  phase: random() * TAU,
-}));
 export const localSystem = { id: "sol", name: "Sol system", planets: PLANETS };
 
 export class Scene {
@@ -51,8 +49,18 @@ export class Scene {
     this.close = 1;
     this.targetClose = 1;
     Object.assign(this, homePose(this.body.id));
-    this.mapYaw = -0.45;
-    this.mapTilt = 0.6;
+    this.mapPose = systemPose(localSystem);
+    this.front = el.querySelector("#foreground").getContext("2d");
+    this.photos = new SkyPhotos();
+    this.encounters = createEncounters();
+    this.shift = { x: 0, y: 0 };
+    this.pan = { x: 0, y: 0 };
+    this.events = [];
+    this.sequence = 0;
+    this.trails = [];
+    this.hoveredTrail = null;
+    this.zoomLabel = el.querySelector("#camera-value");
+    this.zoomOut = el.querySelector("#zoom-out");
     this.labels = true;
     this.orbits = true;
     this.inLibrary = false;
@@ -87,6 +95,18 @@ export class Scene {
     );
     this.canvas.width = Math.round(this.w * this.ratio);
     this.canvas.height = Math.round(this.h * this.ratio);
+    this.front.canvas.width = this.canvas.width;
+    this.front.canvas.height = this.canvas.height;
+    this.front.setTransform(
+      this.canvas.width / this.w,
+      0,
+      0,
+      this.canvas.height / this.h,
+      0,
+      0,
+    );
+    this.shift = { x: 0, y: 0 };
+    this.pan = { x: 0, y: 0 };
     this.ctx.setTransform(
       this.canvas.width / this.w,
       0,
@@ -97,17 +117,34 @@ export class Scene {
     );
   }
   setView(system, body, isMap, profile, shower = null) {
-    const changed = body.id !== this.body.id || this.system.id !== system.id;
+    const different = system.id !== this.system.id;
+    const changed = body.id !== this.body.id || different;
+    const wasMap = this.target >= 0.53;
+    if (different) this.mapPose = systemPose(system);
+    else if (!wasMap && isMap) this.alignSystem();
+    if (!different && wasMap && !isMap)
+      Object.assign(
+        this,
+        planetPose(body.id, this.mapPose, systemPose(system)),
+      );
+    else if (changed) Object.assign(this, homePose(body.id));
+    if (isMap && !wasMap) this.mapEnteredAt = performance.now();
     this.toolBounds = null;
     this.swing = null;
+    if (changed || isMap !== this.target >= 0.53 || !!shower !== !!this.shower)
+      this.centerLens();
+    if (shower !== this.shower || changed) {
+      this.meteors = [];
+      this.events = [];
+      this.trails = [];
+      this.hoveredTrail = null;
+    }
     this.system = system;
     this.body = body;
     this.profile = profile;
     this.shower = shower;
     this.target = isMap ? 1 : 0;
-    this.targetClose = 1;
     if (changed) {
-      Object.assign(this, homePose(this.body.id));
       this.entry = this.reduced.matches ? 1 : 0;
       this.meteors = [];
     }
@@ -115,30 +152,93 @@ export class Scene {
       this.nextMeteor = this.skyTime + 380;
     }
   }
-  zoom(delta) {
+
+  alignSystem() {
+    this.mapPose = reorient(
+      systemPose(this.system),
+      this,
+      homePose(this.body.id),
+    );
+  }
+  centerLens() {
+    this.close = this.targetClose = 1;
+    this.shift = { x: 0, y: 0 };
+    this.pan = { x: 0, y: 0 };
+  }
+  zoom(delta, anchor = null) {
     if (this.inLibrary) return;
-    if (this.z < 0.01 && delta < 0) {
-      this.targetClose = limit(this.targetClose - delta * 0.55, 1, 1.8);
+    const map = this.target >= 0.53;
+    if (this.targetClose <= 1.001 && delta > 0) {
+      const now = performance.now();
+      // Require a fresh gesture after a flight so wheel momentum cannot
+      // jump straight across the system. Explicit controls always work.
+      const continued = anchor && now - (this.lastScroll ?? -Infinity) < 260;
+      this.lastScroll = now;
+      if (
+        map &&
+        anchor &&
+        (now - this.mapEnteredAt < 700 || (continued && this.coasting))
+      ) {
+        this.coasting = true;
+        return;
+      }
+      this.coasting = false;
+      this.pull = (continued ? this.pull || 0 : 0) + delta;
+      if (this.pull < (map ? 0.16 : 0.105)) return;
+      this.pull = 0;
+      if (map) {
+        this.onZoom(2);
+        return;
+      }
+      if (this.shower) {
+        this.onZoom(0);
+        return;
+      }
+      this.swing = null;
+      this.alignSystem();
+      this.centerLens();
+      this.target = 1;
+      this.mapEnteredAt = now;
+      this.onZoom(1);
       return;
     }
-    if (this.targetClose > 1.01 && delta > 0) {
-      this.targetClose = Math.max(1, this.targetClose - delta * 0.8);
-      return;
+    this.pull = 0;
+    const z = this.targetClose;
+    const next = limit(z * Math.exp(-delta * 1.06), 1, map ? 6 : 4.5);
+    if (z === next) return;
+    const center = map ? this.mapGeometry() : this.localGeometry();
+    for (const k of ["x", "y"]) {
+      const base = center[k] - this.shift[k];
+      const relative = anchor ? anchor[k] - base : 0;
+      this.pan[k] = relative + ((this.pan[k] - relative) * next) / z;
     }
-    this.target = limit(this.target + delta, 0, 1);
-    if (!this.profile) this.onZoom(this.target);
-    else if (this.target > 0.01) this.onZoom(this.target);
+    this.targetClose = next;
+    this.boundPan();
+  }
+  boundPan() {
+    const base =
+      this.target >= 0.53 ? this.mapGeometry() : this.localGeometry();
+    const distance =
+      ((base.radius || base.r) / this.close) * (this.target >= 0.53 ? 1 : 1.6);
+    const max = distance * (this.targetClose - 1);
+    for (const k of ["x", "y"]) this.pan[k] = limit(this.pan[k], -max, max);
+  }
+  rotate(dx, dy) {
+    this.swing = null;
+    if (this.target >= 0.53) this.mapPose = turn(this.mapPose, dx, dy);
+    else Object.assign(this, turn(this, dx, dy));
   }
   reset(isMap) {
     this.target = isMap ? 1 : 0;
     this.swing = null;
     Object.assign(this, homePose(this.body.id));
-    this.mapYaw = -0.45;
-    this.mapTilt = 0.6;
-    this.targetClose = 1;
+    this.mapPose = systemPose(this.system);
+    this.centerLens();
   }
   viewRings(mode) {
-    const initial = homePose(this.body.id);
+    const map = this.target >= 0.53,
+      pose = map ? this.mapPose : this;
+    const initial = map ? systemPose(this.system) : homePose(this.body.id);
     const opening =
       mode === "pole"
         ? Math.PI / 2 - 0.001
@@ -146,89 +246,166 @@ export class Scene {
           ? 0.013
           : initial.lat;
     const heading = mode === "home" ? initial.roll : 0;
-    const delta = heading - this.roll;
+    const delta = heading - pose.roll;
     this.swing = {
       start: performance.now(),
-      lat: this.lat,
-      roll: this.roll,
+      lat: pose.lat,
+      roll: pose.roll,
+      map,
       opening,
       delta: Math.atan2(Math.sin(delta), Math.cos(delta)),
     };
     this.targetClose = 1;
+    this.pan = { x: 0, y: 0 };
   }
   bind() {
     const el = this.el;
-    const disallowed = (e) => {
-      const article = e.target.closest(".hero-frame");
-      return (
-        this.inLibrary ||
-        (article && article.scrollHeight > article.clientHeight + 1) ||
-        !!e.target.closest(
-          ".hero button,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.body-tag,.hero a",
-        )
+    const skip = (e) =>
+      this.inLibrary ||
+      e.target.closest(
+        ".hero button,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions",
       );
+    const point = (e) => {
+      const b = el.getBoundingClientRect();
+      return { x: e.clientX - b.left, y: e.clientY - b.top };
     };
     el.addEventListener(
       "wheel",
       (e) => {
-        if (disallowed(e)) return;
+        if (skip(e)) return;
         e.preventDefault();
         this.zoom(
-          limit(e.deltaY * (e.deltaMode === 1 ? 0.025 : 0.0014), -0.32, 0.32),
+          limit(e.deltaY * (e.deltaMode === 1 ? 0.025 : 0.0018), -0.32, 0.32),
+          point(e),
         );
       },
       { passive: false },
     );
     el.addEventListener("pointerdown", (e) => {
-      if (disallowed(e) || e.button !== 0) return;
+      if (skip(e) || e.button !== 0) return;
       this.swing = null;
+      const here = point(e);
       this.pointers.set(e.pointerId, {
-        x: e.clientX,
-        y: e.clientY,
-        fromX: e.clientX,
-        fromY: e.clientY,
-        hit: e.target.closest(".hit")?.dataset.id,
+        ...here,
+        here,
+        pan: e.shiftKey || e.altKey,
+        hit: this.pickObject(e.target, here),
+        label: !!e.target.closest(".body-tag"),
+        trace: trailAt(this.trails, here, e.pointerType === "mouse" ? 8 : 17),
       });
-      if (this.pointers.size === 1) this.dragged = false;
-      if (this.pointers.size === 2) {
-        this.dragged = true;
-        this.pinch = this.pinchDistance();
-      }
-      this.el.setPointerCapture(e.pointerId);
+      this.dragged = this.pointers.size > 1;
+      if (this.dragged) this.pinch = this.pinchDistance();
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener("pointerleave", () => {
+      this.hoveredTrail = null;
+      this.encounters.hover(-999, -999, 0);
+      el.classList.remove("aiming");
     });
     el.addEventListener("pointermove", (e) => {
-      const point = this.pointers.get(e.pointerId);
-      if (!point) return;
-      const dx = e.clientX - point.x,
-        dy = e.clientY - point.y;
-      point.x = e.clientX;
-      point.y = e.clientY;
+      const p = this.pointers.get(e.pointerId);
+      if (!p && (e.pointerType !== "mouse" || skip(e))) return;
+      const at = point(e);
+      if (!p) {
+        this.hoveredTrail = trailAt(this.trails, at, 10);
+        const belt = this.hasBelt && this.encounters.hover(at.x, at.y, 7);
+        el.classList.toggle("aiming", !!(this.hoveredTrail || belt));
+        return;
+      }
+      const dx = at.x - p.x,
+        dy = at.y - p.y;
+      p.x = at.x;
+      p.y = at.y;
       if (this.pointers.size === 2) {
-        const d = this.pinchDistance();
-        if (d > 0 && this.pinch > 0) this.zoom(Math.log(this.pinch / d) * 1.5);
+        const d = this.pinchDistance(),
+          [a, b] = this.pointers.values();
+        if (d > 0 && this.pinch > 0)
+          this.zoom(Math.log(this.pinch / d) / 1.06, {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+          });
+        this.pan.x += dx / 2;
+        this.pan.y += dy / 2;
+        this.boundPan();
         this.pinch = d;
         return;
       }
-      if (Math.hypot(e.clientX - point.fromX, e.clientY - point.fromY) > 3)
-        this.dragged = true;
+      if (Math.hypot(at.x - p.here.x, at.y - p.here.y) > 4) this.dragged = true;
       if (!this.dragged) return;
-      if (this.z > 0.5) {
-        this.mapYaw += dx * 0.005;
-        this.mapTilt = limit(this.mapTilt + dy * 0.003, 0.2, 0.94);
+      if (p.pan) {
+        this.pan.x += dx;
+        this.pan.y += dy;
+        this.boundPan();
       } else {
-        const scale = 1 / Math.max(90, this.localGeometry().r);
-        Object.assign(this, turn(this, dx * scale, dy * scale));
+        const scale =
+          1 /
+          Math.max(
+            84,
+            this.target >= 0.53
+              ? this.mapGeometry().radius * 0.74
+              : this.localGeometry().r,
+          );
+        this.rotate(dx * scale, dy * scale);
       }
     });
     const end = (e, cancel) => {
       const p = this.pointers.get(e.pointerId);
       if (!p) return;
       this.pointers.delete(e.pointerId);
-      if (!cancel && !e.defaultPrevented && !this.dragged && p.hit)
+      if (cancel || e.defaultPrevented || this.dragged) return;
+      const disk = this.centers.find(
+        (d) =>
+          d.id === p.hit &&
+          !d.sky &&
+          Math.hypot(d.x - p.here.x, d.y - p.here.y) <= d.r,
+      );
+      if (disk || p.label) {
         this.onBody(p.hit);
+        return;
+      }
+      if (p.trace) {
+        this.encounters.meteor(p.trace);
+        return;
+      }
+      if (this.hasBelt && this.encounters.pick(p.here.x, p.here.y, 2.5)) return;
+      if (p.hit && !this.skyKeys?.has(p.hit)) {
+        this.onBody(p.hit);
+        return;
+      }
+      if (
+        this.hasBelt &&
+        this.encounters.pick(
+          p.here.x,
+          p.here.y,
+          e.pointerType === "mouse" ? 9 : 15,
+        )
+      )
+        return;
+      if (p.hit) this.onBody(p.hit);
     };
     el.addEventListener("pointerup", (e) => end(e, false));
     el.addEventListener("pointercancel", (e) => end(e, true));
+    el.addEventListener("lostpointercapture", (e) => end(e, true));
+  }
+  pickObject(target, at) {
+    const label = target.closest(".body-tag")?.dataset.planet;
+    if (label) return label;
+    // Prefer the closest drawn disk to oversized touch padding.
+    let best,
+      score = Infinity;
+    for (const hit of this.centers || []) {
+      const d = Math.hypot(at.x - hit.x, at.y - hit.y);
+      if (d > hit.area) continue;
+      const s =
+        (hit.sky ? 200 : 0) +
+        (d <= hit.r ? -100 - (hit.order || 0) : 0) +
+        d / (hit.r || 1);
+      if (s < score) {
+        best = hit.id;
+        score = s;
+      }
+    }
+    return best || target.closest(".hit")?.dataset.id;
   }
   pinchDistance() {
     const [a, b] = this.pointers.values();
@@ -239,8 +416,8 @@ export class Scene {
       compact = this.w <= 760;
     if (this.shower)
       return {
-        x: this.w * (mobile ? 0.75 : 0.752),
-        y: this.h * (mobile ? 0.37 : 0.695),
+        x: this.w * (mobile ? 0.75 : 0.752) + this.shift.x,
+        y: this.h * (mobile ? 0.37 : 0.695) + this.shift.y,
         r:
           Math.min(
             this.w * (mobile ? 0.16 : 0.145),
@@ -259,19 +436,31 @@ export class Scene {
       ? Math.min(1.52 * r, this.h * 0.235)
       : Math.min(1.52 * r, this.h * 0.46);
     return {
-      x: this.w * (mobile ? 0.5 : shortWide ? 0.663 : compact ? 0.63 : 0.602),
+      x:
+        this.w * (mobile ? 0.5 : shortWide ? 0.663 : compact ? 0.63 : 0.602) +
+        this.shift.x,
       y:
         this.h *
-        (mobile
-          ? outer
-            ? 0.303
-            : 0.285
-          : shortWide
-            ? 0.48
-            : compact
-              ? 0.432
-              : 0.495),
-      r: (outer ? span / outer : r) * this.close,
+          (mobile
+            ? outer
+              ? 0.303
+              : 0.285
+            : shortWide
+              ? 0.48
+              : compact
+                ? 0.432
+                : 0.495) +
+        this.shift.y,
+      r:
+        (outer ? span / outer : r) *
+        this.close *
+        ({
+          mars: 0.85,
+          jupiter: 0.91,
+          saturn: 0.87,
+          uranus: 0.92,
+          neptune: 0.93,
+        }[this.body.id] || 1),
     };
   }
   mapGeometry() {
@@ -279,121 +468,175 @@ export class Scene {
       middle = this.w <= 760,
       shortWide = !small && this.h < 380 && this.w / this.h > 1.6;
     return {
-      x: this.w * (small ? 0.5 : shortWide ? 0.655 : middle ? 0.58 : 0.603),
-      y: this.h * (small ? 0.31 : 0.49),
-      radius: small
-        ? Math.min(this.w * 0.435, this.h * 0.269)
-        : Math.min(this.w * (middle ? 0.38 : 0.345), this.h * 0.59),
+      x:
+        this.w * (small ? 0.5 : shortWide ? 0.655 : middle ? 0.58 : 0.603) +
+        this.shift.x,
+      y: this.h * (small ? 0.31 : 0.49) + this.shift.y,
+      radius:
+        this.close *
+        (small
+          ? Math.min(this.w * 0.435, this.h * 0.269)
+          : Math.min(this.w * (middle ? 0.38 : 0.345), this.h * 0.59)),
     };
   }
-  project(point, body, index, geometry) {
-    const unit =
-      ((0.15 + 0.85 * (index / Math.max(1, this.system.planets.length - 1))) *
-        geometry.radius) /
-      body.distanceAU;
-    const co = Math.cos(this.mapYaw),
-      si = Math.sin(this.mapYaw);
-    return {
-      x: geometry.x + (point.x * co - point.y * si) * unit,
-      y:
-        geometry.y -
-        ((point.x * si + point.y * co) * this.mapTilt + point.z * 0.65) * unit,
-    };
-  }
-  pathPoint(geom, phase) {
-    const a = -0.31,
-      dx = geom.r * 1.7 * Math.cos(phase),
-      dy = geom.r * 0.595 * Math.sin(phase);
-    return {
-      x: geom.x + dx * Math.cos(a) - dy * Math.sin(a),
-      y: geom.y + dx * Math.sin(a) + dy * Math.cos(a),
-    };
-  }
-  drawLocal(geom, t, epoch) {
-    const ctx = this.ctx,
-      amp = 1 - t,
-      w = this.w,
-      h = this.h;
-    if (this.shower) return;
-    if (this.orbits && amp > 0.005) {
+  drawLocal(geom, t, epoch, front) {
+    if (this.shower || t > 0.98) return;
+    const ctx = front ? this.front : this.ctx;
+    const amp = 1 - t;
+    if (!front) this.tracks = satelliteTracks(this.body.id, this, geom, epoch);
+    ctx.save();
+    ctx.globalAlpha = amp;
+    const { x, y, r } = geom;
+    if (this.orbits && !front) {
+      // A tangent to the planet's path through its local region.
+      const axis = viewVector(this, { x: 0.78, y: 0.55, z: 0.3 });
+      const dir = Math.atan2(axis.y, axis.x);
       ctx.save();
-      ctx.globalAlpha = amp;
-      ctx.lineWidth = 0.85;
-      ctx.strokeStyle = "rgba(194,163,112,.23)";
+      ctx.translate(x, y);
+      ctx.rotate(dir);
+      ctx.strokeStyle = "rgba(230,185,125,.24)";
       ctx.beginPath();
-      ctx.moveTo(-w * 0.05, geom.y + h * 0.43);
-      ctx.bezierCurveTo(
-        w * 0.25,
-        geom.y + h * 0.31,
-        w * 0.74,
-        geom.y - h * 0.02,
-        w * 1.12,
-        geom.y - h * 0.51,
-      );
+      ctx.moveTo(-this.w * 2, r * 1.6);
+      ctx.quadraticCurveTo(0, -r * 1.6, this.w * 2, r * 1.6);
       ctx.stroke();
-      if (this.body.id === "earth") {
-        const stroke = ctx.createLinearGradient(
-          geom.x - geom.r,
-          geom.y + geom.r,
-          geom.x + geom.r,
-          geom.y - geom.r,
-        );
-        stroke.addColorStop(0, "rgba(204,169,121,.48)");
-        stroke.addColorStop(0.56, "rgba(181,174,160,.40)");
-        stroke.addColorStop(1, "rgba(201,184,155,.63)");
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.ellipse(
-          geom.x,
-          geom.y,
-          geom.r * 1.7,
-          geom.r * 0.595,
-          -0.31,
-          0,
-          TAU,
-        );
-        ctx.stroke();
-        if (this.labels && this.w > 760) {
-          const pt = this.pathPoint(geom, 1.42);
-          ctx.save();
-          ctx.translate(pt.x, pt.y + 13);
-          ctx.rotate(-0.29);
-          ctx.font = "8px ui-monospace, Menlo, monospace";
-          ctx.fillStyle = "#b8ac9490";
-          ctx.fillText("L U N A R   O R B I T", 0, 0);
-          ctx.restore();
-        }
-      }
       ctx.restore();
     }
-    if (this.body.id === "earth" && amp > 0.01) {
-      const position = this.pathPoint(
-        geom,
-        -0.47 + ((epoch - this.startEpoch) * TAU) / (27.32 * 86400000),
-      );
-      const radius = geom.r * 0.104;
-      this.globes.render(
-        ctx,
-        moon,
-        position.x,
-        position.y,
-        radius,
-        0.21,
-        0.05,
-        amp,
-      );
-      if (!this.inLibrary && amp > 0.65)
-        this.hit(moon, position.x, position.y, radius);
-      if (!this.inLibrary && this.labels && amp > 0.65)
-        this.tag(
-          "moon",
-          "Moon",
-          position.x + radius + 6,
-          position.y,
-          false,
-          false,
-        );
+    for (const track of this.tracks) {
+      const { id, path, depth, radius } = track,
+        body = objects.get(id);
+      const highlight = this.highlightId === id;
+      if (this.orbits) {
+        ctx.lineWidth = highlight ? 1.8 : 0.95;
+        ctx.strokeStyle = highlight
+          ? "#ffcf88"
+          : front
+            ? "#ffd49c88"
+            : "#e8c49d50";
+        ctx.beginPath();
+        for (let i = 0; i < path.length; i++) {
+          const q = path[i];
+          if (!i || q.depth >= 0 !== front) ctx.moveTo(q.x, q.y);
+          else ctx.lineTo(q.x, q.y);
+        }
+        ctx.stroke();
+      }
+      if (depth >= 0 !== front) continue;
+      const dist = Math.hypot(track.x - x, track.y - y);
+      const behind = !front && dist + radius < r;
+      if (!behind) {
+        if (id === "moon") {
+          const pose = planetPose("moon", this, homePose(this.body.id));
+          // A software or small thumbnail uses the same foreground plane.
+          this.globes.render(
+            ctx,
+            moon,
+            track.x,
+            track.y,
+            radius,
+            pose.yaw +
+              (TAU * (epoch - this.startEpoch)) / (body.period * 86400000),
+            pose.lat,
+            amp,
+            pose.roll,
+          );
+        } else {
+          this.photos.paint(
+            ctx,
+            body,
+            track.x,
+            track.y,
+            2.25 * radius,
+            false,
+            -this.roll,
+          );
+        }
+      }
+      if (this.inLibrary || amp < 0.7) continue;
+      if (!behind && this.inBounds(track, radius))
+        this.hit(body, track.x, track.y, radius, false, front ? 5 : 2);
+    }
+    ctx.restore();
+    if (front && this.labels && amp > 0.7 && !this.inLibrary)
+      this.moonLabels(geom);
+  }
+  inBounds(q, r = 0) {
+    return q.x > -r && q.y > -r && q.x < this.w + r && q.y < this.h + r;
+  }
+  moonLabels(g) {
+    const used = [];
+    for (const m of this.tracks) {
+      const body = objects.get(m.id),
+        width = body.name.length * 7.2 + 14;
+      const dx = m.x - g.x,
+        dy = m.y - g.y;
+      let x = m.x + (dx < 0 ? -m.radius - width - 4 : m.radius + 4),
+        y = m.y;
+      if (x + width > this.w - 9) x = m.x - m.radius - width - 6;
+      if (x < 6) x = m.x + m.radius + 6;
+      const invisible = m.depth < 0 && Math.hypot(dx, dy) < g.r;
+      if (invisible) {
+        x = g.x + (dx < 0 ? -g.r - width - 5 : g.r + 5);
+      }
+      const mobile = this.w <= 540;
+      const bottom = mobile ? this.h * 0.52 : this.h - 42;
+      const minX = mobile ? 7 : Math.max(this.w * 0.34, 8);
+      x = limit(x, minX, this.w - width - 9);
+      y = limit(y, 38, bottom);
+      // Leave the zoom rail uncovered even when a moon moves off screen.
+      if (
+        x + width > this.w - (mobile ? 60 : 85) &&
+        Math.abs(y - (mobile ? this.h * 0.17 : this.h * 0.5)) < 65
+      )
+        x = this.w - width - (mobile ? 62 : 87);
+      // Find a nearby row clear of other labels and the visible moons.
+      const initialY = y;
+      for (let i = 0; i <= Math.ceil((bottom - 38) / 20) + 2; i++) {
+        const candidate =
+          i === 0
+            ? initialY
+            : initialY + i * 21 <= bottom
+              ? initialY + i * 21
+              : initialY - (i - Math.floor((bottom - initialY) / 21)) * 21;
+        if (candidate < 34) break;
+        if (
+          used.some(
+            (q) =>
+              Math.abs(q.y - candidate) < 21 &&
+              x < q.x + q.width &&
+              x + width > q.x,
+          )
+        )
+          continue;
+        if (
+          this.tracks.some(
+            (q) =>
+              Math.abs(q.y - candidate) < q.radius + 11 &&
+              x < q.x + q.radius &&
+              x + width > q.x - q.radius,
+          )
+        )
+          continue;
+        y = candidate;
+        break;
+      }
+      used.push({ x, y, width });
+      const side = x > m.x ? x : x + width;
+      if (invisible || Math.hypot(side - m.x, y - m.y) > m.radius + 14) {
+        const c = this.front;
+        c.save();
+        c.strokeStyle = "#f0cf9e88";
+        if (invisible) c.setLineDash([3, 4]);
+        c.beginPath();
+        c.moveTo(m.x, m.y);
+        c.lineTo(side, y);
+        c.stroke();
+        c.restore();
+      }
+      this.tag(body.id, body.name, x, y, this.highlightId === body.id, true);
+      const tag = this.tagNodes.get("label-" + m.id);
+      tag.classList.add("satellite-label");
+      tag.classList.toggle("beyond", !this.inBounds(m));
+      tag.classList.toggle("behind", invisible);
     }
   }
   positions(now) {
@@ -411,7 +654,7 @@ export class Scene {
     );
     return this.cachedPositions;
   }
-  drawMapLines(m, t, now) {
+  drawMapLines(project, t, now) {
     if (t < 0.001 || !this.orbits) return;
     const ctx = this.ctx;
     ctx.save();
@@ -439,130 +682,12 @@ export class Scene {
           : "#a7b0bd54";
       ctx.beginPath();
       this.orbitCache.get(p.id).path.forEach((v, j) => {
-        const q = this.project(v, p, i, m);
+        const q = project(v, p.distanceAU);
         if (j) ctx.lineTo(q.x, q.y);
         else ctx.moveTo(q.x, q.y);
       });
       ctx.stroke();
     });
-    ctx.restore();
-  }
-  drawSky(now, t, epoch) {
-    const ctx = this.ctx;
-    for (const star of stars) {
-      const x = (star.x * this.w + this.mapYaw * 0.6 + this.w) % this.w,
-        y = star.y * this.h;
-      ctx.fillStyle =
-        "rgba(211,224,246," +
-        star.alpha * (0.85 + 0.15 * Math.sin(now * 0.0004 + star.phase)) +
-        ")";
-      ctx.beginPath();
-      ctx.arc(x, y, star.radius, 0, TAU);
-      ctx.fill();
-      if (star.radius > 1.115 && star.alpha > 0.62) {
-        ctx.fillRect(x - 2.1, y, 4.2, 0.5);
-        ctx.fillRect(x, y - 2.1, 0.5, 4.2);
-      }
-    }
-    if (t > 0.7 || this.body.id !== "earth") return;
-    const utcDay = Math.floor(epoch / 86400000);
-    if (utcDay !== this.activeDay) {
-      this.activeDay = utcDay;
-      this.active = activeShowers(epoch);
-    }
-    const shower = this.shower || this.active[0],
-      focused = !!this.shower;
-    const mobile = this.w <= 540;
-    const origin = {
-      x:
-        this.w *
-        ((mobile ? 0.36 : 0.56) +
-          0.095 * Math.sin(((shower?.ra || 120) * Math.PI) / 180)),
-      y: this.h * ((mobile ? 0.16 : 0.3) - (0.11 * (shower?.dec || 20)) / 90),
-    };
-    if (focused) {
-      ctx.save();
-      ctx.translate(origin.x, origin.y);
-      ctx.strokeStyle = "#e8b776aa";
-      ctx.lineWidth = 1;
-      for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, a + 0.18, a + 1.16);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 15, Math.sin(a) * 15);
-        ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "#ffe1b5";
-      ctx.beginPath();
-      ctx.arc(0, 0, 2.4, 0, TAU);
-      ctx.fill();
-      if (this.labels) {
-        ctx.font = "10px ui-monospace,Menlo,monospace";
-        ctx.fillStyle = "#e6bd8a";
-        ctx.fillText(shower.radiant.toUpperCase() + " RADIANT", 24, -3);
-        ctx.font = "9px ui-monospace,Menlo,monospace";
-        ctx.fillStyle = "#a6adb7";
-        ctx.fillText("RA " + shower.ra + "°  DEC " + shower.dec + "°", 24, 11);
-      }
-      ctx.restore();
-    }
-    if (this.reduced.matches) return;
-    if (now >= this.nextMeteor) {
-      const launch = random() * TAU,
-        offset = 24 + random() * Math.min(this.w, this.h) * 0.28;
-      const sx = focused
-        ? origin.x + Math.cos(launch) * offset
-        : (0.12 + random() * 0.75) * this.w;
-      const sy = focused
-        ? origin.y + Math.sin(launch) * offset
-        : (0.03 + random() * 0.54) * this.h;
-      const angle = shower
-        ? Math.atan2(sy - origin.y, sx - origin.x)
-        : 2.57 + random() * 0.24;
-      this.meteors.push({
-        x: sx,
-        y: sy,
-        dx: Math.cos(angle),
-        dy: Math.sin(angle),
-        start: now,
-        len: (focused ? 55 : 35) + random() * 50,
-        life: shower
-          ? Math.max(480, 1250 - shower.speedKmS * 6) + random() * 220
-          : 770 + random() * 350,
-      });
-      this.nextMeteor =
-        now +
-        (focused ? 200 : shower ? 2400 : 6200) +
-        random() * (focused ? 530 : 4300);
-    }
-    this.meteors = this.meteors.filter((m) => now - m.start < m.life);
-    ctx.save();
-    for (const m of this.meteors) {
-      const elapsed = (now - m.start) / m.life,
-        travel = elapsed * m.len * 2,
-        x = m.x + travel * m.dx,
-        y = m.y + travel * m.dy;
-      const tailX = x - m.len * m.dx,
-        tailY = y - m.len * m.dy,
-        gradient = ctx.createLinearGradient(tailX, tailY, x, y);
-      gradient.addColorStop(0, "rgba(200,210,242,0)");
-      gradient.addColorStop(0.77, "rgba(198,217,247,.38)");
-      gradient.addColorStop(1, "#f3f4ff");
-      ctx.globalAlpha = Math.sin(Math.PI * elapsed) * (1 - t) * 0.85;
-      ctx.strokeStyle = gradient;
-      ctx.lineWidth = 1.35;
-      ctx.beginPath();
-      ctx.moveTo(tailX, tailY);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-      ctx.fillStyle = "#f1f6ff";
-      ctx.beginPath();
-      ctx.arc(x, y, 1.2, 0, TAU);
-      ctx.fill();
-    }
     ctx.restore();
   }
   tag(id, name, x, y, major, map, clickable = true) {
@@ -575,7 +700,6 @@ export class Scene {
       el.innerHTML = '<span class="leader"></span><span></span>';
       el.lastChild.textContent = name;
       if (clickable) {
-        el.addEventListener("click", () => this.onBody(id));
         el.dataset.planet = id;
       } else el.style.pointerEvents = "none";
       this.tags.append(el);
@@ -675,7 +799,7 @@ export class Scene {
       );
     }
   }
-  hit(body, x, y, r) {
+  hit(body, x, y, r, sky = false, order = 3) {
     const key = "hit-" + body.id;
     this.used.add(key);
     let el = this.tagNodes.get(key);
@@ -694,10 +818,7 @@ export class Scene {
       this.tagNodes.set(key, el);
     }
     const detail =
-      body.id === "moon" ||
-      body.id === "sun" ||
-      body.id.endsWith("-star") ||
-      this.profile;
+      !sky && this.profile && !body.satellite && this.body.id === body.id;
     const hint = detail
       ? "Info about " + body.name
       : "Open " + body.name + " profile";
@@ -712,7 +833,13 @@ export class Scene {
       this.roll,
       r > 28 && this.z < 0.5 && body === this.body,
     );
-    const area = Math.max(this.z > 0.6 ? 16 : 19, r);
+    const area = Math.max(
+      sky ? 9 : this.z > 0.6 ? 15 : body.satellite ? 21 : 19,
+      r,
+    );
+    this.centers.push({ id: body.id, x, y, r, area, sky, order });
+    el.classList.toggle("star-hit", sky);
+    el.style.zIndex = String(order);
     el.hidden = false;
     el.style.left = x - area + "px";
     el.style.top = y - area + "px";
@@ -720,14 +847,20 @@ export class Scene {
   }
   frame(now) {
     requestAnimationFrame((stamp) => this.frame(stamp));
-    if (document.hidden || this.w < 2) return;
+    if (
+      document.hidden ||
+      this.w < 2 ||
+      document.querySelector(".enc-dialog[open]")
+    )
+      return;
     if (this.swing) {
       const { start, lat, roll, opening, delta } = this.swing;
       const k = this.reduced.matches
         ? 1
         : smooth(limit((now - start) / 850, 0, 1));
-      this.lat = mix(lat, opening, k);
-      this.roll = roll + delta * k;
+      const pose = this.swing.map ? this.mapPose : this;
+      pose.lat = mix(lat, opening, k);
+      pose.roll = roll + delta * k;
       if (k === 1) this.swing = null;
     }
     const moving =
@@ -748,6 +881,24 @@ export class Scene {
     const factor = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0073);
     this.z = mix(this.z, this.target, factor);
     this.close = mix(this.close, this.targetClose, factor);
+    for (const k of ["x", "y"])
+      this.shift[k] = mix(this.shift[k], this.pan[k], factor);
+    const scale = this.close.toFixed(1) + "×";
+    if (this.zoomLabel.textContent !== scale)
+      this.zoomLabel.textContent = scale;
+    this.zoomLabel.hidden = this.close < 1.025 || this.inLibrary;
+    const title =
+      this.targetClose > 1.001
+        ? "Zoom out (−)"
+        : this.shower
+          ? "Return to Earth (−)"
+          : this.target >= 0.53
+            ? "Zoom out to star systems (−)"
+            : "Zoom out to system (−)";
+    if (this.zoomOut.title !== title) this.zoomOut.title = title;
+    this.front.clearRect(0, 0, this.w, this.h);
+    this.centers = [];
+    this.skyKeys = new Set();
     this.entry = Math.min(1, this.entry + dt / 850);
     const t = smooth(this.z),
       l = this.localGeometry(),
@@ -760,101 +911,131 @@ export class Scene {
     ctx.clearRect(0, 0, this.w, this.h);
     this.globes.start(this.w, this.h, this.ratio);
     if (this.simulation.rate !== 0) this.skyTime += dt;
-    this.drawSky(this.skyTime, t, epoch);
+    drawStarField(this, t, this.skyTime);
+    if (!this.inLibrary && this.body.id === "earth" && t < 0.7)
+      drawTrails(this, this.skyTime, t, epoch);
+    else this.trails = [];
+    const project = systemCamera(this.system, this.mapPose, {
+      x: m.x,
+      y: m.y,
+      r: m.radius,
+    });
     const mapPositions = t > 0.001 ? this.positions(epoch) : null;
     const activeIndex = this.system.planets.indexOf(this.body);
     const destination = mapPositions
-      ? this.project(mapPositions[activeIndex], this.body, activeIndex, m)
+      ? project(mapPositions[activeIndex], this.body.distanceAU)
       : l;
-    const mapRadius = 3.4 + Math.sqrt(this.body.diameterKm / 12756) * 2.05;
-    const x = mix(l.x, destination.x, t);
-    const y = mix(l.y, destination.y, t);
-    const r = l.r * Math.pow(mapRadius / l.r, t);
-    this.drawLocal({ x, y, r }, t, epoch);
-    this.drawMapLines(m, t, epoch);
+    const radiusFor = (body) =>
+      (3.3 + Math.sqrt(body.diameterKm / 12756) * 2.14) *
+      Math.pow(this.close, 0.6);
+    const x = mix(l.x, destination.x, t),
+      y = mix(l.y, destination.y, t);
+    const r = l.r * Math.pow(radiusFor(this.body) / l.r, t);
+    this.drawLocal({ x, y, r }, t, epoch, false);
+    this.drawMapLines(project, t, epoch);
     const labels = [];
-    if (t > 0.001) {
-      const star =
-        this.system.id === "sol" ? sun : { ...sun, color: this.system.color };
+    this.hasBelt = this.system.id === "sol" && t > 0.7 && !this.inLibrary;
+    const focusedVisible = this.inBounds(
+      { x, y },
+      r * (figure(this.body.id).outer || 1),
+    );
+    if (mapPositions) {
+      if (this.system.id === "sol")
+        this.encounters.draw(ctx, epoch, project, t, this.close);
+      const host =
+        this.system.id === "sol"
+          ? sun
+          : { id: this.system.id + "-star", name: this.system.name };
+      const hostRadius = Math.max(
+        8,
+        Math.min(m.radius * 0.064, 28 * Math.sqrt(this.close)) *
+          Math.pow(hostStyle(this.system).radius, 0.31),
+      );
+      const initial = systemPose(this.system);
+      const bodies = this.system.planets.map((body, i) => ({
+        body,
+        q: project(mapPositions[i], body.distanceAU),
+        radius: radiusFor(body),
+      }));
+      bodies.push({
+        body: host,
+        q: { x: m.x, y: m.y, depth: 0 },
+        radius: hostRadius,
+      });
+      bodies.sort((a, b) => a.q.depth - b.q.depth);
+      for (const { body, q, radius } of bodies) {
+        if (!this.inBounds(q, radius * 2.4)) continue;
+        const current = body.id === this.body.id;
+        if (body === host)
+          drawHost(
+            ctx,
+            this.system,
+            q.x,
+            q.y,
+            hostRadius * t,
+            this.skyTime,
+            this.mapPose,
+          );
+        else if (!current || t > 0.965) {
+          const pose = planetPose(body.id, this.mapPose, initial);
+          if (body.rotationHours)
+            pose.yaw +=
+              ((epoch - this.startEpoch) * TAU) /
+              (body.rotationHours * 3600000);
+          drawMiniature(ctx, body, q.x, q.y, radius * (0.5 + t * 0.5), pose, t);
+        }
+        if (t > 0.75 && !this.inLibrary && this.inBounds(q)) {
+          if (!current || t > 0.965) this.hit(body, q.x, q.y, radius);
+          labels.push({ body, q, radius });
+        }
+      }
+      if (this.labels && t > 0.75 && !this.inLibrary)
+        this.placeMapLabels(labels, m);
+    }
+    const rotation = this.body.rotationHours
+      ? ((epoch - this.startEpoch) * TAU) / (this.body.rotationHours * 3600000)
+      : 0;
+    if (t <= 0.965 && focusedVisible) {
       this.globes.render(
         ctx,
-        star,
-        m.x,
-        m.y,
-        Math.max(10, m.radius * 0.06) * t,
-        0.4,
-        0.1,
-        t,
+        this.body,
+        x,
+        y,
+        r,
+        this.yaw + rotation,
+        this.lat,
+        entryOpacity,
+        this.roll,
+        t < 0.1,
       );
-      if (t > 0.75 && !this.inLibrary) {
-        const host =
-          this.system.id === "sol"
-            ? sun
-            : { id: this.system.id + "-star", name: this.system.name };
-        const radius = Math.max(10, m.radius * 0.06);
-        this.hit(host, m.x, m.y, radius);
-        labels.push({ body: host, q: { x: m.x, y: m.y }, radius });
-      }
-      this.system.planets.forEach((body, i) => {
-        const q = this.project(mapPositions[i], body, i, m),
-          isCurrent = body.id === this.body.id;
-        const radius = 3.4 + Math.sqrt(body.diameterKm / 12756) * 2.05;
-        if (isCurrent) {
-          labels.push({ body, q, radius });
-          return;
-        }
-        this.globes.render(
-          ctx,
-          body,
-          q.x,
-          q.y,
-          radius * (0.5 + t * 0.5),
-          0.35,
-          0.2,
-          t,
-        );
-        if (t > 0.75 && !this.inLibrary) {
-          this.hit(body, q.x, q.y, radius);
-          labels.push({ body, q, radius });
-        }
-      });
-      if (this.labels && t > 0.75 && !this.inLibrary) {
-        this.placeMapLabels(labels, m);
-      }
-    }
-    const rotation =
-      ((epoch - this.startEpoch) * TAU) /
-      ((this.body.rotationHours || 25) * 3600000);
-    this.globes.render(
-      ctx,
-      this.body,
-      x,
-      y,
-      r,
-      this.yaw + rotation,
-      this.lat,
-      entryOpacity,
-      this.roll,
-    );
-    if (!this.inLibrary) {
-      this.hit(this.body, x, y, r);
-      if (this.labels && t < 0.42) {
-        const tight = this.w <= 540;
-        this.tag(
-          this.body.id,
-          this.body.name,
-          tight
+      if (!this.inLibrary) {
+        this.hit(this.body, x, y, r);
+        if (this.labels && t < 0.42) {
+          const tight = this.w <= 540;
+          const right = tight
             ? Math.min(
                 x + r * 0.56 + 5,
                 this.w - 78 - this.body.name.length * 6.6,
               )
-            : x + r * 0.9 + 5,
-          y + r * (tight ? 0.84 : 0.405),
-          true,
-          false,
-        );
+            : x + r * 0.9 + 5;
+          const yLabel = y + r * (tight ? 0.84 : 0.405);
+          const labelFree = !this.tracks.some(
+            (m) =>
+              Math.abs(m.y - yLabel) < m.radius + 20 &&
+              m.x > right - m.radius - 5 &&
+              m.x < right + this.body.name.length * 9 + 56 + m.radius,
+          );
+          if (
+            labelFree &&
+            yLabel < (tight ? this.h * 0.5 : this.h - 34) &&
+            yLabel > 0 &&
+            right < this.w - 35
+          )
+            this.tag(this.body.id, this.body.name, right, yLabel, true, false);
+        }
       }
     }
+    this.drawLocal({ x, y, r }, t, epoch, true);
     for (const [key, el] of this.tagNodes)
       if (!this.used.has(key)) el.hidden = true;
     this.onDraw?.(now);

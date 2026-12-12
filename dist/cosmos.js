@@ -8,6 +8,8 @@ import {
   galaxyIds,
   fieldIds,
 } from "./cosmic-objects.js";
+import { galaxyGuide } from "./galaxy-guide.js";
+import { createEncounters, belt, beltSearch } from "./small-encounters.js";
 import { ObjectInfo } from "./object-info.js";
 import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
@@ -70,6 +72,11 @@ const scene = new CosmicScene(
   },
   showObject,
 );
+scene.encounters = createEncounters(() => {
+  endTour();
+  if (current?.id !== "sol") go("sol");
+  else if (scene.goalZoom > 1) scene.center();
+});
 const checkButton = frameCheck(scene, dialog);
 const night = nightControls({ scene, showPanel, dialog, title, make });
 let selection;
@@ -189,9 +196,13 @@ function go(id) {
 function travel(direction, target) {
   if (!current) return;
   endTour();
-  if (scene.polar && !target && (direction > 0 || scene.goalZoom > 1)) {
+  if (
+    !target &&
+    (direction > 0 || scene.goalZoom > 1.001 || scene.inspecting)
+  ) {
+    const amount = scene.polar ? 1.6 : 1.38;
     scene.changeZoom(
-      direction > 0 ? 1.6 : 1 / 1.6,
+      direction > 0 ? amount : Math.max(1 / amount, 1 / scene.goalZoom),
       undefined,
       undefined,
       false,
@@ -413,7 +424,7 @@ function paintRoute(n) {
   const chart = Boolean(chartFor(n.id)),
     dest = preferred(n.id);
   const intro = {
-    universe: "13.8 billion years",
+    universe: "8 collections · Choose a subject",
     galaxies: galaxyIds.length + " destinations",
     stars: starIds.length + " stars · Milky Way",
     worlds: objects.get("worlds").children.length + " planets",
@@ -470,7 +481,28 @@ function paintRoute(n) {
   $("#notes-open").title = "Information (I)";
   $("#notes-open").className =
     action.hidden && !chart && groupOf(n) ? "primary-action" : "sub-action";
+  const near = $("#neighbors");
+  const moons = n.children.filter((id) => objects.get(id)?.satellite);
+  const belt = n.id === "sol" || n.id === "asteroids";
+  near.hidden = !moons.length && !belt && !n.companionOf;
+  near.textContent = belt
+    ? "Main belt"
+    : n.companionOf
+      ? objects.get(n.companionOf).name
+      : moons.length === 1
+        ? objects.get(moons[0]).name
+        : "Moons · " + moons.length;
+  near.onclick = () => {
+    endTour();
+    if (belt) scene.encounters.browse();
+    else if (n.companionOf) go(n.companionOf);
+    else if (moons.length === 1) go(moons[0]);
+    else showPanel("moons");
+  };
   $("#inspect").hidden = !n.image;
+  $("#inspect").title = galaxyGuide(n.id)
+    ? "Full image and three guided features"
+    : "Full image";
   $("#model-time").hidden = !n.scaleFactor;
   $("#labels").hidden = !scene.night && !scene.points.size;
   if (n.scaleFactor) {
@@ -567,12 +599,58 @@ function updateEpoch() {
   ctx.fillStyle = "#ffdb9e";
   ctx.fill();
 }
+let feature = -1;
+function setFeature(index) {
+  const guide = current && galaxyGuide(current.id);
+  const active = scene.inspecting && !!guide;
+  $("#feature-guide").hidden = !active;
+  if (!active) return;
+  feature = index;
+  $("#guide-body").hidden = index < 0;
+  const open = $("#guide-open");
+  open.setAttribute("aria-expanded", String(index >= 0));
+  open.querySelector("span").textContent =
+    index < 0
+      ? current.name
+      : "Feature " +
+        (index + 1) +
+        " / " +
+        guide.features.length +
+        "  ·  Show all";
+  $("#guide-name").textContent =
+    index < 0
+      ? "Explore " + guide.features.length + " features"
+      : guide.features[index][0];
+  if (index < 0) {
+    scene.center();
+    return;
+  }
+  const [name, text] = guide.features[index];
+  $("#guide-body p").textContent = text;
+  const source = $("#guide-body a");
+  [source.textContent, source.href] = guide.source;
+  scene.guideTo(...guide.focus[index]);
+}
+function stepFeature(delta) {
+  const count = galaxyGuide(current.id).features.length;
+  setFeature(
+    feature < 0
+      ? delta === 1
+        ? 0
+        : count - 1
+      : (feature + delta + count) % count,
+  );
+}
+$("#guide-next").onclick = () => stepFeature(1);
+$("#guide-prev").onclick = () => stepFeature(-1);
+$("#guide-open").onclick = () => setFeature(feature < 0 ? 0 : -1);
 function inspect(enabled) {
   if (enabled && !current?.image) return;
   if (scene.inspecting === enabled) return;
   app.classList.toggle("inspecting", enabled);
   scene.inspecting = enabled;
   scene.center();
+  setFeature(-1);
   $("#restore").hidden = $("#image-tools").hidden = !enabled;
   if (!scene.reduced.matches)
     scene.canvas.animate(
@@ -672,8 +750,10 @@ $("#labels").onclick = () => {
 };
 $("#photo-smaller").onclick = () => travel(-1);
 $("#photo-larger").onclick = () => travel(1);
-$("#photo-fit").onclick = () =>
-  scene.changeZoom(1 / scene.goalZoom, scene.w / 2, scene.h / 2, false);
+$("#photo-fit").onclick = () => {
+  scene.center();
+  setFeature(-1);
+};
 $("#inspect").onclick = () => inspect(true);
 $("#restore").onclick = () => inspect(false);
 $("#next-object").onclick = () => sibling(1);
@@ -722,6 +802,8 @@ function creditsFor(n) {
       ? []
       : [n.id, ...scene.points.keys(), "jades", "veil"],
   );
+  if (n.id === "universe")
+    for (const id of ["whirlpool", "m87-star", "vesta", "titan"]) ids.add(id);
   if (ids.has("local-group"))
     for (const id of objects.get("local-group").children) ids.add(id);
   for (const id of ids) {
@@ -779,6 +861,19 @@ function targetList(ids) {
 }
 function renderPanel() {
   const n = current;
+  if (panel === "moons") {
+    const moons = n.children.filter((id) => objects.get(id)?.satellite);
+    sheet.replaceChildren(
+      title("Moons of " + n.name),
+      make(
+        "p",
+        "",
+        "Choose a moon, including those behind the planet. Distances are compressed. Orbital phases are approximate.",
+      ),
+      targetList(moons),
+    );
+    return;
+  }
   if (panel === "location") return night.locationSheet(sheet);
   if (panel === "overhead") {
     const ids = [...scene.points.keys()].sort(
@@ -799,7 +894,7 @@ function renderPanel() {
   if (panel === "nearby") {
     const { ids, x, y } = selection;
     sheet.replaceChildren(
-      title(scene.night ? "Choose an object" : "Choose a star"),
+      title(scene.polar && !scene.night ? "Choose a star" : "Choose an object"),
       make("p", "", ids.length + " nearby · closest to your tap first"),
       targetList(ids),
     );
@@ -852,7 +947,7 @@ function renderPanel() {
     const notes = [n.evidence + ".", n.normalization];
     if (n.id === "universe")
       notes.push(
-        "Select a star or galaxy to fly toward it, drag to pan, or scroll to travel between scales. The sky is a montage at several scales. Cosmology compares mathematical expansion histories. Other universes remain hypothetical.",
+        "Select a collection to see its objects, drag to pan or scroll to zoom. Each image represents a section of the atlas. Sizes and positions are illustrative. Cosmology compares mathematical expansion histories. Other universes remain hypothetical.",
       );
     if (n.scaleFactor)
       notes.push(
@@ -880,14 +975,45 @@ function renderPanel() {
   input.type = "search";
   input.autocomplete = "off";
   input.id = "object-query";
-  input.placeholder = "Search by name, type or catalog number";
+  input.placeholder = "Name, type or catalog number";
   input.setAttribute("aria-label", "Search objects");
   const list = make("div", "index-list");
+  const categories = [
+    ["All", null],
+    ["Planets", "worlds"],
+    ["Stars", "stars"],
+    ["Systems", "solar-neighborhood"],
+    ["Galaxies", "galaxies"],
+    ["Moons", "moons"],
+    ["Asteroids", "asteroids"],
+    ["Main belt", "belt"],
+    ["Black holes", "black-holes"],
+    ["Telescope", "fields"],
+  ];
+  const filters = make("div", "catalog-filters");
+  let ids;
+  for (const [label, id] of categories) {
+    const items =
+      id === "belt" ? belt : id ? chartFor(id).map((row) => row[0]) : null;
+    const b = make("button", "", label + (items ? " " + items.length : ""));
+    b.setAttribute("aria-pressed", String(!id));
+    b.onclick = () => {
+      ids = items;
+      for (const other of filters.children)
+        other.setAttribute("aria-pressed", String(other === b));
+      filter();
+    };
+    filters.append(b);
+  }
   const clean = (s) => s.toLowerCase().replace(/[’'\s-]/g, "");
   function filter() {
     const q = clean(input.value),
       matches = [];
-    for (const obj of objects.values()) {
+    for (const obj of ids === belt
+      ? []
+      : ids
+        ? ids.map((id) => objects.get(id))
+        : objects.values()) {
       const name = clean(displayName(obj));
       const haystack = [obj.id, obj.kind, ...obj.facts.flat()].map(clean);
       const rank =
@@ -902,10 +1028,26 @@ function renderPanel() {
                 : haystack.some((s) => s.includes(q))
                   ? 4
                   : 5;
-      if (rank < 5) matches.push({ obj, rank });
+      if (rank < 5) matches.push({ obj, rank, label: displayName(obj) });
     }
+    if (ids === belt || (!ids && q)) matches.push(...beltSearch(input.value));
     const fragment = document.createDocumentFragment();
-    for (const { obj } of matches.sort((a, b) => a.rank - b.rank)) {
+    const compare = new Intl.Collator("en", { numeric: true });
+    for (const { obj, body, label } of matches.sort(
+      (a, b) => a.rank - b.rank || compare.compare(a.label, b.label),
+    )) {
+      if (body) {
+        const item = make("button", "belt-result", label);
+        item.append(
+          make("small", "", "Main belt · " + body.a.toFixed(2) + " AU"),
+        );
+        item.onclick = () => {
+          dialog.close();
+          scene.encounters.browse(body);
+        };
+        fragment.append(item);
+        continue;
+      }
       const a = link(displayName(obj), "#" + obj.id);
       a.append(make("small", "", obj.kind));
       a.onclick = () => {
@@ -920,10 +1062,13 @@ function renderPanel() {
   }
   input.oninput = filter;
   input.onkeydown = (e) => {
-    if (e.key === "Enter") list.querySelector("a")?.click();
+    if (e.key === "Enter") {
+      e.preventDefault();
+      list.querySelector("a,button")?.click();
+    }
   };
   filter();
-  sheet.replaceChildren(title("Object index"), input, list);
+  sheet.replaceChildren(title("Object index"), input, filters, list);
 }
 $("#notes-open").onclick = () => showObject();
 $("#index-open").onclick = () => showPanel("index");

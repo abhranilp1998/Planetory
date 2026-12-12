@@ -1,0 +1,818 @@
+import sample, { elementJD } from "./belt-data.js";
+import { asteroids } from "./small-bodies.js";
+import { SOURCES } from "./astronomy.js";
+import { icon } from "./icons.js";
+
+const DAY = 86400000,
+  RAD = Math.PI / 180,
+  TAU = Math.PI * 2;
+const epochMs = (elementJD - 2440587.5) * DAY;
+const photos = new Map(asteroids.map((a) => [a.number, a]));
+const date = (ms) => new Date(ms).toISOString().slice(0, 10);
+const stamp = (ms) =>
+  new Date(ms).toISOString().slice(0, 19).replace("T", " ") + " UTC";
+const km = (n) =>
+  n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " km";
+
+// The two fixed orbital basis vectors project the ellipse into the same
+// heliocentric ecliptic axes as orbitalPosition() in astronomy.js.
+export const belt = sample.map(
+  ([number, name, a, e, i, node, peri, M, n, diameter, rotation, albedo]) => {
+    const c = Math.cos(i * RAD),
+      s = Math.sin(i * RAD);
+    const h = Math.cos(node * RAD),
+      k = Math.sin(node * RAD);
+    const u = Math.cos(peri * RAD),
+      v = Math.sin(peri * RAD);
+    const b = a * Math.sqrt(1 - e * e);
+    return {
+      number,
+      name,
+      a,
+      e,
+      i,
+      M,
+      n,
+      diameter,
+      rotation,
+      albedo,
+      period: 360 / n,
+      X: [a * (h * u - k * v * c), a * (k * u + h * v * c), a * v * s],
+      Y: [b * (-h * v - k * u * c), b * (-k * v + h * u * c), b * u * s],
+    };
+  },
+);
+
+function onEllipse({ X, Y, e }, E) {
+  const q = Math.cos(E) - e,
+    r = Math.sin(E);
+  return {
+    x: X[0] * q + Y[0] * r,
+    y: X[1] * q + Y[1] * r,
+    z: X[2] * q + Y[2] * r,
+  };
+}
+
+// Fixed osculating elements + Kepler's equation. UTC substitutes for TDB
+// at display precision. No secular drift or other bodies' perturbations.
+export function beltPosition(body, ms) {
+  const mean = ((body.M + ((ms - epochMs) / DAY) * body.n) % 360) * RAD;
+  let E = mean;
+  for (let i = 0; i < 7; i++) {
+    const change =
+      (E - body.e * Math.sin(E) - mean) / (1 - body.e * Math.cos(E));
+    E -= change;
+    if (Math.abs(change) < 1e-11) break;
+  }
+  return onEllipse(body, E);
+}
+
+function track(body) {
+  return Array.from({ length: 97 }, (_, i) => onEllipse(body, (i * TAU) / 96));
+}
+
+// Return every hit, including visually coincident objects. Candidate order
+// follows screen distance first, then front-to-back for a tie.
+export function nearbyBelt(points, x, y, tolerance) {
+  if (!(tolerance > 0)) return [];
+  const matches = [];
+  for (const p of points) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d <= tolerance * tolerance) matches.push({ p, d });
+  }
+  return matches
+    .sort((a, b) => a.d - b.d || b.p.depth - a.p.depth)
+    .map((hit) => hit.p);
+}
+
+const colors = ["#ad9276", "#dbc2a9", "#f9dec2", "#fff4d3"];
+function paintFocus(ctx, point, project) {
+  const { x, y, body } = point;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#ffcd86b0";
+  ctx.beginPath();
+  point.path ??= track(body);
+  for (const p of point.path) {
+    const q = project(p, body.a);
+    ctx.lineTo(q.x, q.y);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, TAU);
+  ctx.strokeStyle = "#ffe3b0";
+  ctx.stroke();
+  const tr = ctx.getTransform();
+  const w = ctx.canvas.width / Math.hypot(tr.a, tr.b),
+    h = ctx.canvas.height / Math.hypot(tr.c, tr.d);
+  if (x < 0 || y < 0 || x > w || y > h) return;
+  const title = (point.label ??=
+    body.number + " " + body.name + "  ·  " + km(body.diameter));
+  ctx.font = "500 12px Geist, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const width = ctx.measureText(title).width + 18;
+  const left = Math.min(w - width - 4, Math.max(4, x - width * 0.5));
+  const top = y < 42 ? y + 13 : y - 39;
+  ctx.fillStyle = "#10141dec";
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, 26, 7);
+  ctx.fill();
+  ctx.fillStyle = "#ffe1af";
+  ctx.fillText(title, left + 9, top + 13);
+}
+
+// Match both numbered designations and names in the main object index.
+export function beltSearch(query) {
+  const clean = (text) => text.toLowerCase().replace(/[()#’'\s-]/g, "");
+  const q = clean(query);
+  return belt.flatMap((body) => {
+    const name = clean(body.name),
+      number = String(body.number),
+      combined = number + name;
+    const rank =
+      !q || q === name || q === number || q === combined
+        ? 0
+        : name.startsWith(q) || combined.startsWith(q)
+          ? 1
+          : combined.includes(q)
+            ? 2
+            : 5;
+    return rank < 5
+      ? [{ body, rank, label: body.number + " " + body.name }]
+      : [];
+  });
+}
+
+export function createEncounters(onLocate) {
+  let epoch = Date.now(),
+    updated = -Infinity,
+    active = false;
+  let hover, selection, panel;
+  const records = belt.map((body) => ({
+    body,
+    // Exaggerate small diameters and compress the albedo range for readability.
+    r: 0.52 + 0.043 * Math.sqrt(body.diameter),
+    tone:
+      body.diameter > 300
+        ? 3
+        : body.albedo > 0.18
+          ? 2
+          : body.albedo > 0.08
+            ? 1
+            : 0,
+  }));
+  const groups = colors.map((_, i) => records.filter((p) => p.tone === i));
+  function show() {
+    panel ??= createPanel((body) => {
+      selection = records.find((p) => p.body === body);
+      hover = null;
+      onLocate?.(body);
+    });
+    return panel;
+  }
+  return {
+    draw(ctx, ms, project, opacity = 1, zoom = 1) {
+      epoch = ms;
+      active = opacity > 0.4;
+      if (!active) hover = null;
+      if (!(opacity > 0)) return;
+      // Only the orbit solutions are cached. Every camera frame projects
+      // all positions again, including their inclination and node.
+      if (Math.abs(ms - updated) >= 1000) {
+        for (const p of records) p.xyz = beltPosition(p.body, ms);
+        updated = ms;
+      }
+      ctx.save();
+      const size = Math.min(2.7, Math.max(0.75, Math.sqrt(zoom)));
+      ctx.globalAlpha *= opacity * 0.84;
+      for (const [index, group] of groups.entries()) {
+        ctx.fillStyle = colors[index];
+        ctx.beginPath();
+        for (const p of group) {
+          const q = project(p.xyz, p.body.a);
+          p.x = q.x;
+          p.y = q.y;
+          p.depth = q.depth || 0;
+          const radius = p.r * size;
+          ctx.moveTo(p.x + radius, p.y);
+          ctx.arc(p.x, p.y, radius, 0, TAU);
+        }
+        ctx.fill();
+      }
+      for (const p of groups[3]) {
+        ctx.strokeStyle = "#ffc37788";
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * size + 2, 0, TAU);
+        ctx.stroke();
+      }
+      if (active && (hover || selection))
+        paintFocus(ctx, hover || selection, project);
+      ctx.restore();
+    },
+    hover(x, y, threshold) {
+      hover = active && nearbyBelt(records, x, y, threshold)[0];
+      return !!hover;
+    },
+    pick(x, y, tolerance) {
+      if (!active) return false;
+      const found = nearbyBelt(records, x, y, tolerance).map((p) => p.body);
+      hover = null;
+      selection = null;
+      if (!found.length) return false;
+      show().browse(epoch, found);
+      return true;
+    },
+    browse(body) {
+      hover = null;
+      show().browse(
+        active && !onLocate ? epoch : Date.now(),
+        body ? [body] : undefined,
+        active || !!onLocate,
+      );
+    },
+    meteor(item) {
+      show().meteor(item);
+    },
+    meteors(list) {
+      show().meteors(list);
+    },
+  };
+}
+
+const NASA = "https://science.nasa.gov/";
+const METEORS = NASA + "solar-system/meteors-meteorites/";
+const parents = {
+  QUA: ["2003 EH1", "quadrantids"],
+  LYR: ["C/1861 G1 Thatcher", "lyrids"],
+  ETA: ["1P/Halley", "facts"],
+  SDA: ["96P/Machholz (suspected)", "delta-aquariids"],
+  PER: ["109P/Swift–Tuttle", "facts"],
+  ORI: ["1P/Halley", "facts"],
+  LEO: ["55P/Tempel–Tuttle", "facts"],
+  GEM: ["3200 Phaethon", "geminids"],
+  URS: ["8P/Tuttle", null],
+};
+
+function el(type, cls, text) {
+  const node = document.createElement(type);
+  if (cls) node.className = "enc-" + cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function glyph(key) {
+  const node = el("i");
+  node.innerHTML = icon(key);
+  return node;
+}
+function button(label, onClick, cls, key) {
+  const node = el("button", cls);
+  node.type = "button";
+  node.onclick = onClick;
+  if (key) node.append(glyph(key));
+  if (cls === "round") {
+    node.title = label;
+    node.setAttribute("aria-label", label);
+  } else node.append(label);
+  return node;
+}
+function link(title, href, external = true) {
+  const node = el("a", "link", title);
+  node.href = href;
+  if (external) {
+    node.target = "_blank";
+    node.rel = "noopener noreferrer";
+  }
+  node.append(glyph(external ? "external" : "forward"));
+  return node;
+}
+function facts(entries) {
+  const list = el("dl", "facts");
+  for (const [key, value] of entries) {
+    const pair = el("div");
+    pair.append(el("dt", null, key), el("dd", null, value));
+    list.append(pair);
+  }
+  return list;
+}
+function row(title, caption, metric, open) {
+  const node = button("", open, "row");
+  const label = el("span", null, title);
+  label.append(el("small", null, caption));
+  node.append(label, el("span", "metric", metric), glyph("forward"));
+  return node;
+}
+
+// An independent, uncompressed plot. Scrubbing through one complete orbit
+// leaves the shared clock unchanged. Distances remain 3D in either view.
+function chart(body, ms) {
+  const frame = el("div", "chart");
+  frame.innerHTML =
+    '<svg viewBox="-65 -65 130 130" aria-hidden="true"><polyline fill="none" stroke="#f8cc93" stroke-width="1.15"/><line stroke="#ffd1987a" stroke-dasharray="2 2"/><circle r="9" fill="#ffc56f14"/><circle r="4" fill="#ffcc82"/><circle r="4" fill="#f7faff" stroke-width="5" stroke="#b6d5f54d"/></svg>';
+  const svg = frame.firstElementChild;
+  const stats = el("div", "track");
+  const when = el("span", "unit");
+  const distance = el("strong");
+  const orbit = track(body);
+  const scale = 58 / (body.a * (1 + body.e));
+  let edge = false;
+  const xy = (p) => [p.x * scale, -(edge ? p.z : p.y) * scale];
+  const toggle = button(
+    "Side view",
+    () => {
+      edge = !edge;
+      updateView();
+    },
+    "chip",
+    "orbit",
+  );
+  const slider = el("input");
+  slider.type = "range";
+  slider.min = 0;
+  slider.max = 1000;
+  slider.value = 0;
+  slider.setAttribute("aria-label", "Preview one orbit of " + body.name);
+  function updateMarker() {
+    const time = ms + (body.period * DAY * slider.valueAsNumber) / 1000;
+    const p = beltPosition(body, time);
+    const [x, y] = xy(p);
+    const line = svg.querySelector("line"),
+      dot = svg.lastElementChild;
+    line.setAttribute("x2", x);
+    line.setAttribute("y2", y);
+    dot.setAttribute("cx", x);
+    dot.setAttribute("cy", y);
+    when.textContent = date(time);
+    distance.textContent = Math.hypot(p.x, p.y, p.z).toFixed(3) + " AU";
+    slider.setAttribute(
+      "aria-valuetext",
+      when.textContent + " · " + distance.textContent + " from the Sun",
+    );
+  }
+  function updateView() {
+    svg
+      .querySelector("polyline")
+      .setAttribute("points", orbit.map((p) => xy(p).join(",")).join(" "));
+    toggle.lastChild.textContent = edge ? "Top view" : "Side view";
+    updateMarker();
+  }
+  slider.oninput = updateMarker;
+  updateView();
+  stats.append(when, distance, el("span", null, "from the Sun"), toggle);
+  frame.append(stats, slider, el("small", null, "Drag to preview one orbit"));
+  return frame;
+}
+
+const measurements = [
+  ["diameter", "Diameter", "Smallest first", "Largest first", km],
+  [
+    "rotation",
+    "Rotation",
+    "Fastest first",
+    "Slowest first",
+    (v) => v.toFixed(2) + " h",
+  ],
+  [
+    "period",
+    "Year",
+    "Shortest first",
+    "Longest first",
+    (v) => Math.round(v) + " d",
+  ],
+  [
+    "i",
+    "Inclination",
+    "Lowest first",
+    "Highest first",
+    (v) => v.toFixed(2) + "°",
+  ],
+  [
+    "e",
+    "Eccentricity",
+    "Most circular first",
+    "Most eccentric first",
+    (v) => v.toFixed(4),
+  ],
+  [
+    "albedo",
+    "Geometric albedo",
+    "Lowest first",
+    "Highest first",
+    (v) => String(v),
+  ],
+];
+
+// Pick the most unusual of the measured values, never a synthetic score.
+// Ties share a rank. The sample skews toward larger, early discoveries.
+export function beltRanks(body) {
+  return measurements.map(([key, label, low, high, format]) => {
+    const lower = belt.filter((b) => b[key] < body[key]).length;
+    const higher = belt.filter((b) => b[key] > body[key]).length;
+    return {
+      key,
+      label,
+      order: lower < higher ? low : high,
+      value: format(body[key]),
+      rank: 1 + Math.min(lower, higher),
+      tied: lower + higher < belt.length - 1,
+    };
+  });
+}
+
+function comparison(body) {
+  const card = el("div", "compare");
+  const ranks = beltRanks(body);
+  const select = el("select");
+  select.setAttribute("aria-label", "Compare a property");
+  for (const r of ranks) select.append(el("option", null, r.label));
+  const distinctive = ranks.reduce((best, r) =>
+    r.rank < best.rank ? r : best,
+  );
+  select.selectedIndex = ranks.indexOf(distinctive);
+  const value = el("strong");
+  const summary = el("small");
+  summary.setAttribute("role", "status");
+  function refresh() {
+    const r = ranks[select.selectedIndex];
+    value.textContent = r.value;
+    summary.textContent =
+      (r.tied ? "Tied at " : "Rank ") +
+      r.rank +
+      " of " +
+      belt.length +
+      " in this sample · " +
+      r.order;
+  }
+  select.onchange = refresh;
+  refresh();
+  card.append(select, value, summary);
+  return card;
+}
+
+function asteroidDetails(body, ms, locate) {
+  const { a, e, i, period, diameter, rotation, number } = body;
+  const photo = photos.get(number);
+  const content = el("div");
+  const tags = el("div", "actions");
+  if (locate)
+    tags.append(button("Locate in belt", () => locate(body), "chip", "scope"));
+  if (photo)
+    tags.append(
+      link(
+        "View " + photo.mission + " image",
+        "./cosmos.html#" + photo.id,
+        false,
+      ),
+    );
+  const min = (a * (1 - e)).toFixed(2),
+    max = (a * (1 + e)).toFixed(2);
+  const highlight =
+    number === 1
+      ? "Dawn reached Ceres in 2015. The largest body in the main belt was the first dwarf planet visited by a spacecraft."
+      : number === 16
+        ? "Psyche is unusually rich in metal. Scientists are studying how much rock and metal make up its irregular shape."
+        : photo?.description ||
+          "Over " +
+            (period / 365.25).toFixed(2) +
+            " Earth years, " +
+            body.name +
+            " travels as close as " +
+            min +
+            " AU to the Sun and as far as " +
+            max +
+            " AU.";
+  content.append(
+    tags,
+    el("p", null, highlight),
+    chart(body, ms),
+    comparison(body),
+    facts([
+      ["Effective diameter", km(diameter)],
+      [
+        "Rotation period",
+        rotation.toLocaleString("en-US", { maximumFractionDigits: 3 }) + " h",
+      ],
+      ["Orbital period", Math.round(period).toLocaleString("en-US") + " days"],
+      ["Semimajor axis", a.toFixed(3) + " AU"],
+      ["Inclination", i.toFixed(2) + "°"],
+      ["Eccentricity", e.toFixed(4)],
+    ]),
+    el(
+      "p",
+      "foot",
+      "Two-body estimate from JPL elements dated " +
+        date(epochMs) +
+        " (TDB). Planetary perturbations accumulate over time. Map distances are compressed and markers enlarged.",
+    ),
+    link(
+      "JPL · " + number + " " + body.name,
+      "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" + number,
+    ),
+  );
+  if (number === 1)
+    content.append(link("NASA · Ceres", NASA + "dwarf-planets/ceres/facts/"));
+  else if (number === 16)
+    content.append(
+      link("NASA · Psyche", NASA + "solar-system/asteroids/16-psyche/"),
+    );
+  else if (photo) content.append(link("NASA · " + body.name, photo.source));
+  return content;
+}
+
+function meteorDetails({ shower, epoch, life, dx, dy }) {
+  const content = el("div");
+  const art = el("div", "trail");
+  const angle =
+    Number.isFinite(dx) && Number.isFinite(dy) ? Math.atan2(dy, dx) : -0.55;
+  art.style.setProperty("--angle", angle + "rad");
+  art.style.setProperty("--flight-time", life + "ms");
+  art.append(el("span"));
+  const data = [
+    ["Atlas time", stamp(epoch)],
+    ["Trail animation", (life / 1000).toFixed(2) + " s"],
+  ];
+  const parent = parents[shower?.code];
+  content.append(
+    art,
+    el(
+      "p",
+      null,
+      shower
+        ? "Trace the streaks back across the sky and they appear to meet in " +
+            shower.radiant +
+            ". Earth is passing through a stream of debris."
+        : "A meteoroid produces a bright streak as it enters the atmosphere. A fragment that reaches the ground is called a meteorite.",
+    ),
+  );
+  if (shower) {
+    data.push(
+      ["Shower speed", shower.speedKmS + " km/s"],
+      ["Radiant at peak", shower.radiant],
+      ["Right ascension", shower.ra + "°"],
+      ["Declination", (shower.dec >= 0 ? "+" : "") + shower.dec + "°"],
+    );
+    if (parent) data.push(["Associated body", parent[0]]);
+  }
+  content.append(
+    facts(data),
+    el(
+      "p",
+      "foot",
+      "The atlas simulates each meteor. Trail lengths, timings and numbers belong to this animation. " +
+        (shower
+          ? "The shower data describe typical conditions near the peak."
+          : "This sporadic meteor has no assigned parent."),
+    ),
+  );
+  if (shower)
+    content.append(link("American Meteor Society · Showers", SOURCES.showers));
+  if (parent && !parent[1])
+    content.append(
+      link(
+        "AMS · Meteor shower calendar",
+        "https://www.amsmeteors.org/calendar/",
+      ),
+    );
+  else
+    content.append(
+      link(
+        "NASA · " +
+          (parent?.[1] && parent[1] !== "facts" ? shower.name : "Meteors"),
+        METEORS + (parent?.[1] || "facts") + "/",
+      ),
+    );
+  return content;
+}
+
+function createPanel(onLocate) {
+  const dialog = el("dialog", "dialog");
+  dialog.setAttribute("aria-labelledby", "enc-heading");
+  const toolbar = el("div", "toolbar");
+  const heading = el("h2");
+  heading.id = "enc-heading";
+  heading.tabIndex = -1;
+  const caption = el("span", "unit");
+  const title = el("div");
+  title.append(caption, heading);
+  const back = button("Back to results", null, "round", "back");
+  const close = button("Close inspector", dismiss, "round", "close");
+  toolbar.append(back, title, close);
+  const main = el("div", "view");
+  dialog.append(toolbar, main);
+  document.body.append(dialog);
+  function dismiss() {
+    if (!dialog.open || dialog.classList.contains("enc-out")) return;
+    dialog.classList.add("enc-out");
+    const finish = () => dialog.close();
+    const leaving = dialog
+      .getAnimations()
+      .find((a) => a.animationName === "enc-out");
+    if (leaving) leaving.finished.then(finish, finish);
+    else finish();
+  }
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    dismiss();
+  };
+  dialog.onclose = () => {
+    dialog.classList.remove("enc-out");
+    back.onclick = null;
+    main.replaceChildren();
+  };
+  dialog.onclick = (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    )
+      dismiss();
+  };
+  window.addEventListener("hashchange", dismiss);
+  function show(kicker, label, content, goBack) {
+    caption.textContent = kicker;
+    heading.textContent = label;
+    back.hidden = !goBack;
+    back.onclick = goBack || null;
+    main.replaceChildren(content);
+    if (!dialog.open) dialog.showModal();
+    main.scrollTop = 0;
+    heading.focus({ preventScroll: true });
+  }
+  // Keep the previous list, query, focus and scroll offset intact on Back.
+  function returnToList() {
+    const top = main.scrollTop,
+      focus = document.activeElement,
+      previous = main.firstElementChild;
+    const kicker = caption.textContent,
+      label = heading.textContent;
+    return () => {
+      show(kicker, label, previous);
+      main.scrollTop = top;
+      if (previous.contains(focus)) focus.focus({ preventScroll: true });
+    };
+  }
+  function browse(ms, nearby, visible = true) {
+    const list = el("div");
+    const form = el("div", "filter");
+    const search = el("input");
+    search.type = "search";
+    search.placeholder = "Search by name or number";
+    search.setAttribute("aria-label", "Search the main belt");
+    const count = el("small");
+    count.setAttribute("role", "status");
+    const sort = el("select");
+    sort.setAttribute("aria-label", "Sort belt objects");
+    for (const text of [
+      nearby ? "Closest first" : "Number",
+      "Largest",
+      "Shortest year",
+      "Highest tilt",
+    ]) {
+      sort.append(el("option", null, text));
+    }
+    form.append(search, count, sort);
+    const all = button(
+      "All " + belt.length + " objects",
+      () => browse(ms, undefined, visible),
+      "chip",
+      "search",
+    );
+    const results = el("div", "results");
+    const more = button("Show more", () => renderRows(true), "chip", "plus");
+    let items = [],
+      shown = 0;
+    const locate = visible
+      ? (body) => {
+          onLocate(body);
+          dismiss();
+        }
+      : null;
+    function open(body, goBack) {
+      show(
+        numberLabel(body),
+        body.name,
+        asteroidDetails(body, ms, locate),
+        goBack,
+      );
+    }
+    function numberLabel(body) {
+      return (
+        (body.number === 1 ? "Dwarf planet" : "Main belt") + " · " + body.number
+      );
+    }
+    function renderRows(continueList = false) {
+      const next = items.slice(shown, shown + 32);
+      for (const body of next) {
+        const marker =
+          sort.selectedIndex === 2
+            ? Math.round(body.period) + " d"
+            : sort.selectedIndex === 3
+              ? body.i.toFixed(2) + "°"
+              : km(body.diameter);
+        const node = row(
+          body.number + " " + body.name,
+          body.a.toFixed(2) +
+            " AU · " +
+            (body.period / 365.25).toFixed(2) +
+            " yr",
+          marker,
+          () => open(body, returnToList()),
+        );
+        results.append(node);
+        if (continueList && body === next[0]) node.focus();
+      }
+      shown += next.length;
+      more.hidden = shown >= items.length;
+    }
+    function refresh() {
+      const query = search.value.trim().toLowerCase();
+      items = (nearby || belt).filter((b) =>
+        (b.number + " " + b.name).toLowerCase().includes(query),
+      );
+      if (sort.selectedIndex === 1)
+        items.sort((a, b) => b.diameter - a.diameter);
+      if (sort.selectedIndex === 2) items.sort((a, b) => a.period - b.period);
+      if (sort.selectedIndex === 3) items.sort((a, b) => b.i - a.i);
+      count.textContent =
+        items.length + " " + (items.length === 1 ? "match" : "matches");
+      shown = 0;
+      results.replaceChildren();
+      renderRows();
+      if (!shown)
+        results.append(
+          el("p", null, "No match in this sample. Try another name or number."),
+        );
+      main.scrollTop = 0;
+    }
+    sort.onchange = refresh;
+    search.oninput = refresh;
+    search.onkeydown = (e) => {
+      if (e.key === "Enter" && items.length) {
+        e.preventDefault();
+        open(items[0], returnToList());
+      }
+    };
+    if (nearby?.length === 1) {
+      open(nearby[0], () => browse(ms, undefined, visible));
+      return;
+    }
+    list.append(form);
+    if (nearby) list.append(all);
+    else
+      list.append(
+        el(
+          "p",
+          null,
+          "Between Mars and Jupiter, each dot marks a cataloged body. Explore " +
+            belt.length +
+            " numbered objects from JPL. Markers are enlarged and map distances are compressed.",
+        ),
+      );
+    list.append(
+      results,
+      more,
+      link(
+        "NASA · The main asteroid belt",
+        NASA + "solar-system/asteroids/facts/",
+      ),
+    );
+    show("Solar system", nearby ? "Near your tap" : "Main asteroid belt", list);
+    refresh();
+  }
+  function meteor(item, goBack) {
+    show(
+      "Simulated meteor · " + item.number,
+      item.shower?.name || "Sporadic meteor",
+      meteorDetails(item),
+      goBack,
+    );
+  }
+  function meteors(list) {
+    const content = el("div");
+    content.append(
+      el(
+        "p",
+        null,
+        list.length
+          ? "Choose a simulated trail to inspect its timing and origin. Newest first."
+          : "No trails yet. Return to the sky to watch for a meteor.",
+      ),
+    );
+    for (const m of [...list].sort((a, b) => b.number - a.number)) {
+      content.append(
+        row(
+          "Trail " + m.number,
+          m.shower?.name || "Sporadic meteor",
+          stamp(m.epoch).slice(11),
+          () => meteor(m, returnToList()),
+        ),
+      );
+    }
+    content.append(link("NASA · Meteors and meteorites", METEORS + "facts/"));
+    show("Earth · Simulation", "Meteor trails", content);
+  }
+  return { browse, meteor, meteors };
+}

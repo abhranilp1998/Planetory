@@ -1,0 +1,414 @@
+dialog.enc-dialog {
+  --warm: var(--gold, var(--accent));
+  --rule: 1px solid #c7d8ee26;
+  --inset: clamp(14px, 5vw, 24px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  max-width: none;
+  width: min(454px, 100vw - 20px);
+  max-height: min(780px, 100dvh - 24px);
+  overflow: hidden;
+  border: 1px solid #cadbf334;
+  border-radius: 18px;
+  background: linear-gradient(142deg, #161f2c, #0a1019 46%, #090e15);
+  color: var(--ink);
+  box-shadow: 0 26px 120px #000a;
+  font:
+    400 15px/1.48 Geist,
+    system-ui,
+    sans-serif;
+}
+dialog.enc-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: enc-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.enc-dialog::backdrop {
+  background: #00040aa6;
+  backdrop-filter: blur(5px);
+  animation: enc-fade 0.22s both;
+}
+dialog.enc-dialog.enc-out {
+  animation: enc-out 0.16s ease-in both;
+}
+dialog.enc-dialog.enc-out::backdrop {
+  animation: enc-fade 0.16s reverse both;
+}
+@keyframes enc-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes enc-out {
+  to {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+}
+@keyframes enc-fade {
+  from {
+    opacity: 0;
+  }
+}
+.enc-dialog .enc-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: var(--rule);
+  padding: 16px var(--inset);
+  flex: none;
+}
+.enc-toolbar div {
+  flex: 1;
+  min-width: 0;
+}
+.enc-dialog h2 {
+  margin: 4px 0 0;
+  font:
+    520 clamp(23px, 6.5vw, 32px) / 1.04 Geist,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.observatory ~ .enc-dialog h2 {
+  font:
+    400 clamp(27px, 8vw, 36px) / 1.04 Instrument,
+    Georgia,
+    serif;
+  letter-spacing: -0.018em;
+}
+.enc-unit {
+  color: var(--warm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font:
+    500 11px/1.22 ui-monospace,
+    Menlo,
+    monospace;
+}
+.enc-dialog :is(button, a, i) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  text-decoration: none;
+}
+.enc-dialog i,
+.enc-dialog i svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.enc-dialog .enc-round i,
+.enc-dialog .enc-round i svg {
+  width: 18px;
+  height: 18px;
+}
+.enc-dialog button {
+  justify-content: center;
+  transition:
+    color 0.17s,
+    background 0.17s;
+}
+.enc-dialog :is(button, input, select, a):focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: -2px;
+}
+.enc-dialog .enc-round {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  color: #c6cfdd;
+  border-radius: 50%;
+  border: var(--rule);
+}
+.enc-view {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7c8a9c55 transparent;
+  padding: 0 var(--inset) 15px;
+}
+.enc-view > div {
+  animation: enc-fade 0.22s both;
+}
+.enc-dialog p {
+  margin: 12px 0;
+  color: #c5cdd9;
+  font-size: 14px;
+  line-height: 1.48;
+}
+.enc-dialog .enc-foot {
+  font-size: 12px;
+  color: #a9b4c4;
+}
+.enc-dialog .enc-link {
+  font-size: 13px;
+  min-height: 41px;
+  color: var(--warm);
+  margin-right: 12px;
+}
+.enc-dialog .enc-link:hover {
+  color: white;
+}
+.enc-link svg {
+  width: 15px;
+  height: 15px;
+}
+.enc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 14px;
+}
+.enc-dialog .enc-chip {
+  min-height: 40px;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid #ffcc894d;
+  background: #ffc0720a;
+  color: #ffcf90;
+  border-radius: 24px;
+}
+.enc-dialog button:is(:hover, :focus-visible) {
+  background: #fed39412;
+  color: #ffdea9;
+}
+.enc-dialog .enc-filter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 1px 9px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #101721;
+}
+.enc-filter :is(input, select) {
+  border: var(--rule);
+  font: inherit;
+  background: #0a0f17;
+  color: var(--ink);
+  padding: 0 12px;
+  border-radius: 10px;
+  max-width: 100%;
+}
+.enc-filter input {
+  grid-column: 1/-1;
+  min-width: 0;
+  min-height: 43px;
+  width: 100%;
+  font-size: 16px;
+}
+.enc-filter select {
+  min-height: 34px;
+  font-size: 13px;
+}
+.enc-dialog small {
+  display: block;
+  color: #a6b2c3;
+  font-size: 12px;
+}
+.enc-dialog .enc-row {
+  width: 100%;
+  gap: 10px;
+  justify-content: space-between;
+  border-top: var(--rule);
+  text-align: left;
+  min-height: 58px;
+  padding: 7px 4px;
+  overflow-wrap: anywhere;
+}
+.enc-row .enc-metric {
+  white-space: nowrap;
+  margin-left: auto;
+  color: #e5e9f0;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.enc-row i {
+  color: var(--warm);
+}
+.enc-dialog .enc-results {
+  margin: 12px 0;
+}
+.enc-results + .enc-chip {
+  display: flex;
+  margin: 0 auto;
+}
+.enc-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 12px;
+  background:
+    radial-gradient(circle at 25% 39%, #69472a33, transparent 46%), #040a12;
+  border-radius: 14px;
+  border: var(--rule);
+  align-items: center;
+}
+.enc-chart > svg {
+  width: 100%;
+  height: auto;
+  max-height: 144px;
+}
+.enc-track {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 12px;
+  color: #bdc9d5;
+}
+.enc-track strong {
+  font-size: clamp(18px, 5vw, 22px);
+  font-weight: 510;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.enc-track .enc-chip {
+  margin-top: 9px;
+  min-height: 35px;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+.enc-chart input {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  accent-color: var(--warm);
+  cursor: ew-resize;
+  margin: 0;
+}
+.enc-chart small {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.enc-dialog .enc-facts {
+  margin: 15px 0;
+}
+.enc-facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: var(--rule);
+  padding: 8px 0;
+  font-size: 14px;
+}
+.enc-facts dt {
+  color: #b9c6d5;
+}
+.enc-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.enc-trail {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  height: 112px;
+  margin-top: 16px;
+  overflow: hidden;
+  border: var(--rule);
+  background:
+    radial-gradient(ellipse at 50% 50%, #25384f, transparent 60%), #060b14;
+}
+.enc-trail span {
+  width: 92px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #c6ecff);
+  rotate: var(--angle);
+  animation: enc-flight var(--flight-time) cubic-bezier(0.23, 0.54, 0.31, 1)
+    both;
+}
+.enc-trail span::after {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  margin: -2px 0 0 auto;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 7px 2px #c6ecff,
+    0 0 24px 4px #9cd4ff;
+}
+@keyframes enc-flight {
+  from {
+    opacity: 0;
+    transform: translateX(-105px);
+  }
+}
+@media (max-height: 490px) {
+  .enc-dialog .enc-toolbar {
+    padding-block: 9px;
+  }
+  .enc-dialog .enc-toolbar h2 {
+    font-size: 23px;
+  }
+  .enc-dialog .enc-filter {
+    display: flex;
+    padding: 6px 0;
+  }
+  .enc-dialog .enc-filter small {
+    display: none;
+  }
+  .enc-dialog .enc-filter select {
+    flex: none;
+  }
+  .enc-chart > svg {
+    max-height: 112px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.enc-dialog[open],
+  dialog.enc-dialog[open]::backdrop,
+  .enc-view > div,
+  .enc-trail span {
+    animation: none;
+  }
+}
+
+.enc-compare {
+  background: #f8bb7409;
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  border: var(--rule);
+  border-radius: 12px;
+}
+.enc-compare select {
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 8px;
+  min-height: 37px;
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid #ffdb9e50;
+  background: #0a0f17;
+  color: var(--ink);
+  padding: 0 10px;
+}
+.enc-compare strong {
+  color: var(--warm);
+  font-weight: 500;
+}
+.enc-compare small {
+  grid-column: 1/-1;
+  color: #c8ced6;
+}

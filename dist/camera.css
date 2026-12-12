@@ -1,0 +1,386 @@
+/* Interactive camera layers stay below the text and toolbar. */
+#foreground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene.aiming,
+.scene.aiming .hit {
+  cursor: crosshair;
+}
+.hit.star-hit {
+  cursor: pointer;
+}
+.body-tag[data-planet] {
+  z-index: 6;
+  pointer-events: auto;
+  touch-action: none;
+}
+.hit.star-hit[data-highlighted] {
+  box-shadow:
+    0 0 0 1px #fcdb9696,
+    0 0 14px #e6ab556a;
+}
+.body-tag.satellite-label {
+  color: #ffeac9;
+  background: #04081390;
+  padding: 0 4px;
+  border-radius: 3px;
+  letter-spacing: 0.03em;
+}
+.body-tag.satellite-label.behind {
+  border: 1px dashed #b9c0ce77;
+  color: #c4cddb;
+}
+.brand::after {
+  content: "Earth · Local region";
+}
+#camera-value {
+  position: absolute;
+  right: calc(100% + 9px);
+  top: 50%;
+  transform: translateY(-50%);
+  font: 11px var(--mono);
+  color: #ffce92;
+  background: #09101be6;
+  border: 1px solid #cbac7744;
+  border-radius: 8px;
+  padding: 5px 8px;
+  pointer-events: none;
+}
+#camera-value[hidden],
+#neighbors[hidden],
+#trails[hidden] {
+  display: none;
+}
+#neighbors {
+  color: #ffdcad;
+}
+.map-mode #angle {
+  top: 16px;
+}
+#sky-stage .pin-count {
+  color: #f4bf83;
+  font-size: 0.92em;
+  font-family: var(--mono, monospace);
+  margin-left: 6px;
+}
+@media (max-width: 1040px) {
+  .interaction-guide b,
+  .interaction-guide span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .map-mode #angle {
+    top: 49px;
+  }
+  #sky-stage .object-actions:has(#neighbors:not([hidden])) {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #sky-stage .object-actions:has(#neighbors:not([hidden])) > * {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  #sky-stage .object-actions:has(#neighbors:not([hidden])) i {
+    display: none;
+  }
+  .scene .hero-actions:has(#companions:not([hidden])) {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .scene .hero-actions:has(#companions:not([hidden])) .action {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .scene .hero-actions:has(#companions:not([hidden])) i {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .scene-footer:has(#trails:not([hidden])) .interaction-guide {
+    display: none;
+  }
+  .scene-footer:has(#trails:not([hidden])) {
+    justify-content: flex-end;
+  }
+  .map-mode #camera-value {
+    top: calc(100% + 16px);
+    right: 100px;
+  }
+  .body-tag.satellite-label {
+    font-size: 11px;
+  }
+}
+@media (max-width: 369px) {
+  .scene .hero-actions:has(#companions:not([hidden])) .action {
+    padding-inline: 6px;
+    font-size: 11.5px;
+  }
+  #sky-stage .object-actions:has(#neighbors:not([hidden])) > * {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+}
+@media (min-width: 550px) and (max-height: 559px) {
+  .map-mode #angle {
+    top: 4px;
+  }
+  #sky-stage[data-chart] .object-actions:has(#neighbors:not([hidden])) > * {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  #sky-stage[data-chart] .object-actions:has(#neighbors:not([hidden])) i {
+    display: none;
+  }
+}
+@media (max-width: 979px), (max-height: 619px) {
+  #sky-stage .pin-count {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .scene:not(.map-mode):not(.library-mode) .view-tools {
+    top: max(99px, 17%);
+    right: 10px;
+  }
+  .scene:not(.map-mode) .view-tools button {
+    min-height: 32px;
+    height: 32px;
+    min-width: 34px;
+  }
+  .scene.map-mode .locator #view-crumb {
+    display: none;
+  }
+}
+@media (max-width: 540px) and (max-height: 660px) {
+  .scene:not(.map-mode):not(.library-mode) .view-tools {
+    grid-auto-flow: column;
+    top: 5px;
+    transform: none;
+    right: 12px;
+  }
+  .scene:not(.map-mode) .view-tools button + button {
+    border-left: 1px solid #ffffff19;
+    border-top: 0;
+  }
+  .scene:not(.map-mode) #angle {
+    top: 44px;
+    right: 12px;
+  }
+  .scene .locator #view-crumb {
+    display: none;
+  }
+  .scene .locator em {
+    display: none;
+  }
+}
+
+.scene .view-tools {
+  overflow: visible;
+  z-index: 8;
+}
+.scene .view-tools button {
+  border-radius: inherit;
+}
+.scene .body-tag.beyond {
+  background: #131721eb;
+  border: 1px solid #ddb77788;
+}
+.scene .body-tag.beyond::after {
+  content: "↗";
+  color: #ffc88f;
+}
+.scene .view-tools #camera-value {
+  white-space: nowrap;
+}
+.catalog-filters {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.catalog-filters button {
+  border: 1px solid #c9cfd02e;
+  border-radius: 24px;
+  padding: 7px 11px;
+  color: #c0ccdd;
+  font-size: 12px;
+}
+.catalog-filters button[aria-pressed="true"],
+.catalog-filters button:hover {
+  border-color: #ffd69a80;
+  color: #ffdbac;
+  background: #ffc5701a;
+}
+#feature-guide {
+  position: absolute;
+  z-index: 7;
+  left: var(--edge);
+  bottom: 26px;
+  width: min(360px, 34vw);
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(125deg, #111b2bed, #06090ef0);
+  border: 1px solid #dfecff35;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 16px 38px #02060c66;
+  animation: guide-in 0.27s ease-out;
+}
+.guide-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+.guide-head button {
+  display: grid;
+  place-content: center;
+  min-height: 48px;
+  text-align: center;
+  transition: color 0.2s;
+}
+.guide-head button:hover {
+  color: var(--accent);
+}
+.guide-head svg {
+  width: 16px;
+  height: 16px;
+}
+#guide-open {
+  padding: 10px 0;
+  gap: 4px;
+}
+#guide-open span {
+  font: 10px var(--mono, monospace);
+  letter-spacing: 0.088em;
+  text-transform: uppercase;
+  color: #ffd597;
+}
+#guide-name {
+  font-size: 15px;
+  font-weight: 540;
+}
+#guide-body {
+  margin: 0 16px;
+  padding: 12px 0 14px;
+  border-top: 1px solid #e0e7ff26;
+}
+#guide-body p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #ecedf2;
+}
+#guide-body a {
+  font-size: 12px;
+  color: #ffd59e;
+}
+#guide-body a::after {
+  content: " ↗";
+}
+@keyframes guide-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@media (max-width: 980px) and (min-height: 551px), (max-width: 549px) {
+  #feature-guide {
+    bottom: 82px;
+    left: 50%;
+    translate: -50% 0;
+    width: min(390px, 92vw);
+  }
+  #guide-body {
+    padding: 7px 0 11px;
+  }
+  #guide-body p {
+    font-size: 13px;
+    line-height: 1.36;
+  }
+}
+@media (min-width: 550px) and (max-height: 550px) {
+  #feature-guide {
+    bottom: 12px;
+    left: 12px;
+    width: min(36vw, 300px);
+  }
+  .guide-head {
+    grid-template-columns: 34px 1fr 34px;
+  }
+  #guide-name {
+    font-size: 13px;
+  }
+  #guide-open span {
+    font-size: 9px;
+  }
+  #guide-body {
+    margin: 0 10px;
+    padding: 6px 0 10px;
+  }
+  #guide-body p,
+  #guide-body a {
+    font-size: 12px;
+    line-height: 1.25;
+    margin-bottom: 4px;
+  }
+  .inspecting #image-tools {
+    bottom: 13px;
+    left: 68%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #feature-guide {
+    animation: none;
+  }
+}
+
+/* A focused hit target must never scroll a projected canvas inside its
+   coordinate system. Library and article panels scroll independently. */
+.scene {
+  overflow: clip;
+}
+.scene #angle {
+  z-index: 8;
+}
+@media (min-width: 761px) {
+  .scene.profile-mode .view-tools {
+    top: max(132px, 22%);
+  }
+}
+@container (max-height: 450px) {
+  .scene.profile-mode .view-tools {
+    top: 16px;
+    right: calc(var(--gutter) + 132px);
+    transform: none;
+    grid-auto-flow: column;
+  }
+  .scene.profile-mode .view-tools button + button {
+    border-left: 1px solid #ffffff19;
+    border-top: 0;
+  }
+  .scene.profile-mode #camera-value {
+    top: calc(100% + 18px);
+    right: 0;
+  }
+}
+.index-list .belt-result {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 5px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.94rem;
+  text-align: left;
+}
+.index-list .belt-result:hover,
+.index-list .belt-result:focus-visible {
+  color: var(--accent);
+  outline-offset: -2px;
+}

@@ -267,5 +267,61 @@ export const stars = [
     starType: "binary",
     companion: { color: "#b9d6ff", ratio: 0.34 },
   },
+  {
+    id: "sirius-b",
+    name: "Sirius B",
+    kind: "White dwarf",
+    companionOf: "sirius",
+    description:
+      "A core smaller than Earth moves around brilliant Sirius A. Hubble separated their light to study this hot stellar remnant.",
+    facts: [
+      ["Distance from Earth", "≈8.6 light-years"],
+      ["Binary period", "≈50 years"],
+      ["Companion", "Sirius A"],
+      ["Constellation", "Canis Major"],
+    ],
+    source:
+      "https://science.nasa.gov/asset/hubble/the-dog-star-sirius-and-its-tiny-companion/",
+    sourceLabel: "NASA / Hubble · Sirius B",
+    color: "#c9e5ff",
+    starType: "dwarf",
+  },
+  {
+    id: "antares-b",
+    name: "Antares B",
+    kind: "Blue companion star",
+    companionOf: "antares",
+    description:
+      "The red supergiant Antares sheds gas into space. Light from this blue companion makes some of that gas glow.",
+    facts: [
+      ["Distance from Earth", "≈550 light-years"],
+      ["Companion", "Antares A"],
+      ["Constellation", "Scorpius"],
+    ],
+    source:
+      "https://science.nasa.gov/image-article/apod-2012-april-17-antares-and-clouds/",
+    sourceLabel: "NASA · Antares and its clouds",
+    color: "#a9d6ff",
+    starType: "star",
+  },
+  {
+    id: "eta-carinae-b",
+    name: "Eta Carinae secondary",
+    kind: "Massive companion star",
+    companionOf: "eta-carinae",
+    description:
+      "Every five and a half years the two stars of Eta Carinae swing close together. The secondary’s fast wind cuts into the denser outflow from the primary.",
+    facts: [
+      ["Distance from Earth", "≈7,500 light-years"],
+      ["Estimated mass", "≈30 solar masses"],
+      ["Binary period", "≈5.5 years"],
+      ["Constellation", "Carina"],
+    ],
+    source:
+      "https://science.nasa.gov/3d-resources/eta-carinae-homunculus-nebula-low-mass-loss-rate/",
+    sourceLabel: "NASA · Eta Carinae binary model",
+    color: "#b9d6ff",
+    starType: "star",
+  },
   ...brightStars,
 ];
