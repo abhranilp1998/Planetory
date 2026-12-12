@@ -1,0 +1,24 @@
+html {
+  background: #080c13;
+  color: #e8edf5;
+  font:
+    17px/1.65 ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+main {
+  width: min(35rem, calc(100% - 3rem));
+  margin: clamp(3rem, 12vh, 9rem) auto;
+}
+h1 {
+  font-size: clamp(2.2rem, 8vw, 4rem);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+p {
+  color: #bdc6d4;
+}
+a {
+  color: #a8deeb;
+  text-underline-offset: 0.25em;
+}

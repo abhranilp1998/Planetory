@@ -7,5 +7,11 @@
 node_modules/
 coverage/
 __pycache__/
+.openai/
+.codex/
+*.pem
+*.key
+*.p12
+*.pfx
 
 # dist/ contains the source and assets that run the atlas.

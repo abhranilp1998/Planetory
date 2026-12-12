@@ -1770,6 +1770,10 @@ dialog a {
 #system-crumb:hover {
   color: var(--gold);
 }
+#orbital-data > .data-label {
+  color: var(--gold);
+  margin-bottom: 13px;
+}
 #orbital-data {
   display: block;
   padding: 0;

@@ -671,16 +671,9 @@ export class Scene {
     el.classList.toggle("ringed-target", body.id === "saturn" && r >= 15);
     const area = Math.max(15, r);
     el.hidden = false;
-    el.style.cssText =
-      "left:" +
-      (x - area) +
-      "px;top:" +
-      (y - area) +
-      "px;width:" +
-      area * 2 +
-      "px;height:" +
-      area * 2 +
-      "px";
+    el.style.left = x - area + "px";
+    el.style.top = y - area + "px";
+    el.style.width = el.style.height = area * 2 + "px";
   }
   frame(now) {
     requestAnimationFrame((stamp) => this.frame(stamp));

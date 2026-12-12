@@ -400,7 +400,7 @@ function renderUI(v) {
     $("#hero-copy").removeAttribute("title");
     if (!local) {
       $("#profile-extra").innerHTML =
-        '<button id="orbital-data" aria-label="More orbital data"><span class="data-label" style="color:var(--gold);margin-bottom:13px">Orbital data ↗</span>' +
+        '<button id="orbital-data" aria-label="More orbital data"><span class="data-label">Orbital data ↗</span>' +
         fact("Semimajor axis", fmt(body.distanceAU, 4) + " AU") +
         (exo
           ? fact("Radius", fmt(body.radiusEarth, 3) + " Earth radii")
@@ -434,9 +434,7 @@ function drawDock(system, selected) {
   $("#planet-list").innerHTML = system.planets
     .map((p, i) => {
       const image = p.letter
-        ? '<span class="exo-thumb" style="--planet-color:' +
-          p.color +
-          '"></span>'
+        ? '<span class="exo-thumb"></span>'
         : '<img src="./assets/textures/thumbs/' +
           p.id +
           '.webp" width="52" height="52" alt="">';
@@ -461,6 +459,9 @@ function drawDock(system, selected) {
       );
     })
     .join("");
+  $("#planet-list").querySelectorAll(".exo-thumb").forEach((thumb, index) => {
+    thumb.style.setProperty("--planet-color", system.planets[index].color);
+  });
   highlightPlanet();
 }
 function systemArt(system) {

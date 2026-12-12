@@ -1,0 +1,46 @@
+// An import map is inline script content. Allow its exact bytes without
+// enabling arbitrary inline JavaScript or requiring a per-request nonce.
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { SOLAR_WIND_FEED } from "../dist/observations.js";
+
+for (const file of [
+  "index.html",
+  "cosmos.html",
+  "assets/textures/credits.html",
+]) {
+  const url = new URL("../dist/" + file, import.meta.url);
+  const source = readFileSync(url, "utf8").replaceAll("\r\n", "\n");
+  const map = source.match(
+    /<script type="importmap">([\s\S]*?)<\/script>/,
+  )?.[1];
+  const hash = map && createHash("sha256").update(map).digest("base64");
+  const directives = [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "object-src 'none'",
+    hash ? `script-src 'self' 'sha256-${hash}'` : "script-src 'none'",
+    "style-src 'self'",
+    "img-src 'self'",
+    "font-src 'self'",
+    "connect-src " + (file === "cosmos.html" ? SOLAR_WIND_FEED : "'none'"),
+  ];
+  const clean = source.replace(
+    /^ +<meta (?:http-equiv="Content-Security-Policy"|name="referrer") [^>]*>\n/gm,
+    "",
+  );
+  const page = clean.replace(
+    /^( +)<meta charset="utf-8"[^>]*>/m,
+    (line, indent) =>
+      [
+        line,
+        indent + '<meta name="referrer" content="no-referrer" />',
+        indent +
+          '<meta http-equiv="Content-Security-Policy" content="' +
+          directives.join("; ") +
+          '" />',
+      ].join("\n"),
+  );
+  if (source !== page) writeFileSync(url, page);
+}

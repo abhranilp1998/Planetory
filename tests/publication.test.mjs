@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve, dirname, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../dist/", import.meta.url));
+function* files(dir) {
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, item.name);
+    assert.ok(!item.name.startsWith(".") && !item.isSymbolicLink(), path);
+    if (item.isDirectory()) yield* files(path);
+    else {
+      assert.ok(item.isFile() && statSync(path).nlink === 1, path);
+      yield path;
+    }
+  }
+}
+
+test("Pages receives only site files, with no hidden paths or links", () => {
+  const html = [];
+  for (const path of files(root)) {
+    assert.match(path, /\.(?:css|html|js|jpg|svg|txt|webp|woff2)$/);
+    if (path.endsWith(".html")) html.push(relative(root, path));
+  }
+  assert.deepEqual(html.sort(), [
+    "assets/textures/credits.html",
+    "cosmos.html",
+    "index.html",
+  ]);
+});
+
+test("Each page enforces local code and styling, exact import maps and limited connections", () => {
+  for (const file of [
+    "index.html",
+    "cosmos.html",
+    "assets/textures/credits.html",
+  ]) {
+    const html = readFileSync(join(root, file), "utf8").replaceAll(
+      "\r\n",
+      "\n",
+    );
+    const policy = html.match(
+      /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/,
+    )?.[1];
+    assert.ok(policy, file);
+    const parts = policy.split("; ");
+    for (const rule of [
+      "default-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "object-src 'none'",
+      "style-src 'self'",
+      "img-src 'self'",
+      "font-src 'self'",
+    ]) {
+      assert.ok(parts.includes(rule), file + " missing " + rule);
+    }
+    assert.ok(
+      parts.includes(
+        file === "cosmos.html"
+          ? "connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json"
+          : "connect-src 'none'",
+      ),
+    );
+    assert.doesNotMatch(policy, /unsafe-|\*/);
+    assert.match(html, /name="referrer" content="no-referrer"/);
+    const map = html.match(
+      /<script type="importmap">([\s\S]*?)<\/script>/,
+    )?.[1];
+    if (file.endsWith("credits.html")) {
+      assert.ok(parts.includes("script-src 'none'"));
+      assert.doesNotMatch(html, /<script\b/i);
+    } else {
+      assert.ok(map);
+      const hash = createHash("sha256").update(map).digest("base64");
+      assert.ok(
+        parts.includes(`script-src 'self' 'sha256-${hash}'`),
+        "Run node scripts/update-policy.mjs",
+      );
+      for (const value of Object.values(JSON.parse(map).imports)) {
+        assert.match(value, /^\.\/[\w-]+\.js\?v=[\w-]+$/);
+        assert.ok(statSync(join(root, value.split("?")[0])).isFile());
+      }
+    }
+    for (const [, path] of html.matchAll(
+      /<(?:link|script)\b[^>]*?(?:href|src)="([^"]+)"/g,
+    )) {
+      assert.ok(path.startsWith("./"), path);
+      const asset = resolve(root, dirname(file), path.split("?")[0]);
+      assert.ok(asset.startsWith(root) && statSync(asset).isFile(), path);
+    }
+  }
+});

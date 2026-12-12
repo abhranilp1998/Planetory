@@ -1,5 +1,7 @@
 # Orbital Atlas
 
+[Open Orbital Atlas](https://abhranilp1998.github.io/orbital-atlas/) · [Explore Deep Sky](https://abhranilp1998.github.io/orbital-atlas/cosmos.html#universe)
+
 Explore Earth and the Solar System, fly to nearby stars and galaxies, and compare objects using their measured properties. The atlas runs as a static website with native JavaScript modules. The complete app, including textures and fonts, lives in `dist/`.
 
 ## Run locally
@@ -17,13 +19,17 @@ Open [Earth](http://127.0.0.1:4176/#/planet/earth), the [Solar System](http://12
 - Press `/` to search, `I` for information and `Esc` to dismiss a panel.
 - Choose **Compare** to inspect two objects side by side.
 
-## Check the catalog
+## Run the checks
 
-Run the test suite with Node.js from the repository root. It covers object links, source records, comparisons and modeled light travel times.
+Run the test suite with Node.js 24 or newer from the repository root. It covers the catalog, comparisons, modeled light travel times and the public file set.
 
 ```sh
 node --test tests/*.test.mjs
 ```
+
+## Publication
+
+GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. After editing an import map, run `node scripts/update-policy.mjs` to refresh its SHA-256 hash before running the tests.
 
 ## Data and imagery
 

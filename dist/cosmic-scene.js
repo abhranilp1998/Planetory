@@ -518,16 +518,10 @@ export class CosmicScene {
         const high = n.system ? 0.64 : n.image ? 0.78 : 1;
         const tw = Math.round(this.width * wide),
           th = Math.round(this.width * high);
-        this.subjectTarget.style.cssText =
-          "width:" +
-          tw +
-          "px;height:" +
-          th +
-          "px;transform:translate3d(" +
-          (x - tw / 2) +
-          "px," +
-          (y - th / 2) +
-          "px,0)";
+        const style = this.subjectTarget.style;
+        style.width = tw + "px";
+        style.height = th + "px";
+        style.transform = `translate3d(${x - tw / 2}px,${y - th / 2}px,0)`;
       }
     }
   }
