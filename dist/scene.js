@@ -480,7 +480,12 @@ export class Scene {
     };
   }
   drawLocal(geom, t, epoch, front) {
-    if (this.shower || t > 0.98) return;
+    if (this.shower || t > 0.98) {
+      // Label collision checks also run on direct shower visits, when no
+      // local satellite pass has run. Discard any prior planet's tracks.
+      if (!front && this.tracks?.length !== 0) this.tracks = [];
+      return;
+    }
     const ctx = front ? this.front : this.ctx;
     const amp = 1 - t;
     if (!front) this.tracks = satelliteTracks(this.body.id, this, geom, epoch);

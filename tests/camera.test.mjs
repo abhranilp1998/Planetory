@@ -146,3 +146,17 @@ test("Meteor picking follows the full trail, resolves the closest streak and exc
   assert.equal(trailAt(traces, { x: 22, y: 27 }, 9), "B");
   assert.equal(trailAt(traces, { x: 121, y: 121 }, 10), undefined);
 });
+
+test("A direct shower visit and a switch from a moon system both clear tracks before Earth label placement", () => {
+  const s = scene();
+  s.shower = { id: "GEM" };
+  for (const tracks of [undefined, [{ id: "moon" }]]) {
+    s.tracks = tracks;
+    s.drawLocal(origin, 0, epoch, false);
+    assert.deepEqual(s.tracks, []);
+    assert.equal(
+      s.tracks.some((m) => m.id === "moon"),
+      false,
+    );
+  }
+});
