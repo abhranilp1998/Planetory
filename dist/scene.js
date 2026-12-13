@@ -1,4 +1,5 @@
 import { figure, turn, homePose, ringTarget } from "./orientation.js";
+import { modelNotice, showModelNotice } from "./model-loading.js";
 import { Globes, drawMiniature } from "./globes.js";
 import { objects } from "./cosmic-objects.js";
 import { drawSmall } from "./model-view.js";
@@ -41,6 +42,7 @@ export class Scene {
     this.canvas = el.querySelector("#space");
     this.ctx = this.canvas.getContext("2d");
     this.globes = new Globes(el.querySelector("#worlds"));
+    this.modelNotice = modelNotice(el);
     this.tags = el.querySelector("#tags");
     this.system = localSystem;
     this.body = PLANETS[2];
@@ -990,8 +992,9 @@ export class Scene {
     const rotation = this.body.rotationHours
       ? ((epoch - this.startEpoch) * TAU) / (this.body.rotationHours * 3600000)
       : 0;
+    let modelState = "ready";
     if (t <= 0.965 && focusedVisible) {
-      this.globes.render(
+      modelState = this.globes.render(
         ctx,
         this.body,
         x,
@@ -1003,7 +1006,7 @@ export class Scene {
         this.roll,
         t < 0.1,
       );
-      if (!this.inLibrary) {
+      if (!this.inLibrary && modelState === "ready") {
         this.hit(this.body, x, y, r);
         if (this.labels && t < 0.42) {
           const tight = this.w <= 540;
@@ -1031,6 +1034,13 @@ export class Scene {
       }
     }
     this.drawLocal({ x, y, r }, t, epoch, true);
+    showModelNotice(
+      this.modelNotice,
+      this.inLibrary || t > 0.7 ? "ready" : modelState,
+      this.body.name + " model",
+      l.x,
+      l.y,
+    );
     for (const [key, el] of this.tagNodes)
       if (!this.used.has(key)) el.hidden = true;
     this.onDraw?.(now);

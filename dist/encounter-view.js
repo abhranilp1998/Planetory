@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { modelNotice, showModelNotice } from "./model-loading.js";
 const { min, max, PI } = Math;
 function el(tag) {
   return document.createElement(tag);
@@ -32,19 +33,20 @@ export function modelInspector({
   hint.append("Drag to rotate");
   bar.append(hint);
   const caption = el("figcaption");
-  credit(caption);
-  root.append(canvas, bar, caption);
-
+  const viewport = el("div");
+  viewport.className = "enc-model-viewport";
+  viewport.append(canvas);
+  const notice = modelNotice(viewport);
+  root.append(viewport, bar, caption);
   const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) {
-    canvas.remove();
-    bar.remove();
-    return root;
-  }
+  let available = !!ctx && !prepare;
+  let state = ctx ? (prepare ? "loading" : "ready") : "unavailable";
   const pose = { ...origin(), zoom: 1 };
   let running =
     autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   let image,
+    width,
+    height,
     frame = 0,
     previous = null,
     clock = 0;
@@ -57,9 +59,8 @@ export function modelInspector({
       h = canvas.clientHeight;
     if (w === 0 || h === 0) return;
     const scale = min(1.7, devicePixelRatio || 1, 510 / w);
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    image = ctx.createImageData(canvas.width, canvas.height);
+    width = Math.round(w * scale);
+    height = Math.round(h * scale);
     request();
   });
   function stop() {
@@ -68,7 +69,7 @@ export function modelInspector({
     image = null;
   }
   function request() {
-    if (!frame && root.isConnected && image)
+    if (!frame && root.isConnected && width && height && available)
       frame = requestAnimationFrame(draw);
   }
   function draw(now) {
@@ -77,9 +78,22 @@ export function modelInspector({
       stop();
       return;
     }
+    // Resize and repaint together. A ResizeObserver must not clear a live
+    // canvas one frame before its replacement can be drawn.
+    if (!image || image.width !== width || image.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      image = ctx.createImageData(width, height);
+    }
     if (running && previous !== null) clock += min(60, now - previous) / 1000;
     previous = now;
-    paint(ctx, image, clock, pose);
+    const painted = paint(ctx, image, clock, pose);
+    if (painted === false) {
+      available = false;
+      updateState("unavailable");
+      return;
+    }
+    if (state !== "ready") updateState("ready");
     if (running) request();
   }
   function label(button, text, key) {
@@ -126,12 +140,26 @@ export function modelInspector({
   }
   const minus = control("Zoom out", "minus", () => setZoom(pose.zoom / 1.25));
   const plus = control("Zoom in", "plus", () => setZoom(pose.zoom * 1.25));
-  control("Reset view", "scope", reset);
+  const resetButton = control("Reset view", "scope", reset);
   const play = control(
     running ? "Pause motion" : "Play motion",
     running ? "pause" : "play",
     toggle,
   );
+  function updateState(next) {
+    state = next;
+    canvas.setAttribute("aria-busy", String(next === "loading"));
+    canvas.style.visibility = next === "ready" ? "visible" : "hidden";
+    canvas.tabIndex = next === "ready" ? 0 : -1;
+    minus.disabled = next !== "ready" || pose.zoom <= 0.65;
+    plus.disabled = next !== "ready" || pose.zoom >= 2.4;
+    play.disabled = resetButton.disabled = next !== "ready";
+    caption.hidden = next === "loading";
+    if (!caption.hidden) credit(caption);
+    showModelNotice(notice, next, "3D model");
+  }
+  updateState(state);
+  if (!ctx) return root;
   const keys = {
     ArrowLeft: () => rotate(-0.18, 0),
     ArrowRight: () => rotate(0.18, 0),
@@ -144,7 +172,13 @@ export function modelInspector({
     " ": toggle,
   };
   canvas.onkeydown = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !Object.hasOwn(keys, e.key))
+    if (
+      state !== "ready" ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      !Object.hasOwn(keys, e.key)
+    )
       return;
     e.stopPropagation();
     e.preventDefault();
@@ -156,7 +190,7 @@ export function modelInspector({
     return max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
   };
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0 || fingers.size >= 2) return;
+    if (state !== "ready" || e.button !== 0 || fingers.size >= 2) return;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
   };
@@ -179,6 +213,7 @@ export function modelInspector({
   canvas.addEventListener(
     "wheel",
     (e) => {
+      if (state !== "ready") return;
       e.preventDefault();
       e.stopPropagation();
       setZoom(
@@ -189,9 +224,21 @@ export function modelInspector({
   );
   observer.observe(canvas);
   if (prepare)
-    prepare().then(() => {
-      credit(caption);
-      request();
-    });
+    Promise.resolve()
+      .then(prepare)
+      .then(
+        (result) => {
+          if (!root.isConnected) return;
+          if (result !== "ready") {
+            updateState("unavailable");
+            return;
+          }
+          available = true;
+          request();
+        },
+        () => {
+          if (root.isConnected) updateState("unavailable");
+        },
+      );
   return root;
 }

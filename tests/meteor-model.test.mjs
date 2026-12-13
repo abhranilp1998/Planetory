@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { modelInspector } from "../dist/encounter-view.js";
 import { createHash } from "node:crypto";
 import { createMeteorRenderer, meteorModel } from "../dist/meteor-model.js";
 
@@ -54,7 +55,7 @@ test("Rotating around the meteor moves the heated nose and trailing material to 
   assert.ok(centroid(Math.PI) < w * 0.44);
 });
 
-test("Reduced motion, drag, pinch, wheel, keyboard, reset and detach update the inspector lifecycle", () => {
+test("Inspector gestures, loading, first paint, and failures remain distinct", async () => {
   let resize,
     callback,
     closed = false,
@@ -72,6 +73,8 @@ test("Reduced motion, drag, pinch, wheel, keyboard, reset and detach update the 
       createElement() {
         return {
           children: [],
+          style: {},
+          dataset: {},
           clientWidth: w,
           clientHeight: h,
           append(...nodes) {
@@ -113,7 +116,8 @@ test("Reduced motion, drag, pinch, wheel, keyboard, reset and detach update the 
   Object.assign(globalThis, globals);
   try {
     const root = meteorModel(event);
-    const [canvas, controls] = root.children;
+    const [viewport, controls] = root.children;
+    const [canvas] = viewport.children;
     const [hint, minus, plus, reset, play] = controls.children;
     assert.equal(callback, undefined);
     let now = 0;
@@ -169,6 +173,61 @@ test("Reduced motion, drag, pinch, wheel, keyboard, reset and detach update the 
     root.isConnected = false;
     draw();
     assert.equal(closed, true);
+    assert.equal(callback, undefined);
+
+    const nextTask = () => new Promise((resolve) => setImmediate(resolve));
+    let finish,
+      paints = 0;
+    const delayed = modelInspector({
+      subject: "Pallas",
+      credit(node) {
+        node.textContent = "Published mesh";
+      },
+      paint() {
+        paints++;
+        return true;
+      },
+      prepare: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    delayed.isConnected = true;
+    const [loadViewport, loadTools, caption] = delayed.children;
+    const [loadCanvas, message] = loadViewport.children;
+    resize();
+    await nextTask();
+    assert.match(message.textContent, /Loading 3D model/);
+    assert.equal(loadCanvas.style.visibility, "hidden");
+    assert.equal(loadTools.children[2].disabled, true);
+    assert.equal(caption.hidden, true);
+    assert.equal(callback, undefined);
+    finish("ready");
+    await nextTask();
+    assert.equal(paints, 0);
+    assert.equal(message.hidden, false);
+    assert.equal(caption.hidden, true);
+    draw();
+    assert.equal(paints, 1);
+    assert.equal(message.hidden, true);
+    assert.equal(loadCanvas.style.visibility, "visible");
+    assert.equal(loadTools.children[2].disabled, false);
+    assert.equal(caption.textContent, "Published mesh");
+
+    const failure = modelInspector({
+      subject: "Psyche",
+      credit() {},
+      paint() {
+        assert.fail("Unavailable meshes must not paint a stand-in");
+      },
+      prepare: () => Promise.reject(new Error("Network failure")),
+    });
+    failure.isConnected = true;
+    resize();
+    await nextTask();
+    const [failedViewport, failedTools] = failure.children;
+    assert.match(failedViewport.children[1].textContent, /unavailable/);
+    assert.equal(failedTools.children[2].disabled, true);
     assert.equal(callback, undefined);
   } finally {
     for (const name of names) {

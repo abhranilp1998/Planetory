@@ -5,8 +5,9 @@ import {
   moonSource,
   shapeSource,
 } from "./moon-geometry.js";
-import { drawMoon, prepareMoon, readyMoonPreview } from "./moon-model.js";
+import { drawMoon, prepareMoon, moonStatus } from "./moon-model.js";
 import { Rocks, rockNote, rockSources, isRock } from "./rocks.js";
+import { paintModelNotice } from "./model-loading.js";
 const rocks = new Rocks();
 export const rockModel = isRock;
 export function smallModel(n) {
@@ -16,8 +17,7 @@ export function prepareSmall(n, detail = false) {
   if (rockModel(n)) {
     return rocks.prepare(n);
   }
-  if (moonRadii[n.id])
-    return detail ? prepareMoon(n.id, true) : readyMoonPreview(n.id);
+  if (moonRadii[n.id]) return prepareMoon(n.id, detail);
 }
 export function smallNote(n) {
   return (
@@ -33,7 +33,14 @@ export function smallSources(n) {
   return rockModel(n) ? rockSources(n) : [];
 }
 export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false) {
+  const moon = !!moonRadii[n.id];
+  const state = moon ? moonStatus(n.id, detail || r > 74) : rocks.status(n);
+  if (state !== "ready") {
+    if (!detail) paintModelNotice(c, state, x, y, r);
+    return state;
+  }
   if (!pose) pose = homePose(n.id);
-  if (moonRadii[n.id]) return drawMoon(c, n.id, x, y, r, pose, detail);
-  return rocks.draw(c, n, x, y, r, pose, clock);
+  if (moon) drawMoon(c, n.id, x, y, r, pose, detail);
+  else rocks.draw(c, n, x, y, r, pose, clock);
+  return "ready";
 }

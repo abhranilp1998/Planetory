@@ -16,6 +16,7 @@ import { previewOrbits, paintOrbits } from "./model-preview.js";
 import { Volumes, hasVolume } from "./volumes.js";
 import { drawSmall, smallModel, prepareSmall } from "./model-view.js";
 import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
+import { modelNotice, showModelNotice } from "./model-loading.js";
 import { Globes, drawMiniature } from "./globes.js";
 import {
   anchorPan,
@@ -118,6 +119,7 @@ export class CosmicScene {
     this.front = front.getContext("2d");
     this.ctx = this.canvas.getContext("2d", { alpha: false });
     this.pins = stage.querySelector("#sky-pins");
+    this.modelNotice = modelNotice(stage);
     this.photos = new SkyPhotos();
     this.volumes = new Volumes();
     this.background = new SkyBackground(this.photos);
@@ -211,10 +213,13 @@ export class CosmicScene {
       this.draw(performance.now());
     }
   }
-  prepare(n) {
+  prepare(n, primary = false) {
     if (smallModel(n)) prepareSmall(n, true);
     else if (n.image && !hasVolume(n)) this.photos.object(n, true);
-    if (n.body && !this.globes) this.globes = new Globes(this.glCanvas);
+    if (n.body) {
+      this.globes ??= new Globes(this.glCanvas);
+      if (primary) this.globes.prepare(n.body);
+    }
     if (n.starType && !this.star) this.star = new StellarDisc();
   }
   // Capture only during a flight. The moving focus projects the outgoing view
@@ -313,7 +318,7 @@ export class CosmicScene {
     this.overlay = !!n.body && this.orbitScene;
     this.front.canvas.hidden = !this.overlay;
     if (!this.overlay) this.front.canvas.width = this.front.canvas.height = 1;
-    this.prepare(n);
+    this.prepare(n, true);
     this.glCanvas.hidden = !n.body;
 
     this.subjectTarget.hidden = !(n.body || n.starType || n.image || n.system);
@@ -716,6 +721,13 @@ export class CosmicScene {
       f = this.flight;
     if (this.inspecting) {
       const pic = this.photos.get(n.image);
+      showModelNotice(
+        this.modelNotice,
+        this.photos.status(n.image),
+        "Observation",
+        w / 2,
+        h / 2,
+      );
       if (pic) {
         const fit = Math.min(w / pic.width, h / pic.height),
           s = fit * this.zoom;
@@ -766,8 +778,11 @@ export class CosmicScene {
           }
           c.restore();
         }
-        return;
+      } else {
+        c.fillStyle = "#020305";
+        c.fillRect(0, 0, w, h);
       }
+      return;
     }
     if (this.polar) {
       c.fillStyle = "#02060c";
@@ -800,14 +815,16 @@ export class CosmicScene {
     c.save();
     c.globalAlpha = cam.alpha;
     const labels = [];
-    if (this.orbitScene) this.drawOrbitScene(c, zoom, labels, cam.alpha);
+    let modelState = "ready";
+    if (this.orbitScene)
+      modelState = this.drawOrbitScene(c, zoom, labels, cam.alpha);
     else {
       if (this.night) drawHorizon(c, w, h, x, y, zoom, this.sky?.light);
       else if (this.polar) drawGrid(c, w, h, x, y, zoom);
-      else if (n.body) this.renderPlanet(c, cam.alpha);
+      else if (n.body) modelState = this.renderPlanet(c, cam.alpha);
       else if (n.starType) this.drawStar(c, n, x, y, this.width * 0.5, clock);
       else if (smallModel(n))
-        drawSmall(c, n, x, y, this.width * 0.5, this, clock, true);
+        modelState = drawSmall(c, n, x, y, this.width * 0.5, this, clock, true);
       else if (hasVolume(n))
         this.volumes.draw(c, n, x, y, this.width, this, clock);
       else if (n.image)
@@ -850,6 +867,13 @@ export class CosmicScene {
       }
     }
     c.restore();
+    showModelNotice(
+      this.modelNotice,
+      modelState,
+      n.name + " model",
+      base.x,
+      base.y,
+    );
     if (!f) {
       if (this.polar) this.placeStars(labels, zoom);
       else this.placePins(labels);
@@ -1063,7 +1087,7 @@ export class CosmicScene {
           ? (TAU * (Date.now() - this.rotationEpoch)) / (period * 3600000)
           : 0;
       this.globes.start(this.w, this.h, this.dpr);
-      this.globes.render(
+      return this.globes.render(
         c,
         this.node.body,
         this.x,
@@ -1075,7 +1099,8 @@ export class CosmicScene {
         this.roll,
         true,
       );
-    } else glow(c, this.x, this.y, this.width * 0.36, this.node.body.color);
+    }
+    return "loading";
   }
   drawSystemPreview(c, system, x, y, size, t, elapsed) {
     const now = Date.now();
@@ -1185,12 +1210,14 @@ export class CosmicScene {
       }
     };
     drawSide(c, false);
-    if (n.body) this.renderPlanet(c, alpha);
+    let state = "ready";
+    if (n.body) state = this.renderPlanet(c, alpha);
     else if (n.starType) this.drawStar(c, n, x, y, r, this.clock);
     else drawStellarMini(c, objects.get(n.starId), x, y, r, this, this.clock);
     this.drawPaths(fore, zoom, "front");
     drawSide(fore, true);
     if (this.overlay) fore.globalAlpha = 1;
+    return state;
   }
 
   drawExpansion(c, zoom) {

@@ -111,7 +111,15 @@ export class SkyPhotos {
       c.fillRect(-1, -1, 2, 2);
       entry.photo = out;
     };
+    image.onerror = () => {
+      entry.failed = true;
+    };
     image.src = url;
+  }
+  status(url) {
+    this.get(url);
+    const entry = (url.includes("thumb") ? this.cache : this.highRes).get(url);
+    return entry?.photo ? "ready" : entry?.failed ? "unavailable" : "loading";
   }
   object(n, large = false) {
     if (n.satellite || n.asteroid)

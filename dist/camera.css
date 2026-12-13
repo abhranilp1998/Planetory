@@ -1,4 +1,48 @@
 /* Interactive camera layers stay below the text and toolbar. */
+.model-notice {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 50%;
+  max-width: min(252px, 90%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-align: center;
+  color: #ffddb4;
+  background: #0c1320f2;
+  border: 1px solid #d7ac754e;
+  border-radius: 8px;
+  padding: 9px 13px;
+  font:
+    500 12px/1.3 system-ui,
+    sans-serif;
+}
+.model-notice[hidden] {
+  display: none;
+}
+.model-notice[data-state="loading"]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -2px;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border: 1px solid #d7ac755c;
+  border-top-color: #ffcf95;
+  border-radius: 50%;
+  animation: model-spinner 0.8s linear infinite;
+}
+@keyframes model-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-notice[data-state="loading"]::before {
+    animation: none;
+  }
+}
+
 #foreground {
   position: absolute;
   inset: 0;

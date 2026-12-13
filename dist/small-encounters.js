@@ -462,8 +462,9 @@ export function beltModel(body) {
     autoplay: false,
     prepare: () => rocks.prepare(body),
     credit(node) {
-      node.textContent =
-        rockNote(body) + " Spin is accelerated for inspection.";
+      node.textContent = rockNote(body);
+      if (rocks.status(body) === "ready")
+        node.append(" Spin is accelerated for inspection.");
       for (const [label, url] of rockSources(body)) {
         if (!url.startsWith("https://ssd.jpl.nasa.gov/"))
           node.append(" ", link(label, url));
@@ -473,7 +474,7 @@ export function beltModel(body) {
       const { width: w, height: h } = image;
       ctx.clearRect(0, 0, w, h);
       // One real-time second plays back half an hour of the rotation period.
-      rocks.draw(
+      return rocks.draw(
         ctx,
         body,
         w / 2,

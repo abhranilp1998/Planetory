@@ -15,6 +15,21 @@ function silhouette(frame) {
   for (let i = 0; i < alpha.length; i++) alpha[i] = frame.pixels[4 * i + 3];
   return digest(alpha);
 }
+test("Pallas only renders after its exact archived geometry is ready", async () => {
+  const engine = new Rocks();
+  const pallas = belt.find((body) => body.number === 2);
+  const pose = homePose("pallas");
+  assert.equal(engine.status(pallas), "loading");
+  assert.equal(engine.render(pallas, pose, 0, 64), null);
+  assert.equal(engine.draw({}, pallas, 32, 32, 31, pose), false);
+  assert.equal(await engine.prepare(pallas), "ready");
+  assert.equal(engine.status(pallas), "ready");
+  const surface = engine.render(pallas, pose, 0, 64);
+  assert.ok(
+    surface.pixels.some((value, index) => index % 4 === 3 && value === 255),
+  );
+  assert.equal(engine.cache.values().next().value.grid, false);
+});
 test("Only irregular catalog bodies and numbered asteroids use the rock renderer", () => {
   assert.deepEqual(selected.map((o) => o.id).sort(), [
     "bennu",

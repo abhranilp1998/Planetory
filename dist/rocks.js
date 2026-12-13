@@ -83,7 +83,6 @@ const numbered = (obj) => Number.isSafeInteger(obj?.number) && obj.number > 0;
 export function isRock(obj) {
   return numbered(obj) || records.has(keyOf(obj));
 }
-const failed = new Set();
 const damitBase = "https://damit.cuni.cz/projects/damit/";
 function solution(key, obj) {
   return (
@@ -93,8 +92,8 @@ function solution(key, obj) {
 }
 export function rockNote(obj) {
   const key = keyOf(obj);
-  if (failed.has(key))
-    return "Archive mesh unavailable. The sphere shows the effective diameter.";
+  if (request(key, obj)?.state === "unavailable")
+    return "The published mesh could not load. The object's measurements are available below.";
   if (key === "phobos" || key === "deimos")
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
@@ -176,7 +175,7 @@ function request(key, obj) {
   if (!spacecraft && !solution(key, obj)) return;
   const name = spacecraft ? key : "damit-" + number;
   if (!assets.has(name)) {
-    const entry = {};
+    const entry = { state: "loading" };
     assets.set(name, entry);
     entry.ready = import("./assets/rocks/" + name + ".js?v=1")
       .then(({ default: record }) => {
@@ -188,8 +187,10 @@ function request(key, obj) {
             throw Error("Truncated shape");
           entry.shape = { n, stride, bytes };
         }
+        entry.state = "ready";
+        return entry.state;
       })
-      .catch(() => failed.add(key));
+      .catch(() => (entry.state = "unavailable"));
   }
   return assets.get(name);
 }
@@ -198,13 +199,14 @@ export class Rocks {
   constructor(makeCanvas = () => document.createElement("canvas")) {
     this.makeCanvas = makeCanvas;
   }
-  // Optional prewarm when entering a destination. draw also starts this
-  // request itself and never leaves an empty frame on a slow connection.
+  status(obj) {
+    return request(keyOf(obj), obj)?.state ?? "ready";
+  }
   async prepare(obj) {
-    await request(keyOf(obj), obj)?.ready;
+    return (await request(keyOf(obj), obj)?.ready) ?? "ready";
   }
   draw(ctx, obj, x, y, r, pose, clock = 0) {
-    if (!isRock(obj) || !(r > 0)) return;
+    if (!isRock(obj) || !(r > 0) || this.status(obj) !== "ready") return false;
     const scale = ctx.getTransform?.();
     const d = r * 2 * (scale ? Math.hypot(scale.a, scale.b) : 1);
     // Keep the thumbnail collection warm without retaining a gallery of
@@ -253,6 +255,7 @@ export class Rocks {
   }
   // Kept independent of the DOM so drawing and depth can be tested directly.
   render(obj, pose, clock = 0, size = 384) {
+    if (this.status(obj) !== "ready") return null;
     const key = keyOf(obj);
     const rec = records.get(key);
     const grid = request(key, obj)?.shape;

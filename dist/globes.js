@@ -1,4 +1,4 @@
-import { paletteColor } from "./identities.js";
+import { loadModelImage, paintModelNotice } from "./model-loading.js";
 import { figure } from "./orientation.js";
 import { SoftwareGlobe } from "./software-globe.js";
 import {
@@ -183,24 +183,17 @@ export class Globes {
       this.gl = null;
     }
   }
-  image(key) {
-    if (!this.images.has(key)) {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = base + key + ".webp";
-      this.images.set(key, img);
-    }
+  asset(key) {
+    if (key.endsWith("-ring")) return miniatureAsset(key);
+    if (!this.images.has(key))
+      this.images.set(key, loadModelImage(base + key + ".webp"));
     return this.images.get(key);
   }
   texture(key) {
     if (this.maps.has(key)) return this.maps.get(key);
-    const img = this.image(key),
+    const img = this.asset(key).image,
       gl = this.gl;
-    if (
-      !(img instanceof HTMLCanvasElement) &&
-      (!img.complete || !img.naturalWidth)
-    )
-      return null;
+    if (!img) return null;
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -237,6 +230,29 @@ export class Globes {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
+  prepare(body) {
+    const id = body.id;
+    if (body.letter && !this.images.has(id)) {
+      // Generated high-resolution maps have a bounded GPU cache.
+      this.generated ??= [];
+      if (this.generated.length >= 5) {
+        const old = this.generated.shift();
+        if (this.maps.has(old)) this.gl?.deleteTexture(this.maps.get(old));
+        this.images.delete(old);
+        this.maps.delete(old);
+      }
+      this.generated.push(id);
+      this.images.set(id, readyImage(imaginedSurface(body)));
+    }
+    const full = this.asset(id);
+    if (id === "earth") {
+      this.asset("earth-clouds");
+      this.asset("earth-night");
+    }
+    const small = id === "sun" ? full : miniatureAsset(id, body);
+    const rings = figure(id).outer ? this.asset(id + "-ring") : null;
+    return { full, small, rings };
+  }
   render(
     ctx,
     body,
@@ -249,48 +265,42 @@ export class Globes {
     roll = 0,
     forceLarge = false,
   ) {
-    if (alpha < 0.005 || r < 0.65) return;
+    if (alpha < 0.005 || r < 0.65) return "ready";
     const gl = this.gl,
       id = body.id,
       isExo = !!body.letter,
-      map = id,
       large = forceLarge || r > 28 || (id === "moon" && r > 6);
+    const pose = { yaw: lon, lat, roll };
+    if (!large && id !== "sun")
+      return drawMiniature(ctx, body, x, y, r, pose, alpha, false);
+    const { full, small, rings } = this.prepare(body);
+    const surface = full.image ?? small.image;
+    if (
+      rings?.state === "unavailable" ||
+      (!surface &&
+        full.state === "unavailable" &&
+        small.state === "unavailable")
+    )
+      return "unavailable";
+    if (!surface || (rings && !rings.image)) return "loading";
     const { outer, inner, q } = figure(id);
-    const rings = id + "-ring";
-    if (large && outer && id !== "saturn" && !this.images.has(rings))
-      this.images.set(rings, dustRings(id));
-    if (large && isExo && !this.images.has(id)) {
-      // Limit generated bitmaps and GPU resources when browsing many planets.
-      this.generated ??= [];
-      if (this.generated.length >= 5) {
-        const old = this.generated.shift();
-        if (this.maps.has(old)) gl?.deleteTexture(this.maps.get(old));
-        this.images.delete(old);
-        this.maps.delete(old);
-      }
-      this.generated.push(id);
-      this.images.set(id, imaginedSurface(body));
-    }
-    const tex = gl && (large || id === "sun") ? this.texture(map) : null;
-    if (!gl && large && id !== "sun") {
-      if (!this.softwareLoad)
-        this.softwareLoad = import("./software-globe.js")
-          .then(({ SoftwareGlobe }) => (this.software = new SoftwareGlobe()))
-          .catch(() => null);
-      const maps = [
-        this.image(map),
-        id === "earth" && this.image("earth-clouds"),
-        id === "earth" && this.image("earth-night"),
-        outer && this.image(rings),
-      ];
-      if (
-        this.software?.draw(ctx, body, [x, y, r, lon, lat, alpha, roll], maps)
-      )
-        return;
-    }
+    const tex = gl && full.image ? this.texture(id) : null;
     if (!tex) {
-      drawMiniature(ctx, body, x, y, r, { yaw: lon, lat, roll }, alpha);
-      return;
+      // Use the same body's already-decoded map through the software
+      // renderer. This handles WebGL loss and authentic lower resolution.
+      this.software ??= new SoftwareGlobe();
+      this.software.draw(
+        ctx,
+        body,
+        [x, y, r, lon, lat, ctx.globalAlpha * alpha, roll],
+        [
+          surface,
+          id === "earth" && this.asset("earth-clouds").image,
+          id === "earth" && this.asset("earth-night").image,
+          rings?.image,
+        ],
+      );
+      return "ready";
     }
     const u = this.u,
       kind =
@@ -309,7 +319,7 @@ export class Globes {
       tex,
       kind === 1 && this.texture("earth-clouds"),
       kind === 1 && this.texture("earth-night"),
-      outer && this.texture(rings),
+      outer && this.texture(id + "-ring"),
     ];
     textures.forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -331,6 +341,7 @@ export class Globes {
     gl.uniform1i(u.kind, kind);
     gl.uniform3fv(u.tint, rgb(body.color));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return "ready";
   }
 }
 
@@ -338,85 +349,79 @@ export class Globes {
 // avoids creating a second WebGL context or downloading full surface maps.
 const miniMaps = new Map(),
   miniGlobes = new Map();
+function readyImage(image) {
+  return { image, state: "ready", ready: Promise.resolve(image) };
+}
 function miniatureAsset(id, body) {
   if (!miniMaps.has(id)) {
-    let image;
+    let asset;
     if (body?.letter) {
-      image = document.createElement("canvas");
+      const image = document.createElement("canvas");
       image.width = 128;
       image.height = 64;
       const ctx = image.getContext("2d"),
         out = ctx.createImageData(128, 64);
       paintSurface(body, out.data, 128, 64);
       ctx.putImageData(out, 0, 0);
+      asset = readyImage(image);
     } else if (id.endsWith("-ring") && id !== "saturn-ring") {
-      image = dustRings(id.slice(0, -5));
+      asset = readyImage(dustRings(id.slice(0, -5)));
     } else {
-      image = new Image();
-      image.decoding = "async";
-      image.src = id.endsWith("-ring")
+      const url = id.endsWith("-ring")
         ? base + id + ".webp"
         : "./assets/models/" + id + "-small.webp";
+      asset = loadModelImage(url);
     }
-    miniMaps.set(id, image);
-    // The Systems page can show all 82 worlds in one frame. Discarding
-    // earlier maps mid-frame caused repeated surface generation on scroll.
+    miniMaps.set(id, asset);
     if (miniMaps.size > 96) miniMaps.delete(miniMaps.keys().next().value);
   }
   return miniMaps.get(id);
 }
-export async function readyPlanetPreview(body) {
+function miniatureAssets(body) {
   const maps = [miniatureAsset(body.id, body)];
   if (figure(body.id).outer) maps.push(miniatureAsset(body.id + "-ring"));
-  await Promise.all(maps.map((image) => image.decode?.().catch(() => {})));
+  return maps;
 }
-export function drawMiniature(ctx, body, x, y, r, pose, alpha = 1) {
-  if (r < 0.4 || alpha < 0.005 || !body) return;
-  const { id } = body,
-    { outer } = figure(id);
+export async function readyPlanetPreview(body) {
+  await Promise.all(miniatureAssets(body).map((asset) => asset.ready));
+}
+export function drawMiniature(
+  ctx,
+  body,
+  x,
+  y,
+  r,
+  pose,
+  alpha = 1,
+  showNotice = true,
+) {
+  if (r < 0.4 || alpha < 0.005 || !body) return "ready";
+  const { id } = body;
+  const [surface, ring] = miniatureAssets(body);
+  const missing = [surface, ring].find((asset) => asset && !asset.image);
+  if (missing) {
+    const state = [surface, ring].some(
+      (asset) => asset?.state === "unavailable",
+    )
+      ? "unavailable"
+      : "loading";
+    if (showNotice) paintModelNotice(ctx, state, x, y, r);
+    return state;
+  }
   const cacheId = id + (r < 10 ? "/orbit" : "/card");
   if (!miniGlobes.has(cacheId)) {
     miniGlobes.set(cacheId, new SoftwareGlobe());
     if (miniGlobes.size > 118)
       miniGlobes.delete(miniGlobes.keys().next().value);
   }
-  const maps = [
-    miniatureAsset(id, body),
-    null,
-    null,
-    outer && miniatureAsset(id + "-ring"),
-  ];
-  const opacity = alpha * ctx.globalAlpha;
-  if (
-    !miniGlobes
-      .get(cacheId)
-      .draw(
-        ctx,
-        body,
-        [x, y, r, pose.yaw, pose.lat, opacity, pose.roll],
-        maps,
-        true,
-      )
-  ) {
-    const g = ctx.createRadialGradient(
-      x - r * 0.45,
-      y - r * 0.52,
-      r * 0.01,
-      x,
-      y,
-      r,
+  miniGlobes
+    .get(cacheId)
+    .draw(
+      ctx,
+      body,
+      [x, y, r, pose.yaw, pose.lat, ctx.globalAlpha * alpha, pose.roll],
+      [surface.image, null, null, ring?.image],
+      true,
     );
-    g.addColorStop(
-      0,
-      body.letter ? paletteColor(body) : body.color || "#abaab8",
-    );
-    g.addColorStop(1, "#060913");
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
+  return "ready";
 }

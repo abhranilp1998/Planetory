@@ -1,61 +1,61 @@
 import { basis, ellipsoid, unpackMimas } from "./moon-geometry.js";
 import { MeshPass } from "./moon-shader.js";
+import { loadModelImage } from "./model-loading.js";
 
 const images = new Map(),
   meshes = new Map(),
   projections = new Map();
 const pixels = new WeakMap();
-let gpu, mimas, mimasRequest;
-// Dimensions can arrive while the response is still streaming. Supplying
-// that image to texImage2D can leave the previous moon in the texture unit.
+let gpu,
+  mimas,
+  mimasRequest,
+  mimasFailed = false;
 export function loadSurface(key, img = new Image()) {
-  img.decoding = "async";
-  const record = { image: null };
-  record.ready = new Promise((resolve) => {
-    img.onload = async () => {
-      if (typeof img.decode === "function") {
-        try {
-          await img.decode();
-        } catch {
-          resolve(null);
-          return;
-        }
-      }
-      if (img.complete && img.naturalWidth && img.naturalHeight)
-        record.image = img;
-      resolve(record.image);
-    };
-    img.onerror = () => resolve(null);
-    img.src = "./assets/models/" + key + ".webp";
-  });
-  return record;
+  return loadModelImage("./assets/models/" + key + ".webp", img);
 }
-function image(key) {
+function imageAsset(key) {
   if (!images.has(key)) {
     images.set(key, loadSurface(key));
     const detailed = [...images.keys()].filter((k) => !k.endsWith("-small"));
-    if (detailed.length > 4) images.delete(detailed[0]);
+    if (detailed.length > 6) images.delete(detailed[0]);
   }
-  return images.get(key).image;
+  return images.get(key);
 }
-export function prepareMoon(id, large = false) {
-  image(id + "-small");
-  if (large) image(id);
+function assetsForMoon(id, large) {
+  const preview = imageAsset(id + "-small");
+  const detail = large ? imageAsset(id) : null;
   if (id === "mimas") {
     mimasRequest ??= import("./mimas-mesh.js")
       .then((data) => {
         mimas = unpackMimas(data);
       })
       .catch(() => {
-        mimasRequest = null;
+        mimasFailed = true;
       });
-    if (large) image("mimas-normal");
+    if (large) imageAsset("mimas-normal");
   }
-  return images.get(id + "-small").ready;
+  return { preview, detail };
 }
-export function readyMoonPreview(id) {
-  const ready = prepareMoon(id);
-  return id === "mimas" ? Promise.all([ready, mimasRequest]) : ready;
+export function moonStatus(id, large = false) {
+  const { preview, detail } = assetsForMoon(id, large);
+  if (id === "mimas" && mimasFailed) return "unavailable";
+  if (
+    preview.state === "unavailable" &&
+    (!detail || detail.state === "unavailable")
+  )
+    return "unavailable";
+  if (!(preview.image || detail?.image) || (id === "mimas" && !mimas))
+    return "loading";
+  return "ready";
+}
+export async function prepareMoon(id, large = false) {
+  const { preview, detail } = assetsForMoon(id, large);
+  await Promise.all([
+    preview.ready,
+    detail?.ready,
+    id === "mimas" ? mimasRequest : null,
+  ]);
+  return moonStatus(id, large);
 }
 function samples(img) {
   if (!pixels.has(img)) {
@@ -168,9 +168,9 @@ function pass() {
 export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
   if (r < 0.5) return;
   const large = detail || r > 74;
-  prepareMoon(id, large);
-  const full = large && image(id),
-    albedo = full || image(id + "-small");
+  if (moonStatus(id, large) !== "ready") return false;
+  const full = large && imageAsset(id).image,
+    albedo = full || imageAsset(id + "-small").image;
   const useMesh = id === "mimas" && mimas;
   const lod = large ? 144 : r > 27 ? 48 : 24;
   const key = id + "/" + lod;
@@ -191,13 +191,13 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
         mesh,
         b,
         albedo,
-        useMesh && image("mimas-normal"),
+        useMesh && imageAsset("mimas-normal").image,
         gain,
         size,
       )
     ) {
       draw(pipeline.canvas);
-      return;
+      return true;
     }
   }
   const size = Math.min(700, Math.max(24, Math.ceil(pixelSize / 8) * 8));
@@ -217,12 +217,10 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
       context = canvas.getContext("2d");
     canvas.width = canvas.height = size;
     const output = context.createImageData(size, size);
-    const tex = albedo
-      ? samples(albedo)
-      : { width: 1, height: 1, data: [111, 113, 118, 255] };
-    rasterMoon(mesh, b, tex, id, size, output.data, gain);
+    rasterMoon(mesh, b, samples(albedo), id, size, output.data, gain);
     context.putImageData(output, 0, 0);
     projections.set(id, (cache = { stamp, canvas }));
   }
   draw(cache.canvas);
+  return true;
 }

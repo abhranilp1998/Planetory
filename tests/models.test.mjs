@@ -11,6 +11,7 @@ import {
   unpackMimas,
   moonRadii,
 } from "../dist/moon-geometry.js";
+import { Globes } from "../dist/globes.js";
 import { rasterMoon, loadSurface } from "../dist/moon-model.js";
 import * as packed from "../dist/mimas-mesh.js";
 import { turn, homePose } from "../dist/orientation.js";
@@ -82,17 +83,20 @@ test("Dimension metadata cannot swap the active texture before decoding finishes
   };
   const map = loadSurface("triton", image);
   assert.equal(map.image, null);
+  assert.equal(map.state, "loading");
   image.complete = true;
   image.onload();
   assert.equal(map.image, null);
   release();
   assert.equal(await map.ready, image);
+  assert.equal(map.state, "ready");
   assert.equal(map.image.src, "./assets/models/triton.webp");
   const failed = {};
   const broken = loadSurface("io", failed);
   failed.onerror();
   assert.equal(await broken.ready, null);
   assert.equal(broken.image, null);
+  assert.equal(broken.state, "unavailable");
 });
 test("NASA Mimas topology and JPL triaxial ellipsoids have indexed, normalized vertices and complete UVs", () => {
   assert.equal(mimas.vertex.length, 5559 * 8);
@@ -192,5 +196,108 @@ test("Small system cards sort all hosts and planets by depth and change their pr
       a.tracks.every((p, i) => p.depth !== b.tracks[i].depth),
       system.id,
     );
+  }
+});
+
+test("Solar System and exoplanet renderers wait for decoded surfaces and essential rings", async () => {
+  const requests = new Map();
+  let frames = 0;
+  class Photo {
+    set src(url) {
+      requests.set(url, this);
+    }
+  }
+  class Canvas {
+    constructor() {
+      this.ctx = {
+        createImageData: (width, height) => ({
+          width,
+          height,
+          data: new Uint8ClampedArray(4 * width * height),
+        }),
+        getImageData: (x, y, w, h) => this.ctx.createImageData(w, h),
+        drawImage() {},
+        clearRect() {},
+        fillRect() {},
+        putImageData() {},
+      };
+    }
+    getContext(kind) {
+      return kind === "2d" ? this.ctx : null;
+    }
+    addEventListener() {}
+  }
+  const output = {
+    globalAlpha: 1,
+    save() {},
+    restore() {},
+    drawImage() {
+      frames++;
+    },
+  };
+  const globals = {
+    Image: Photo,
+    HTMLCanvasElement: Canvas,
+    document: { createElement: () => new Canvas() },
+  };
+  const original = Object.fromEntries(
+    Object.keys(globals).map((key) => [
+      key,
+      Object.getOwnPropertyDescriptor(globalThis, key),
+    ]),
+  );
+  Object.assign(globalThis, globals);
+  const file = (url) =>
+    readFileSync(new URL("../dist/" + url, import.meta.url));
+  const decode = async (url) => {
+    const img = requests.get(url);
+    assert.ok(img, url);
+    assert.equal(file(url).subarray(8, 12).toString(), "WEBP", url);
+    Object.assign(img, {
+      width: 16,
+      height: 8,
+      naturalWidth: 16,
+      naturalHeight: 8,
+      complete: true,
+    });
+    await img.onload();
+  };
+  try {
+    const engine = new Globes(new Canvas());
+    const paint = (body, size = 70, force = true) =>
+      engine.render(output, body, 90, 90, size, 0.28, 0.58, 1, 0.12, force);
+    const solar = all
+      .filter((n) => n.body && !n.body.letter)
+      .map((n) => n.body);
+    assert.equal(solar.length, 9);
+    for (const body of solar) {
+      const before = frames;
+      const { id } = body;
+      assert.equal(paint(body), "loading", id);
+      assert.equal(frames, before, id);
+      await decode("./assets/models/" + id + "-small.webp");
+      if (id === "saturn") {
+        assert.equal(
+          paint(body),
+          "loading",
+          "The ringless frame must stay hidden",
+        );
+        assert.equal(frames, before);
+        await decode("./assets/textures/saturn-ring.webp");
+      }
+      assert.equal(paint(body), "ready", id);
+      await decode("./assets/textures/" + id + ".webp");
+      assert.equal(paint(body), "ready");
+      assert.equal(frames, before + 2, id);
+    }
+    for (const body of all.filter((n) => n.body?.letter).map((n) => n.body)) {
+      const before = frames;
+      assert.equal(paint(body, 8, false), "ready", body.id);
+      assert.equal(frames, before + 1, body.id);
+    }
+  } finally {
+    for (const [key, descriptor] of Object.entries(original))
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
   }
 });
