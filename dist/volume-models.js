@@ -619,6 +619,7 @@ export function makeVolume(id, density = 1) {
     }
     if (!veil) {
       const cluster = tar ? [0.187, -0.053, 0.016] : [0.01, -0.126, -0.005];
+      if (tar) anchors.set("r136", f(...cluster));
       ball(f, cluster, [0.138, 0.133, 0.078], 13000, ice, 1.27, 0.52, 0.23);
       ball(
         f,

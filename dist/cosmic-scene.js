@@ -45,6 +45,8 @@ import {
   direction,
 } from "./horizon.js";
 import { drawGrid, nearbyTargets } from "./polar-sky.js";
+import { SkyConstellations } from "./constellations.js";
+import { ClusterRenderer, loadCluster, clusterHits } from "./cluster-view.js";
 import { icon } from "./icons.js";
 import { groupOf, displayName } from "./object-details.js";
 import { objects } from "./cosmic-objects.js";
@@ -77,6 +79,7 @@ const landmarks = {
 // A collection keeps its own link, count and hover record. The photograph
 // or model is a visual index and never replaces the destination's identity.
 const chapterSource = {
+  clusters: "m13",
   galaxies: "whirlpool",
   stars: "sirius",
   "solar-neighborhood": "trappist-1",
@@ -133,6 +136,7 @@ export class CosmicScene {
       const node = this.node;
       if (this.inspecting) this.photos.retry(node.image);
       else if (node.body) this.globes.retry(node.body);
+      else if (node.cluster) loadCluster(node.id).retry();
       else retrySmall(node);
       this.draw(performance.now());
     });
@@ -147,6 +151,8 @@ export class CosmicScene {
       stage,
     );
     this.photos = new SkyPhotos();
+    this.constellations = new SkyConstellations();
+    this.clusters = new ClusterRenderer();
     this.volumes = new Volumes();
     this.background = new SkyBackground(this.photos);
     this.points = new Map();
@@ -241,6 +247,7 @@ export class CosmicScene {
   }
   prepare(n, primary = false) {
     if (smallModel(n)) prepareSmall(n, true);
+    else if (n.cluster) loadCluster(n.id);
     else if (n.image && !hasVolume(n)) this.photos.object(n, true);
     if (n.body) {
       this.globes ??= new Globes(this.glCanvas);
@@ -296,6 +303,8 @@ export class CosmicScene {
     this.hovered = null;
     this.stage.style.cursor = "";
     this.node = n;
+    this.clusters.selected = null;
+    this.clusters.points = [];
     this.night = n.id === "night-sky";
     this.polar = this.night || n.id === "star-chart";
     this.stage.classList.toggle("night", this.night);
@@ -329,6 +338,7 @@ export class CosmicScene {
     this.rotatable = !!(
       n.body ||
       n.starType ||
+      n.cluster ||
       n.system ||
       n.scaleFactor ||
       smallModel(n) ||
@@ -526,6 +536,11 @@ export class CosmicScene {
       this.updateOrbits();
     } else if (smallModel(n)) {
       this.focus.width = span * (n.asteroid ? 0.79 : 0.71);
+    } else if (n.cluster) {
+      // A wider frame in this diffuse field makes the bright Seven Sisters
+      // pattern readable at the same initial zoom as the denser clusters.
+      this.focus.width =
+        span * (n.id === "pleiades" ? 1.12 : portrait ? 0.87 : 0.94);
     } else if (n.image) {
       const ratio = n.id === "milky-way" ? 1.24 : hasVolume(n) ? 1.03 : 1.12;
       this.focus.width = Math.min(
@@ -850,6 +865,8 @@ export class CosmicScene {
       else if (this.polar) drawGrid(c, w, h, x, y, zoom);
       else if (n.body) modelState = this.renderPlanet(c, cam.alpha);
       else if (n.starType) this.drawStar(c, n, x, y, this.width * 0.5, clock);
+      else if (n.cluster)
+        modelState = this.clusters.draw(c, n, x, y, this.width, this, true);
       else if (smallModel(n))
         modelState = drawSmall(c, n, x, y, this.width * 0.5, this, clock, true);
       else if (hasVolume(n))
@@ -857,6 +874,23 @@ export class CosmicScene {
       else if (n.image)
         this.photos.paint(c, n, x, y, this.width, true, this.imageRoll);
       else if (n.scaleFactor) this.drawExpansion(c, zoom);
+      if (this.polar) {
+        if (!this.night || this.sky)
+          this.constellations.draw(
+            c,
+            w,
+            h,
+            x,
+            y,
+            zoom,
+            this.night ? this.sky : null,
+          );
+        const status = this.constellations.status();
+        if (status !== this.constellationState) {
+          this.constellationState = status;
+          this.onConstellationState?.(status);
+        }
+      }
       for (const [id, point] of this.points) {
         const obj = objects.get(id);
         const p = hasVolume(n)
@@ -876,7 +910,8 @@ export class CosmicScene {
           const d =
             point.width * Math.sqrt(zoom) * (this.hovered === id ? 1.65 : 1);
           if (px > -d && px < w + d && py > -d && py < h + d)
-            if (this.night && !obj.coordinates)
+            if (obj.cluster) drawBodyMarker(c, px, py, d, "#a7c8ff");
+            else if (this.night && !obj.coordinates)
               drawBodyMarker(c, px, py, d, obj.color || obj.body.color);
             else flare(c, px, py, d, obj.color);
         } else if (chartFor(n.id)) {
@@ -948,6 +983,8 @@ export class CosmicScene {
     if (target.body) {
       const r = size * (chapter ? 0.306 : 0.355);
       drawMiniature(c, target.body, x, y, r, pose);
+    } else if (target.cluster) {
+      this.clusters.draw(c, target, x, y, size * 0.76, pose);
     } else if (smallModel(target)) {
       drawSmall(c, target, x, y, size * (chapter ? 0.35 : 0.435), pose, t);
     } else if (target.system) {
@@ -1673,6 +1710,15 @@ export class CosmicScene {
       this.pointerY = e.clientY / this.h - 0.5;
       const prev = fingers.get(e.pointerId);
       if (!prev) {
+        if (this.node?.cluster) {
+          stage.style.cursor =
+            !onUI(e) &&
+            !this.flight &&
+            clusterHits(this.clusters.points || [], e.clientX, e.clientY, 9)
+              .length
+              ? "pointer"
+              : "";
+        }
         if (
           !this.flight &&
           this.node?.id === "sol" &&
@@ -1758,6 +1804,16 @@ export class CosmicScene {
       if (dragged) {
         e.preventDefault();
         dragged = false;
+        return;
+      }
+      if (this.node?.cluster && !this.flight && !this.inspecting) {
+        const near = clusterHits(
+          this.clusters.points || [],
+          e.clientX,
+          e.clientY,
+          e.pointerType === "touch" ? 16 : 9,
+        );
+        if (near.length) this.chooseClusterStars?.(near.slice(0, 12));
         return;
       }
       if (

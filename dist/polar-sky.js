@@ -40,7 +40,7 @@ export function projectStar({ ra, dec, mag }, [north, south]) {
   return {
     x: disk.x + disk.pole * r * Math.sin(a),
     y: disk.y + r * Math.cos(a),
-    width: Math.max(16, 36 - mag * 6),
+    width: Math.max(16, 36 - (mag ?? 5.8) * 6),
     depth: 1,
   };
 }

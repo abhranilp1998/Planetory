@@ -1,6 +1,8 @@
 // Loaded only when the local sky is opened. All inputs stay in this document.
 import {
   Observer,
+  Vector,
+  MakeTime,
   Equator,
   Horizon,
   Rotation_EQJ_HOR,
@@ -23,7 +25,12 @@ export function skyLight(alt) {
 // need a fresh topocentric direction (especially significant for the Moon).
 export function observe(date, latitude, longitude) {
   const observer = new Observer(latitude, longitude, 0);
-  const rotation = Rotation_EQJ_HOR(date, observer);
+  const rotationTime = MakeTime(date);
+  const rotation = Rotation_EQJ_HOR(rotationTime, observer);
+  function horizonFrom(vector) {
+    const hor = HorizonFromVector(RotateVector(rotation, vector), "normal");
+    return { altitude: hor.lat, azimuth: hor.lon };
+  }
   const targets = [];
   let solarAltitude;
   for (const id of objects.get("night-sky").children) {
@@ -31,11 +38,9 @@ export function observe(date, latitude, longitude) {
     let altitude, azimuth, width;
     if (n.coordinates) {
       const { ra, dec, mag } = n.coordinates;
-      const v = VectorFromSphere(new Spherical(dec, ra * 15, 1), date);
-      const hor = HorizonFromVector(RotateVector(rotation, v), "normal");
-      altitude = hor.lat;
-      azimuth = hor.lon;
-      width = Math.max(16, 36 - mag * 6);
+      const v = VectorFromSphere(new Spherical(dec, ra * 15, 1), rotationTime);
+      ({ altitude, azimuth } = horizonFrom(v));
+      width = Math.max(16, 36 - (mag ?? 5.8) * 6);
     } else {
       const eq = Equator(n.name, date, observer, true, true);
       const hor = Horizon(date, observer, eq.ra, eq.dec, "normal");
@@ -47,5 +52,11 @@ export function observe(date, latitude, longitude) {
     }
     if (altitude >= 0) targets.push({ id, altitude, azimuth, width });
   }
-  return { date, targets, light: skyLight(solarAltitude), solarAltitude };
+  return {
+    date,
+    targets,
+    light: skyLight(solarAltitude),
+    solarAltitude,
+    horizontal: ([x, y, z]) => horizonFrom(new Vector(x, y, z, rotationTime)),
+  };
 }

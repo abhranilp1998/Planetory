@@ -31,7 +31,7 @@ test("the observer has a horizon and daylight determined by location and time", 
   assert.ok(nyc.targets.some((p) => p.id === "sun"));
   assert.ok(!india.targets.some((p) => p.id === "sun"));
   const ids = objects.get("night-sky").children;
-  assert.equal(new Set(ids).size, 110);
+  assert.equal(new Set(ids).size, 114);
   for (const sky of [
     india,
     nyc,

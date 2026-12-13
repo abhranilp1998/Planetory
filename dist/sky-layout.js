@@ -12,6 +12,7 @@ const sky = [
   ["asteroids", 0.337, 0.669, 0.084, 0.78],
   ["black-holes", 0.672, 0.231, 0.095, 0.93],
   ["fields", 0.6, 0.772, 0.12, 0.98],
+  ["clusters", 0.72, 0.5, 0.087, 0.93],
 ];
 const galaxyMap = [
   ["whirlpool", 0.385, 0.395, 0.195, 0.9],
@@ -51,6 +52,12 @@ const charts = {
   "star-chart": polarStars,
   "night-sky": objects.get("night-sky").children.map((id) => [id]),
   universe: sky,
+  clusters: [
+    ["pleiades", 0.29, 0.34, 0.22, 1],
+    ["hyades", 0.72, 0.34, 0.23, 1],
+    ["m13", 0.29, 0.63, 0.24, 1],
+    ["r136", 0.72, 0.63, 0.22, 1],
+  ],
   galaxies: galaxyMap,
   stars: starMap,
   "local-group": [

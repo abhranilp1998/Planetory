@@ -1574,6 +1574,67 @@ dialog dd {
 #focus-object:active {
   cursor: grabbing;
 }
+#sky-layers {
+  position: absolute;
+  z-index: 9;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: min(246px, 84vw);
+  padding: 9px 13px;
+  border: 1px solid #c5d8ed40;
+  border-radius: 14px;
+  background: #0a1423f5;
+  box-shadow: 0 12px 28px #0006;
+  color: #e5eaf4;
+  pointer-events: auto;
+}
+#sky-layers label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  font-size: 0.87rem;
+}
+#sky-layers input {
+  width: 16px;
+  height: 16px;
+  accent-color: #e2ba84;
+}
+#sky-layers i {
+  width: 22px;
+  border-top: 2px solid #f0c991;
+}
+#sky-layers .boundary-key {
+  border-top-style: dashed;
+  border-color: #82acd4;
+}
+#sky-layer-status {
+  font-size: 0.77rem;
+  color: #e2ba84;
+}
+.object-actions:has(#layer-toggle:not([hidden]), #cluster-stars:not([hidden])) {
+  flex-wrap: wrap;
+}
+#layer-toggle[aria-expanded="true"] {
+  border-color: #e2ba84;
+  color: #ffdda9;
+}
+.cluster-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+.cluster-member-actions [role="status"] {
+  color: #becbdd;
+  font-size: 0.81rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.cluster-list {
+  margin-bottom: 12px;
+}
 #focus-object span {
   display: inline-flex;
   align-items: center;

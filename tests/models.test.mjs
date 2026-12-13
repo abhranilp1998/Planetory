@@ -31,7 +31,12 @@ test("Every photographic destination has a geometry renderer. All catalog bodies
   for (const n of all) {
     if (!n.children?.length)
       assert.ok(
-        n.starType || n.body || n.scaleFactor || smallModel(n) || hasVolume(n),
+        n.starType ||
+          n.body ||
+          n.cluster ||
+          n.scaleFactor ||
+          smallModel(n) ||
+          hasVolume(n),
         n.id,
       );
     if (n.image) {

@@ -14,6 +14,7 @@ import { stars } from "./stars.js";
 import { redshiftFields, redshiftCount } from "./redshift-field.js";
 import { fields } from "./fields.js";
 import { COSMIC_CATALOG } from "./cosmic-catalog.js";
+import { clusters, clusterIds } from "./cluster-catalog.js";
 import { PLANETS, EXOPLANET_SYSTEMS, SOURCES } from "./astronomy.js";
 const asset = (id) =>
   "./assets/deep-sky/" + id + (id === "galactic-center" ? ".jpg" : ".webp");
@@ -201,6 +202,7 @@ export const fieldIds = fields.map((f) => f.id);
 // The edit link should open the source record, including for objects
 // that are assembled into the map from several different catalogs.
 export function sourceFileFor(record) {
+  if (record.cluster) return "cluster-catalog.js";
   if (record.asteroid || (record.satellite && record.id !== "moon"))
     return "small-bodies.js";
   if (record.hip) return "bright-stars.js";
@@ -579,15 +581,40 @@ for (const star of chartStars) {
   ];
 }
 add({
+  id: "clusters",
+  name: "Star clusters",
+  kind: "Stellar populations",
+  parent: "universe",
+  children: clusterIds,
+  description:
+    "Compare two nearby open clusters, a globular cluster in Hercules, and the young core of the Tarantula Nebula.",
+  facts: [["Destinations", "Pleiades, Hyades, Messier 13 and R136"]],
+  source: "https://science.nasa.gov/universe/stars/",
+  sourceLabel: "NASA · Stars",
+  evidence:
+    "Catalog positions and photometry. Depth methodology is documented on every cluster page.",
+});
+for (const [id, entry] of Object.entries(clusters))
+  add({
+    id,
+    ...entry,
+    cluster: true,
+    category: "clusters",
+    children: [],
+    color: "#a9c8ff",
+  });
+at("tarantula").children.push("r136");
+add({
   id: "star-chart",
   name: "Star chart",
   kind: "Equatorial coordinates",
   parent: "universe",
-  children: chartStars.map((s) => s.id),
+  children: [...chartStars.map((s) => s.id), ...clusterIds],
   description:
     "The north and south celestial poles sit at the centers of the two disks. Their rims meet at the celestial equator. Zoom in and drag to separate nearby stars.",
   facts: [
     ["Named stars", String(chartStars.length)],
+    ["Cluster targets", String(clusterIds.length)],
     ["Coordinates", "J2000.0"],
     ["Projection", "Azimuthal equidistant"],
     ["Grid", "2 hours × 30°"],
@@ -627,7 +654,10 @@ add({
   description:
     "Look up with north at the top and east on the left. The rim is the horizon. The center is directly overhead. Tap a light to visit it or choose from a close group.",
   facts: [
-    ["Catalog", chartStars.length + " stars, Sun, Moon and 7 planets"],
+    [
+      "Catalog",
+      chartStars.length + " stars, 4 clusters, Sun, Moon and 7 planets",
+    ],
     ["Altitude rings", "30° and 60°"],
     ["Compass bearings", "0° north · 90° east"],
     ["Refresh", "Every minute · UTC"],
@@ -654,6 +684,7 @@ for (const id of starIds) {
   ];
 }
 at("universe").children.push(
+  "clusters",
   "worlds",
   "moons",
   "asteroids",

@@ -22,6 +22,8 @@ import { infoLabel, groupOf, displayName } from "./object-details.js";
 import { frameCheck } from "./frame-check.js";
 import { nightControls } from "./night-controls.js";
 import { direction } from "./horizon.js";
+import { clusterIds } from "./cluster-catalog.js";
+import { loadCluster } from "./cluster-view.js";
 import { CosmicScene } from "./cosmic-scene.js";
 import {
   chartFor,
@@ -84,7 +86,44 @@ scene.encounters = createEncounters(() => {
 });
 const checkButton = frameCheck(scene, dialog);
 const night = nightControls({ scene, showPanel, dialog, title, make });
+const layerToggle = $("#layer-toggle"),
+  layers = $("#sky-layers");
+function showLayers(open) {
+  layerToggle.setAttribute("aria-expanded", String(open));
+  layers.hidden = !open;
+}
+layerToggle.onclick = () => showLayers(layers.hidden);
+layers.onkeydown = (event) => {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    showLayers(false);
+    layerToggle.focus();
+  }
+};
+for (const input of layers.querySelectorAll("input"))
+  input.onchange = () => {
+    scene.constellations.layers[input.dataset.layer] = input.checked;
+    scene.draw(performance.now());
+  };
+$("#retry-layers").onclick = () => {
+  scene.constellations.retry();
+  layerToggle.focus();
+};
+scene.onConstellationState = (status) => {
+  $("#sky-layer-status").textContent =
+    status === "loading"
+      ? "Loading constellation data…"
+      : status === "unavailable"
+        ? "Constellation data unavailable"
+        : "";
+  $("#retry-layers").hidden = status !== "unavailable";
+};
 let selection;
+let clusterSelection;
+scene.chooseClusterStars = (stars) => {
+  clusterSelection = stars;
+  showPanel(stars.length === 1 ? "member" : "cluster-nearby");
+};
 scene.chooseStars = (ids, x, y) => {
   selection = { ids, x, y };
   showPanel("nearby");
@@ -223,6 +262,7 @@ function travel(direction, target) {
     scene.changeZoom(direction > 0 ? 1.38 : 0.76, undefined, undefined, false);
 }
 function labelFor(n) {
+  if (n.cluster || n.id === "clusters") return n.name;
   if (n.scaleFactor) return "Model";
   if (
     [
@@ -261,6 +301,7 @@ function labelFor(n) {
   );
 }
 function channel(n) {
+  if (n.cluster || n.id === "clusters") return "stars";
   if (
     [
       "worlds",
@@ -345,6 +386,7 @@ function navigation(n) {
       active.offsetLeft - rail.clientWidth / 2 + active.offsetWidth / 2;
 }
 function relatedTo(n) {
+  if (n.cluster) return clusterIds;
   if (n.category === "black-holes") return objects.get("black-holes").children;
   if (n.category === "stars") return starIds;
   if (n.category === "galaxies") return galaxyIds;
@@ -374,6 +416,7 @@ function refreshSheets(n) {
     "asteroids",
     "black-holes",
     "star-chart",
+    "clusters",
   ].includes(n.id);
   for (const a of $("#collections").children) {
     if (a.hash === "#" + n.id) a.setAttribute("aria-current", "page");
@@ -441,15 +484,15 @@ function paintRoute(n) {
   const chart = Boolean(chartFor(n.id)),
     dest = preferred(n.id);
   const intro = {
-    universe: "8 collections · Choose a subject",
+    universe: "9 collections · Choose a subject",
     galaxies: galaxyIds.length + " destinations",
     stars: starIds.length + " stars · Milky Way",
     worlds: objects.get("worlds").children.length + " planets",
     moons: objects.get("moons").children.length + " moons · 6 host planets",
     asteroids: "Near-Earth and main-belt",
     "black-holes": "Event Horizon Telescope",
-    "star-chart":
-      objects.get("star-chart").children.length + " bright stars · J2000",
+    "star-chart": "Bright stars and clusters · J2000",
+    clusters: "4 clusters · Gaia and Hubble",
     fields: "Hubble & Webb",
     "solar-neighborhood":
       objects.get("worlds").children.length +
@@ -479,10 +522,14 @@ function paintRoute(n) {
     (n.id === "miranda" ? " The grid marks unmapped terrain." : "");
   $("#sky-desc").hidden = chart && !tour;
   $("#tour-start").hidden = !chart || scene.night;
+  layerToggle.hidden = !scene.polar;
+  showLayers(false);
+  $("#cluster-stars").hidden = $("#cluster-earth").hidden = !n.cluster;
   night.route();
   const action = $("#enter-object");
   action.hidden =
     chart ||
+    n.cluster ||
     !!n.scaleFactor ||
     (!dest && !n.body && !!n.image && !n.satellite && !n.asteroid);
   action.href =
@@ -493,13 +540,15 @@ function paintRoute(n) {
       ? "All asteroids"
       : n.body
         ? "Open planet page"
-        : n.id === "milky-way" && dest === "solar-neighborhood"
-          ? "Explore star systems"
-          : dest
-            ? "Enter " + objects.get(dest).name
-            : n.starType && objects.get(n.parent).system
-              ? displayName(objects.get(n.parent))
-              : "All stars";
+        : dest === "r136"
+          ? "Explore R136"
+          : n.id === "milky-way" && dest === "solar-neighborhood"
+            ? "Explore star systems"
+            : dest
+              ? "Enter " + objects.get(dest).name
+              : n.starType && objects.get(n.parent).system
+                ? displayName(objects.get(n.parent))
+                : "All stars";
   $("#notes-open").innerHTML =
     icon(groupOf(n) ? "info" : "book") + "<span>" + infoLabel(n) + "</span>";
   $("#notes-open").title = "Information (I)";
@@ -561,19 +610,23 @@ function paintRoute(n) {
             ? "UTC orbit model"
             : "Schematic map");
   const rotatable = scene.rotatable && !n.scaleFactor;
-  const summary = redshiftCount(n.id)
-    ? "Spectroscopic 3D"
-    : hasVolume(n)
-      ? "3D illustration"
-      : smallModel(n)
-        ? "3D model"
-        : n.body?.letter
-          ? exoplanetView(n.body).label
-          : n.starType
-            ? "3D illustration"
-            : n.body
-              ? "3D globe"
-              : medium;
+  const summary = n.cluster
+    ? n.id === "m13" || n.id === "r136"
+      ? "3D · Modelled depth"
+      : "3D · Gaia distances"
+    : redshiftCount(n.id)
+      ? "Spectroscopic 3D"
+      : hasVolume(n)
+        ? "3D illustration"
+        : smallModel(n)
+          ? "3D model"
+          : n.body?.letter
+            ? exoplanetView(n.body).label
+            : n.starType
+              ? "3D illustration"
+              : n.body
+                ? "3D globe"
+                : medium;
   const button = make("button", "", summary + " · Credits");
   button.onclick = () => showPanel("credits");
   credit.append(button);
@@ -848,10 +901,12 @@ function showPanel(kind) {
   returnFocus = document.activeElement;
   panel = kind;
   renderPanel();
-  if (kind === "credits") sheet.querySelector("h2").after(checkButton);
+  if (kind === "credits" && !current.cluster)
+    sheet.querySelector("h2").after(checkButton);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   if (kind === "index") $("#object-query").focus();
+  else if (kind === "members") $("#cluster-query")?.focus();
   else $("#close-sheet").focus();
 }
 function creditsFor(n) {
@@ -923,8 +978,159 @@ function targetList(ids) {
   }
   return list;
 }
+function renderClusterPanel(n) {
+  const asset = loadCluster(n.id);
+  if (!asset.value) {
+    const unavailable = asset.state === "unavailable";
+    sheet.replaceChildren(
+      title(n.name + " stars"),
+      make(
+        "p",
+        "",
+        unavailable ? "Star catalog unavailable." : "Loading star catalog…",
+      ),
+    );
+    if (unavailable) {
+      const retry = make("button", "chart-action", "Retry catalog");
+      retry.onclick = () => {
+        asset.retry();
+        renderClusterPanel(n);
+      };
+      sheet.append(retry);
+    } else
+      asset.ready.then(() => {
+        if (dialog.open && current === n && panel === "members")
+          renderClusterPanel(n);
+      });
+    return;
+  }
+  const goPanel = (name) => {
+    panel = name;
+    renderClusterPanel(n);
+    const header = $("#sheet-title");
+    header.tabIndex = -1;
+    header.focus();
+    dialog.scrollTop = 0;
+  };
+  if (panel === "member") {
+    const [star] = clusterSelection;
+    const rows = [
+      ["Catalog ID", star.id],
+      ["Right ascension", star.ra.toFixed(5) + "°"],
+      ["Declination", star.dec.toFixed(5) + "°"],
+      ["Apparent magnitude · " + star.band, star.mag.toFixed(2)],
+      ["Depth", star.depth],
+    ];
+    if (star.distance !== null)
+      rows.push(["Distance used", star.distance.toFixed(1) + " pc"]);
+    if (star.detail) rows.push(["Catalog note", star.detail]);
+    const actions = make("div", "cluster-member-actions");
+    const locate = make("button", "chart-action", "Highlight in model");
+    locate.onclick = () => {
+      scene.clusters.selected = star.id;
+      const p = scene.clusters.points.find((item) => item.star === star);
+      if (p && scene.zoom > 1.05) {
+        scene.goalX += scene.focus.x - p.x;
+        scene.goalY += scene.focus.y - p.y;
+        scene.constrainPan();
+      }
+      $("#sky-status").textContent = (star.name || star.id) + " highlighted";
+      dialog.close();
+    };
+    const browse = make("button", "chart-action", "Browse all stars");
+    browse.onclick = () => goPanel("members");
+    actions.append(locate, browse);
+    sheet.replaceChildren(
+      title(star.name || star.id),
+      make(
+        "p",
+        "",
+        n.name +
+          " · " +
+          (star.distance == null
+            ? "Observed sky position"
+            : "Catalogued source"),
+      ),
+      table(rows),
+      actions,
+    );
+    return;
+  }
+  const heading = title(
+    panel === "cluster-nearby" ? "Stars near this point" : n.name + " stars",
+  );
+  const items =
+    panel === "cluster-nearby" ? clusterSelection : asset.value.points;
+  const input = make("input", "index-search");
+  input.type = "search";
+  input.id = "cluster-query";
+  input.placeholder = "Name or catalog ID";
+  input.setAttribute("aria-label", "Search cluster stars");
+  const list = make("div", "index-list cluster-list");
+  const pager = make("div", "cluster-member-actions");
+  const previous = make("button", "chart-action", "Previous stars");
+  const count = make("span");
+  count.setAttribute("role", "status");
+  const next = make("button", "chart-action", "Next stars");
+  pager.append(previous, count, next);
+  const perPage = 36;
+  let page = 0;
+  function render() {
+    const q = input.value.trim().toLowerCase();
+    const matches = items.filter((s) =>
+      ((s.name || "") + " " + s.id).toLowerCase().includes(q),
+    );
+    const start = page * perPage,
+      end = Math.min(start + perPage, matches.length);
+    previous.disabled = page === 0;
+    next.disabled = end === matches.length;
+    count.textContent = matches.length
+      ? start + 1 + "–" + end + " of " + matches.length
+      : "No matches";
+    list.replaceChildren();
+    for (const s of matches.slice(start, end)) {
+      const item = make("button", "belt-result", s.name || s.id);
+      item.append(make("small", "", s.band + " " + s.mag.toFixed(2) + " mag"));
+      item.onclick = () => {
+        clusterSelection = [s];
+        goPanel("member");
+      };
+      list.append(item);
+    }
+  }
+  previous.onclick = () => {
+    page--;
+    render();
+  };
+  next.onclick = () => {
+    page++;
+    render();
+  };
+  input.oninput = () => {
+    page = 0;
+    render();
+  };
+  if (panel === "cluster-nearby") {
+    const browse = make("button", "chart-action", "Browse all stars");
+    browse.onclick = () => goPanel("members");
+    sheet.replaceChildren(heading, list, browse);
+  } else {
+    sheet.replaceChildren(
+      heading,
+      make("p", "", n.evidence + "."),
+      input,
+      pager,
+      list,
+    );
+  }
+  render();
+}
 function renderPanel() {
   const n = current;
+  if (["member", "members", "cluster-nearby"].includes(panel)) {
+    renderClusterPanel(n);
+    return;
+  }
   if (panel === "moons") {
     const moons = n.children.filter((id) => objects.get(id)?.satellite);
     sheet.replaceChildren(
@@ -983,10 +1189,42 @@ function renderPanel() {
     );
     return;
   }
-  if (panel === "credits" && scene.night) {
+  if (panel === "credits" && scene.polar) {
     sheet.replaceChildren(
-      title("Sky calculations"),
-      make("p", "", n.evidence + "."),
+      title("Sky map sources"),
+      make(
+        "p",
+        "",
+        n.evidence +
+          ". Star patterns follow the IAU Office of Astronomy for Education charts, adapted from Sinnott and Fienberg with patterns by Alan MacRobert. Some constellations have boundaries only.",
+      ),
+      sources([
+        [n.sourceLabel, n.source],
+        ...n.additionalSources,
+        [
+          "Davenhall & Leggett · IAU boundary coordinates",
+          "https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49",
+        ],
+        [
+          "IAU · Constellation charts and pattern credits",
+          "https://www.iau.org/IAU/IAU/Astronomy-FAQs/Constellations.aspx",
+        ],
+        [
+          "Skymap · J2000 boundary and pattern transcription",
+          "https://github.com/rhannequin/skymap#constellations",
+        ],
+        [
+          "Constellation pattern license · CC BY 4.0",
+          "https://creativecommons.org/licenses/by/4.0/",
+        ],
+      ]),
+    );
+    return;
+  }
+  if (panel === "credits" && n.cluster) {
+    sheet.replaceChildren(
+      title(n.name + " · Model sources"),
+      make("p", "", n.method),
       sources([[n.sourceLabel, n.source], ...n.additionalSources]),
     );
     return;
@@ -1011,7 +1249,7 @@ function renderPanel() {
   }
   if (panel === "notes") {
     const refs = [[n.sourceLabel, n.source], ...(n.additionalSources || [])];
-    const notes = [n.evidence + ".", n.normalization];
+    const notes = [n.evidence + ".", n.normalization, n.method];
     if (n.id === "universe")
       notes.push(
         "Select a collection to see its objects, drag to pan or scroll to zoom. Each image represents a section of the atlas. Sizes and positions are illustrative. Cosmology compares mathematical expansion histories. Other universes remain hypothetical.",
@@ -1049,6 +1287,7 @@ function renderPanel() {
     ["All", null],
     ["Planets", "worlds"],
     ["Stars", "stars"],
+    ["Star clusters", "clusters"],
     ["Systems", "solar-neighborhood"],
     ["Galaxies", "galaxies"],
     ["Moons", "moons"],
@@ -1082,7 +1321,12 @@ function renderPanel() {
         ? ids.map((id) => objects.get(id))
         : objects.values()) {
       const name = clean(displayName(obj));
-      const haystack = [obj.id, obj.kind, ...obj.facts.flat()].map(clean);
+      const haystack = [
+        obj.id,
+        obj.kind,
+        obj.aliases || "",
+        ...obj.facts.flat(),
+      ].map(clean);
       const rank =
         name === q
           ? 0
@@ -1138,6 +1382,13 @@ function renderPanel() {
   sheet.replaceChildren(title("Object index"), input, filters, list);
 }
 $("#notes-open").onclick = () => showObject();
+$("#cluster-stars").onclick = () => showPanel("members");
+$("#cluster-earth").onclick = () => {
+  autoOrbit(false);
+  scene.center();
+  Object.assign(scene, { yaw: 0, lat: 0, roll: 0 });
+  $("#sky-status").textContent = "Earth view of " + current.name;
+};
 $("#index-open").onclick = () => showPanel("index");
 $("#signal").onclick = () => showPanel("telemetry");
 $("#close-sheet").onclick = () => dialog.close();

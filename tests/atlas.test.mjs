@@ -130,7 +130,9 @@ test("The star chart projects catalog directions around each pole and fits both 
   const equator = projectStar({ ra: 6, dec: 0, mag: 4 }, pair);
   close(equator.x, pair[0].x + pair[0].radius);
   const all = projectChart("star-chart", 390, 844);
-  assert.equal(all.length, 101);
+  assert.equal(all.length, 105);
+  for (const id of ["pleiades", "hyades", "m13", "r136"])
+    assert.ok(all.some((point) => point.id === id));
   for (const p of all) {
     const { ra, dec } = objects.get(p.id).coordinates;
     assert.ok(ra >= 0 && ra < 24 && Math.abs(dec) <= 90);
