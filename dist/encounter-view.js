@@ -12,6 +12,7 @@ export function modelInspector({
   credit,
   paint,
   prepare,
+  retry,
   origin = () => ({ yaw: 0, lat: 0 }),
   turn,
   autoplay = true,
@@ -36,9 +37,13 @@ export function modelInspector({
   const viewport = el("div");
   viewport.className = "enc-model-viewport";
   viewport.append(canvas);
-  const notice = modelNotice(viewport);
-  root.append(viewport, bar, caption);
   const ctx = canvas.getContext("2d", { alpha: false });
+  const notice = modelNotice(
+    viewport,
+    ctx && retry ? () => load(retry) : null,
+    canvas,
+  );
+  root.append(viewport, bar, caption);
   let available = !!ctx && !prepare;
   let state = ctx ? (prepare ? "loading" : "ready") : "unavailable";
   const pose = { ...origin(), zoom: 1 };
@@ -223,9 +228,12 @@ export function modelInspector({
     { passive: false },
   );
   observer.observe(canvas);
-  if (prepare)
+  if (prepare) load(prepare);
+  function load(start) {
+    available = false;
+    updateState("loading");
     Promise.resolve()
-      .then(prepare)
+      .then(start)
       .then(
         (result) => {
           if (!root.isConnected) return;
@@ -234,11 +242,13 @@ export function modelInspector({
             return;
           }
           available = true;
+          previous = null;
           request();
         },
         () => {
           if (root.isConnected) updateState("unavailable");
         },
       );
+  }
   return root;
 }

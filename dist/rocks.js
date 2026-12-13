@@ -1,5 +1,6 @@
 // Small-body inspector. The science data are bundled per object and fetched
 // by the ES module loader only when the corresponding surface is requested.
+import { modelAsset } from "./model-loading.js";
 import { viewVector } from "./orbit-camera.js";
 import { damitCatalog } from "./damit-catalog.js";
 
@@ -175,22 +176,19 @@ function request(key, obj) {
   if (!spacecraft && !solution(key, obj)) return;
   const name = spacecraft ? key : "damit-" + number;
   if (!assets.has(name)) {
-    const entry = { state: "loading" };
-    assets.set(name, entry);
-    entry.ready = import("./assets/rocks/" + name + ".js?v=1")
-      .then(({ default: record }) => {
-        if (record.vertices) entry.shape = unpackShape(record);
-        else {
-          const { n, stride, data } = record;
-          const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-          if (bytes.length !== 6 * (n + 1) ** 2 * stride)
-            throw Error("Truncated shape");
-          entry.shape = { n, stride, bytes };
-        }
-        entry.state = "ready";
-        return entry.state;
-      })
-      .catch(() => (entry.state = "unavailable"));
+    const url = "./assets/rocks/" + name + ".js?v=1";
+    assets.set(
+      name,
+      modelAsset(url, async (path) => {
+        const { default: record } = await import(path);
+        if (record.vertices) return unpackShape(record);
+        const { n, stride, data } = record;
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        if (bytes.length !== 6 * (n + 1) ** 2 * stride)
+          throw Error("Truncated shape");
+        return { n, stride, bytes };
+      }),
+    );
   }
   return assets.get(name);
 }
@@ -203,7 +201,16 @@ export class Rocks {
     return request(keyOf(obj), obj)?.state ?? "ready";
   }
   async prepare(obj) {
-    return (await request(keyOf(obj), obj)?.ready) ?? "ready";
+    const asset = request(keyOf(obj), obj);
+    if (!asset) return "ready";
+    await asset.ready;
+    return asset.state;
+  }
+  async retry(obj) {
+    const asset = request(keyOf(obj), obj);
+    if (!asset) return "ready";
+    await asset.retry();
+    return asset.state;
   }
   draw(ctx, obj, x, y, r, pose, clock = 0) {
     if (!isRock(obj) || !(r > 0) || this.status(obj) !== "ready") return false;
@@ -234,7 +241,7 @@ export class Rocks {
       solution(key, obj)?.[1] || obj.rotation || records.get(key)?.[5];
     const stamp = [
       size,
-      !!request(key, obj)?.shape,
+      !!request(key, obj)?.value,
       pose.yaw,
       pose.lat,
       pose.roll,
@@ -258,7 +265,7 @@ export class Rocks {
     if (this.status(obj) !== "ready") return null;
     const key = keyOf(obj);
     const rec = records.get(key);
-    const grid = request(key, obj)?.shape;
+    const grid = request(key, obj)?.value;
     const step = size < 96 ? 16 : size < 300 ? 32 : grid ? 64 : 48;
     const id = [key, obj.number, !!grid, step].join("/");
     this.cache ??= new Map();

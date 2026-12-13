@@ -194,7 +194,9 @@ test("Inspector gestures, loading, first paint, and failures remain distinct", a
     });
     delayed.isConnected = true;
     const [loadViewport, loadTools, caption] = delayed.children;
-    const [loadCanvas, message] = loadViewport.children;
+    const [loadCanvas, notice] = loadViewport.children;
+    const [message, noRetry] = notice.children;
+    assert.equal(noRetry, undefined);
     resize();
     await nextTask();
     assert.match(message.textContent, /Loading 3D model/);
@@ -205,30 +207,59 @@ test("Inspector gestures, loading, first paint, and failures remain distinct", a
     finish("ready");
     await nextTask();
     assert.equal(paints, 0);
-    assert.equal(message.hidden, false);
+    assert.equal(notice.hidden, false);
     assert.equal(caption.hidden, true);
     draw();
     assert.equal(paints, 1);
-    assert.equal(message.hidden, true);
+    assert.equal(notice.hidden, true);
     assert.equal(loadCanvas.style.visibility, "visible");
     assert.equal(loadTools.children[2].disabled, false);
     assert.equal(caption.textContent, "Published mesh");
 
+    let finishRetry,
+      retries = 0,
+      recoveredPaints = 0;
     const failure = modelInspector({
       subject: "Psyche",
-      credit() {},
+      credit(node) {
+        node.textContent = "Archive mesh";
+      },
       paint() {
-        assert.fail("Unavailable meshes must not paint a stand-in");
+        recoveredPaints++;
+        return true;
       },
       prepare: () => Promise.reject(new Error("Network failure")),
+      retry: () =>
+        new Promise((resolve) => {
+          retries++;
+          finishRetry = resolve;
+        }),
     });
     failure.isConnected = true;
     resize();
     await nextTask();
-    const [failedViewport, failedTools] = failure.children;
-    assert.match(failedViewport.children[1].textContent, /unavailable/);
+    const [failedViewport, failedTools, recoveredCaption] = failure.children;
+    const [recoveredCanvas, failedNotice] = failedViewport.children;
+    const [status, retry] = failedNotice.children;
+    assert.match(status.textContent, /unavailable/);
+    assert.equal(retry.hidden, false);
     assert.equal(failedTools.children[2].disabled, true);
     assert.equal(callback, undefined);
+    retry.onclick();
+    retry.onclick();
+    await nextTask();
+    assert.equal(retries, 1);
+    assert.equal(retry.hidden, true);
+    assert.match(status.textContent, /Loading/);
+    assert.equal(recoveredCanvas.style.visibility, "hidden");
+    finishRetry("ready");
+    await nextTask();
+    assert.equal(recoveredPaints, 0);
+    draw();
+    assert.equal(recoveredPaints, 1);
+    assert.equal(failedNotice.hidden, true);
+    assert.equal(failedTools.children[2].disabled, false);
+    assert.equal(recoveredCaption.textContent, "Archive mesh");
   } finally {
     for (const name of names) {
       if (prior[name]) Object.defineProperty(globalThis, name, prior[name]);

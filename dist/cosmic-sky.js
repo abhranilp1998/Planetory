@@ -1,3 +1,4 @@
+import { loadModelImage } from "./model-loading.js";
 import { objects } from "./cosmic-objects.js";
 export const TAU = Math.PI * 2;
 export const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
@@ -75,19 +76,15 @@ export class SkyPhotos {
       const entry = cache.get(key);
       cache.delete(key);
       cache.set(key, entry);
-      return entry.photo;
+      return mask ? entry.photo : entry.asset.image;
     }
-    const entry = {},
-      image = new Image();
+    const entry = { asset: loadModelImage(url) };
     cache.set(key, entry);
     if (cache === this.highRes && cache.size > 9)
       cache.delete(cache.keys().next().value);
-    image.decoding = "async";
-    image.onload = () => {
-      if (!mask) {
-        entry.photo = image;
-        return;
-      }
+    if (!mask) return;
+    entry.asset.ready.then((image) => {
+      if (!image) return;
       const ratio = Math.min(
         1,
         1850 / Math.max(image.naturalWidth, image.naturalHeight),
@@ -110,16 +107,17 @@ export class SkyPhotos {
       c.fillStyle = fade;
       c.fillRect(-1, -1, 2, 2);
       entry.photo = out;
-    };
-    image.onerror = () => {
-      entry.failed = true;
-    };
-    image.src = url;
+    });
+  }
+  observation(url) {
+    this.get(url);
+    return (url.includes("thumb") ? this.cache : this.highRes).get(url).asset;
   }
   status(url) {
-    this.get(url);
-    const entry = (url.includes("thumb") ? this.cache : this.highRes).get(url);
-    return entry?.photo ? "ready" : entry?.failed ? "unavailable" : "loading";
+    return this.observation(url).state;
+  }
+  retry(url) {
+    return this.observation(url).retry();
   }
   object(n, large = false) {
     if (n.satellite || n.asteroid)

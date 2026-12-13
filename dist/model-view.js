@@ -5,7 +5,7 @@ import {
   moonSource,
   shapeSource,
 } from "./moon-geometry.js";
-import { drawMoon, prepareMoon, moonStatus } from "./moon-model.js";
+import { drawMoon, prepareMoon, moonStatus, retryMoon } from "./moon-model.js";
 import { Rocks, rockNote, rockSources, isRock } from "./rocks.js";
 import { paintModelNotice } from "./model-loading.js";
 const rocks = new Rocks();
@@ -18,6 +18,10 @@ export function prepareSmall(n, detail = false) {
     return rocks.prepare(n);
   }
   if (moonRadii[n.id]) return prepareMoon(n.id, detail);
+}
+export function retrySmall(n) {
+  if (rockModel(n)) return rocks.retry(n);
+  if (moonRadii[n.id]) retryMoon(n.id);
 }
 export function smallNote(n) {
   return (

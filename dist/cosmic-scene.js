@@ -14,7 +14,12 @@ import {
 } from "./orbit-camera.js";
 import { previewOrbits, paintOrbits } from "./model-preview.js";
 import { Volumes, hasVolume } from "./volumes.js";
-import { drawSmall, smallModel, prepareSmall } from "./model-view.js";
+import {
+  drawSmall,
+  smallModel,
+  prepareSmall,
+  retrySmall,
+} from "./model-view.js";
 import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
 import { modelNotice, showModelNotice } from "./model-loading.js";
 import { Globes, drawMiniature } from "./globes.js";
@@ -119,7 +124,13 @@ export class CosmicScene {
     this.front = front.getContext("2d");
     this.ctx = this.canvas.getContext("2d", { alpha: false });
     this.pins = stage.querySelector("#sky-pins");
-    this.modelNotice = modelNotice(stage);
+    this.modelNotice = modelNotice(stage, () => {
+      const node = this.node;
+      if (this.inspecting) this.photos.retry(node.image);
+      else if (node.body) this.globes.retry(node.body);
+      else retrySmall(node);
+      this.draw(performance.now());
+    });
     this.photos = new SkyPhotos();
     this.volumes = new Volumes();
     this.background = new SkyBackground(this.photos);

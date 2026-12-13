@@ -42,7 +42,7 @@ export class Scene {
     this.canvas = el.querySelector("#space");
     this.ctx = this.canvas.getContext("2d");
     this.globes = new Globes(el.querySelector("#worlds"));
-    this.modelNotice = modelNotice(el);
+    this.modelNotice = modelNotice(el, () => this.globes.retry(this.body));
     this.tags = el.querySelector("#tags");
     this.system = localSystem;
     this.body = PLANETS[2];
@@ -264,7 +264,7 @@ export class Scene {
     const skip = (e) =>
       this.inLibrary ||
       e.target.closest(
-        ".hero button,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions",
+        ".hero button,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
       );
     const point = (e) => {
       const b = el.getBoundingClientRect();

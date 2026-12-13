@@ -253,6 +253,10 @@ export class Globes {
     const rings = figure(id).outer ? this.asset(id + "-ring") : null;
     return { full, small, rings };
   }
+  retry(body) {
+    const { full, small, rings } = this.prepare(body);
+    for (const asset of new Set([full, small, rings])) asset?.retry?.();
+  }
   render(
     ctx,
     body,

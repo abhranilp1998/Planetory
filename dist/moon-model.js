@@ -1,15 +1,12 @@
 import { basis, ellipsoid, unpackMimas } from "./moon-geometry.js";
 import { MeshPass } from "./moon-shader.js";
-import { loadModelImage } from "./model-loading.js";
+import { loadModelImage, modelAsset } from "./model-loading.js";
 
 const images = new Map(),
   meshes = new Map(),
   projections = new Map();
 const pixels = new WeakMap();
-let gpu,
-  mimas,
-  mimasRequest,
-  mimasFailed = false;
+let gpu, mimas;
 export function loadSurface(key, img = new Image()) {
   return loadModelImage("./assets/models/" + key + ".webp", img);
 }
@@ -25,26 +22,22 @@ function assetsForMoon(id, large) {
   const preview = imageAsset(id + "-small");
   const detail = large ? imageAsset(id) : null;
   if (id === "mimas") {
-    mimasRequest ??= import("./mimas-mesh.js")
-      .then((data) => {
-        mimas = unpackMimas(data);
-      })
-      .catch(() => {
-        mimasFailed = true;
-      });
+    mimas ??= modelAsset("./mimas-mesh.js", async (path) =>
+      unpackMimas(await import(path)),
+    );
     if (large) imageAsset("mimas-normal");
   }
   return { preview, detail };
 }
 export function moonStatus(id, large = false) {
   const { preview, detail } = assetsForMoon(id, large);
-  if (id === "mimas" && mimasFailed) return "unavailable";
+  if (id === "mimas" && mimas.state === "unavailable") return "unavailable";
   if (
     preview.state === "unavailable" &&
     (!detail || detail.state === "unavailable")
   )
     return "unavailable";
-  if (!(preview.image || detail?.image) || (id === "mimas" && !mimas))
+  if (!(preview.image || detail?.image) || (id === "mimas" && !mimas.value))
     return "loading";
   return "ready";
 }
@@ -53,10 +46,20 @@ export async function prepareMoon(id, large = false) {
   await Promise.all([
     preview.ready,
     detail?.ready,
-    id === "mimas" ? mimasRequest : null,
+    id === "mimas" ? mimas.ready : null,
   ]);
   return moonStatus(id, large);
 }
+export function retryMoon(id) {
+  const { preview, detail } = assetsForMoon(id, true);
+  preview.retry();
+  detail.retry();
+  if (id === "mimas") {
+    mimas.retry();
+    imageAsset("mimas-normal").retry();
+  }
+}
+
 function samples(img) {
   if (!pixels.has(img)) {
     const canvas = document.createElement("canvas"),
@@ -171,7 +174,7 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
   if (moonStatus(id, large) !== "ready") return false;
   const full = large && imageAsset(id).image,
     albedo = full || imageAsset(id + "-small").image;
-  const useMesh = id === "mimas" && mimas;
+  const useMesh = id === "mimas" && mimas.value;
   const lod = large ? 144 : r > 27 ? 48 : 24;
   const key = id + "/" + lod;
   if (!useMesh && !meshes.has(key)) meshes.set(key, ellipsoid(id, lod));

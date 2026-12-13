@@ -461,6 +461,7 @@ export function beltModel(body) {
     turn,
     autoplay: false,
     prepare: () => rocks.prepare(body),
+    retry: () => rocks.retry(body),
     credit(node) {
       node.textContent = rockNote(body);
       if (rocks.status(body) === "ready")

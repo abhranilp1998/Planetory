@@ -12,6 +12,7 @@ import {
   moonRadii,
 } from "../dist/moon-geometry.js";
 import { Globes } from "../dist/globes.js";
+import { modelAsset } from "../dist/model-loading.js";
 import { rasterMoon, loadSurface } from "../dist/moon-model.js";
 import * as packed from "../dist/mimas-mesh.js";
 import { turn, homePose } from "../dist/orientation.js";
@@ -97,6 +98,37 @@ test("Dimension metadata cannot swap the active texture before decoding finishes
   assert.equal(await broken.ready, null);
   assert.equal(broken.image, null);
   assert.equal(broken.state, "unavailable");
+});
+test("An explicit retry bypasses failed URLs and shares each in-flight attempt", async () => {
+  const paths = [];
+  let settle;
+  const mesh = { faceCount: 8 };
+  const asset = modelAsset("./mesh.js?v=atlas", (path) => {
+    paths.push(path);
+    return new Promise((resolve) => {
+      settle = resolve;
+    });
+  });
+  assert.equal(asset.retry(), asset.ready);
+  settle(null);
+  assert.equal(await asset.ready, null);
+  assert.equal(asset.state, "unavailable");
+  const first = asset.retry();
+  assert.equal(first, asset.retry());
+  assert.equal(asset.state, "loading");
+  settle(null);
+  assert.equal(await first, null);
+  const second = asset.retry();
+  settle(mesh);
+  assert.equal(await second, mesh);
+  assert.equal(asset.retry(), second);
+  assert.equal(asset.state, "ready");
+  assert.equal(asset.value, mesh);
+  assert.equal(paths.length, 3);
+  assert.equal(paths[0], "./mesh.js?v=atlas");
+  for (const path of paths.slice(1))
+    assert.match(path, /[?]v=atlas&retry=[\d-]+$/);
+  assert.notEqual(paths[1], paths[2]);
 });
 test("NASA Mimas topology and JPL triaxial ellipsoids have indexed, normalized vertices and complete UVs", () => {
   assert.equal(mimas.vertex.length, 5559 * 8);
