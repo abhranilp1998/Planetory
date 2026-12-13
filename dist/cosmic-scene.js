@@ -19,9 +19,14 @@ import {
   smallModel,
   prepareSmall,
   retrySmall,
+  smallDetailStatus,
 } from "./model-view.js";
 import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
-import { modelNotice, showModelNotice } from "./model-loading.js";
+import {
+  modelNotice,
+  showModelNotice,
+  textureNotice,
+} from "./model-loading.js";
 import { Globes, drawMiniature } from "./globes.js";
 import {
   anchorPan,
@@ -131,6 +136,16 @@ export class CosmicScene {
       else retrySmall(node);
       this.draw(performance.now());
     });
+    this.textureNotice = textureNotice(
+      stage.querySelector("#subject"),
+      () => {
+        const node = this.node;
+        if (node.body) this.globes.retry(node.body, true);
+        else retrySmall(node, true);
+        this.draw(performance.now());
+      },
+      stage,
+    );
     this.photos = new SkyPhotos();
     this.volumes = new Volumes();
     this.background = new SkyBackground(this.photos);
@@ -732,6 +747,7 @@ export class CosmicScene {
       f = this.flight;
     if (this.inspecting) {
       const pic = this.photos.get(n.image);
+      showModelNotice(this.textureNotice, "ready", "HD textures");
       showModelNotice(
         this.modelNotice,
         this.photos.status(n.image),
@@ -884,6 +900,14 @@ export class CosmicScene {
       n.name + " model",
       base.x,
       base.y,
+    );
+    const detailState = n.body
+      ? this.globes.detailStatus(n.body)
+      : smallDetailStatus(n);
+    showModelNotice(
+      this.textureNotice,
+      !f && modelState === "ready" ? detailState : "ready",
+      "HD textures",
     );
     if (!f) {
       if (this.polar) this.placeStars(labels, zoom);

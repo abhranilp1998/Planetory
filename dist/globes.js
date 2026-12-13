@@ -1,4 +1,8 @@
-import { loadModelImage, paintModelNotice } from "./model-loading.js";
+import {
+  loadModelImage,
+  paintModelNotice,
+  textureStatus,
+} from "./model-loading.js";
 import { figure } from "./orientation.js";
 import { SoftwareGlobe } from "./software-globe.js";
 import {
@@ -253,9 +257,22 @@ export class Globes {
     const rings = figure(id).outer ? this.asset(id + "-ring") : null;
     return { full, small, rings };
   }
-  retry(body) {
-    const { full, small, rings } = this.prepare(body);
-    for (const asset of new Set([full, small, rings])) asset?.retry?.();
+  detailAssets({ id }) {
+    const full = this.images.get(id);
+    return id === "earth"
+      ? [full, this.images.get("earth-clouds"), this.images.get("earth-night")]
+      : [full];
+  }
+  detailStatus(body) {
+    return textureStatus(this.detailAssets(body));
+  }
+  retry(body, detailOnly = false) {
+    const assets = this.detailAssets(body);
+    if (!detailOnly) {
+      const { full, small, rings } = this.prepare(body);
+      assets.push(full, small, rings);
+    }
+    for (const asset of new Set(assets)) asset?.retry?.();
   }
   render(
     ctx,

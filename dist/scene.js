@@ -1,5 +1,9 @@
 import { figure, turn, homePose, ringTarget } from "./orientation.js";
-import { modelNotice, showModelNotice } from "./model-loading.js";
+import {
+  modelNotice,
+  showModelNotice,
+  textureNotice,
+} from "./model-loading.js";
 import { Globes, drawMiniature } from "./globes.js";
 import { objects } from "./cosmic-objects.js";
 import { drawSmall } from "./model-view.js";
@@ -43,6 +47,11 @@ export class Scene {
     this.ctx = this.canvas.getContext("2d");
     this.globes = new Globes(el.querySelector("#worlds"));
     this.modelNotice = modelNotice(el, () => this.globes.retry(this.body));
+    this.textureNotice = textureNotice(
+      el.querySelector("#hero"),
+      () => this.globes.retry(this.body, true),
+      el,
+    );
     this.tags = el.querySelector("#tags");
     this.system = localSystem;
     this.body = PLANETS[2];
@@ -1034,12 +1043,20 @@ export class Scene {
       }
     }
     this.drawLocal({ x, y, r }, t, epoch, true);
+    const showStatus = !this.inLibrary && t <= 0.7;
     showModelNotice(
       this.modelNotice,
-      this.inLibrary || t > 0.7 ? "ready" : modelState,
+      showStatus ? modelState : "ready",
       this.body.name + " model",
       l.x,
       l.y,
+    );
+    showModelNotice(
+      this.textureNotice,
+      showStatus && focusedVisible && modelState === "ready"
+        ? this.globes.detailStatus(this.body)
+        : "ready",
+      "HD textures",
     );
     for (const [key, el] of this.tagNodes)
       if (!this.used.has(key)) el.hidden = true;

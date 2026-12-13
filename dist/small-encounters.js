@@ -690,11 +690,12 @@ function createPanel(onLocate) {
     };
   }
   function browse(ms, nearby, visible = true) {
+    const pageSize = 32;
     const list = el("div");
     const form = el("div", "filter");
     const search = el("input");
     search.type = "search";
-    search.placeholder = "Search by name or number";
+    search.placeholder = "Name or number";
     search.setAttribute("aria-label", "Search the main belt");
     const count = el("small");
     count.setAttribute("role", "status");
@@ -708,7 +709,22 @@ function createPanel(onLocate) {
     ]) {
       sort.append(el("option", null, text));
     }
-    form.append(search, count, sort);
+    const pager = el("nav", "pager");
+    pager.setAttribute("aria-label", "Belt result pages");
+    const previous = button(
+      "Previous page",
+      () => renderPage(page - 1),
+      "round",
+      "prev",
+    );
+    const next = button(
+      "Next page",
+      () => renderPage(page + 1),
+      "round",
+      "next",
+    );
+    pager.append(previous, count, next);
+    form.append(search, sort, pager);
     const all = button(
       "All " + belt.length + " objects",
       () => browse(ms, undefined, visible),
@@ -716,9 +732,8 @@ function createPanel(onLocate) {
       "search",
     );
     const results = el("div", "results");
-    const more = button("Show more", () => renderRows(true), "chip", "plus");
     let items = [],
-      shown = 0;
+      page = 0;
     const locate = visible
       ? (body) => {
           onLocate(body);
@@ -738,9 +753,23 @@ function createPanel(onLocate) {
         (body.number === 1 ? "Dwarf planet" : "Main belt") + " · " + body.number
       );
     }
-    function renderRows(continueList = false) {
-      const next = items.slice(shown, shown + 32);
-      for (const body of next) {
+    function renderPage(index) {
+      const lastPage = Math.max(0, Math.ceil(items.length / pageSize) - 1);
+      page = Math.min(lastPage, Math.max(0, index));
+      const start = page * pageSize;
+      const end = Math.min(start + pageSize, items.length);
+      count.textContent = items.length
+        ? start + 1 + "–" + end + " of " + items.length
+        : "No matches";
+      const focus = document.activeElement;
+      previous.disabled = page === 0;
+      next.disabled = page === lastPage;
+      if (focus === previous && previous.disabled)
+        next.focus({ preventScroll: true });
+      if (focus === next && next.disabled)
+        previous.focus({ preventScroll: true });
+      results.replaceChildren();
+      for (const body of items.slice(start, end)) {
         const marker =
           sort.selectedIndex === 2
             ? Math.round(body.period) + " d"
@@ -757,10 +786,12 @@ function createPanel(onLocate) {
           () => open(body, returnToList()),
         );
         results.append(node);
-        if (continueList && body === next[0]) node.focus();
       }
-      shown += next.length;
-      more.hidden = shown >= items.length;
+      if (!items.length)
+        results.append(
+          el("p", null, "No match in this sample. Try another name or number."),
+        );
+      main.scrollTop = 0;
     }
     function refresh() {
       const query = search.value.trim().toLowerCase();
@@ -771,16 +802,7 @@ function createPanel(onLocate) {
         items.sort((a, b) => b.diameter - a.diameter);
       if (sort.selectedIndex === 2) items.sort((a, b) => a.period - b.period);
       if (sort.selectedIndex === 3) items.sort((a, b) => b.i - a.i);
-      count.textContent =
-        items.length + " " + (items.length === 1 ? "match" : "matches");
-      shown = 0;
-      results.replaceChildren();
-      renderRows();
-      if (!shown)
-        results.append(
-          el("p", null, "No match in this sample. Try another name or number."),
-        );
-      main.scrollTop = 0;
+      renderPage(0);
     }
     sort.onchange = refresh;
     search.oninput = refresh;
@@ -808,7 +830,6 @@ function createPanel(onLocate) {
       );
     list.append(
       results,
-      more,
       link(
         "NASA · The main asteroid belt",
         NASA + "solar-system/asteroids/facts/",

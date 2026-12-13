@@ -202,7 +202,6 @@ dialog.enc-dialog.enc-out::backdrop {
   max-width: 100%;
 }
 .enc-filter input {
-  grid-column: 1/-1;
   min-width: 0;
   min-height: 43px;
   width: 100%;
@@ -211,6 +210,25 @@ dialog.enc-dialog.enc-out::backdrop {
 .enc-filter select {
   min-height: 34px;
   font-size: 13px;
+}
+.enc-pager {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enc-dialog .enc-pager .enc-round {
+  width: 44px;
+  height: 44px;
+}
+.enc-pager .enc-round:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.enc-pager small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .enc-dialog small {
   display: block;
@@ -239,10 +257,6 @@ dialog.enc-dialog.enc-out::backdrop {
 }
 .enc-dialog .enc-results {
   margin: 12px 0;
-}
-.enc-results + .enc-chip {
-  display: flex;
-  margin: 0 auto;
 }
 .enc-chart {
   display: grid;
@@ -320,18 +334,17 @@ dialog.enc-dialog.enc-out::backdrop {
   .enc-dialog .enc-toolbar h2 {
     font-size: 23px;
   }
-  .enc-dialog .enc-filter {
-    display: flex;
-    padding: 6px 0;
-  }
-  .enc-dialog .enc-filter small {
-    display: none;
-  }
-  .enc-dialog .enc-filter select {
-    flex: none;
-  }
   .enc-chart > svg {
     max-height: 112px;
+  }
+}
+@media (min-width: 500px) and (max-height: 490px) {
+  .enc-dialog .enc-filter {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 6px 0;
+  }
+  .enc-pager {
+    grid-column: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

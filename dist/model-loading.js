@@ -2,37 +2,51 @@ let retrySequence = 0;
 
 // Keep one attempt per asset. Dynamic imports cache failed fetches by URL,
 // so an explicit retry must request a fresh URL, including after a reload.
-export function modelAsset(url, read) {
+export function modelAsset(url, read, timeout = 15000) {
   const asset = {
     state: "loading",
     value: null,
+    retrying: false,
     retry() {
       if (asset.state === "unavailable") {
         const separator = url.includes("?") ? "&" : "?";
-        start(url + separator + "retry=" + Date.now() + "-" + ++retrySequence);
+        start(
+          url + separator + "retry=" + Date.now() + "-" + ++retrySequence,
+          true,
+        );
       }
       return asset.ready;
     },
   };
-  function start(path) {
+  function start(path, retrying = false) {
     asset.state = "loading";
-    let result;
-    try {
-      result = read(path);
-    } catch (error) {
-      result = Promise.reject(error);
-    }
-    asset.ready = Promise.resolve(result).then(
-      (value) => {
+    asset.retrying = retrying;
+    asset.ready = new Promise((resolve) => {
+      const controller = new AbortController();
+      let settled = false;
+      const deadline = setTimeout(() => {
+        finish(null);
+        controller.abort();
+      }, timeout);
+      function finish(value) {
+        // A dynamic import cannot be cancelled. Discard its result if a
+        // newer request can have started since this attempt timed out.
+        if (settled) return;
+        settled = true;
+        clearTimeout(deadline);
         asset.value = value;
         asset.state = value == null ? "unavailable" : "ready";
-        return value;
-      },
-      () => {
-        asset.state = "unavailable";
-        return null;
-      },
-    );
+        asset.retrying = false;
+        resolve(value);
+      }
+      try {
+        Promise.resolve(read(path, controller.signal)).then(finish, () =>
+          finish(null),
+        );
+      } catch {
+        finish(null);
+      }
+    });
   }
   start(url);
   return asset;
@@ -41,22 +55,32 @@ export function modelAsset(url, read) {
 // Dimensions can arrive before the image can be uploaded as a texture.
 export function loadModelImage(url, initialImage = new Image()) {
   let image = initialImage;
-  const asset = modelAsset(url, (path) => {
+  const asset = modelAsset(url, (path, signal) => {
     const img = image ?? new Image();
     image = null;
     img.decoding = "async";
     return new Promise((resolve) => {
+      function finish(value) {
+        img.onload = img.onerror = null;
+        signal.removeEventListener("abort", cancel);
+        resolve(value);
+      }
+      function cancel() {
+        finish(null);
+        img.removeAttribute("src");
+      }
+      signal.addEventListener("abort", cancel, { once: true });
       img.onload = async () => {
         try {
           await img.decode?.();
-          resolve(
+          finish(
             img.complete && img.naturalWidth && img.naturalHeight ? img : null,
           );
         } catch {
-          resolve(null);
+          finish(null);
         }
       };
-      img.onerror = () => resolve(null);
+      img.onerror = () => finish(null);
       img.src = path;
     });
   });
@@ -65,7 +89,12 @@ export function loadModelImage(url, initialImage = new Image()) {
   });
 }
 
-export function modelNotice(parent, onRetry, focusTarget = parent) {
+export function modelNotice(
+  parent,
+  onRetry,
+  focusTarget = parent,
+  label = "Retry",
+) {
   const root = document.createElement("div");
   root.className = "model-notice";
   root.tabIndex = -1;
@@ -78,7 +107,7 @@ export function modelNotice(parent, onRetry, focusTarget = parent) {
     retry = document.createElement("button");
     retry.type = "button";
     retry.className = "model-retry";
-    retry.textContent = "Retry";
+    retry.textContent = label;
     retry.hidden = true;
     retry.onclick = () => {
       if (root.dataset.state !== "unavailable") return;
@@ -90,6 +119,19 @@ export function modelNotice(parent, onRetry, focusTarget = parent) {
   }
   parent.append(root);
   return { root, message, retry, focusTarget };
+}
+
+export function textureNotice(parent, onRetry, focusTarget) {
+  const notice = modelNotice(parent, onRetry, focusTarget, "Retry HD");
+  notice.root.classList.add("model-texture-notice");
+  return notice;
+}
+
+export function textureStatus(assets) {
+  if (assets.some((asset) => asset?.retrying)) return "loading";
+  return assets.some((asset) => asset?.state === "unavailable")
+    ? "unavailable"
+    : "ready";
 }
 
 export function showModelNotice(notice, state, name, x, y) {

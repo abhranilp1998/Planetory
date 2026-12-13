@@ -1,6 +1,6 @@
 import { basis, ellipsoid, unpackMimas } from "./moon-geometry.js";
 import { MeshPass } from "./moon-shader.js";
-import { loadModelImage, modelAsset } from "./model-loading.js";
+import { loadModelImage, modelAsset, textureStatus } from "./model-loading.js";
 
 const images = new Map(),
   meshes = new Map(),
@@ -50,12 +50,18 @@ export async function prepareMoon(id, large = false) {
   ]);
   return moonStatus(id, large);
 }
-export function retryMoon(id) {
+export function moonDetailStatus(id) {
+  return textureStatus([
+    images.get(id),
+    id === "mimas" ? images.get("mimas-normal") : null,
+  ]);
+}
+export function retryMoon(id, detailOnly = false) {
   const { preview, detail } = assetsForMoon(id, true);
-  preview.retry();
+  if (!detailOnly) preview.retry();
   detail.retry();
   if (id === "mimas") {
-    mimas.retry();
+    if (!detailOnly) mimas.retry();
     imageAsset("mimas-normal").retry();
   }
 }

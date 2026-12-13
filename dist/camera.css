@@ -42,6 +42,28 @@
   outline: 2px solid #ffcf95;
   outline-offset: 2px;
 }
+.model-notice.model-texture-notice {
+  position: static;
+  transform: none;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 10px;
+  padding: 4px 6px 4px 10px;
+  text-align: left;
+}
+.model-notice.model-texture-notice[hidden] {
+  display: none;
+}
+.model-texture-notice .model-retry {
+  margin: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.model-texture-notice[data-state="loading"]::before {
+  margin: 0;
+}
 .model-notice[data-state="loading"]::before {
   content: "";
   display: inline-block;
@@ -214,9 +236,8 @@
     right: 10px;
   }
   .scene:not(.map-mode) .view-tools button {
-    min-height: 32px;
-    height: 32px;
-    min-width: 34px;
+    min-height: 44px;
+    min-width: 44px;
   }
   .scene.map-mode .locator #view-crumb {
     display: none;
@@ -234,7 +255,7 @@
     border-top: 0;
   }
   .scene:not(.map-mode) #angle {
-    top: 44px;
+    top: 55px;
     right: 12px;
   }
   .scene .locator #view-crumb {
@@ -251,6 +272,12 @@
 }
 .scene .view-tools button {
   border-radius: inherit;
+}
+@media (max-width: 980px), (pointer: coarse) {
+  .scene .view-tools button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .scene .body-tag.beyond {
   background: #131721eb;

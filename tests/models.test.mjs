@@ -130,6 +130,28 @@ test("An explicit retry bypasses failed URLs and shares each in-flight attempt",
     assert.match(path, /[?]v=atlas&retry=[\d-]+$/);
   assert.notEqual(paths[1], paths[2]);
 });
+test("A stalled asset times out and any late result stays out of the new attempt", async () => {
+  const attempts = [];
+  const asset = modelAsset(
+    "./first.js",
+    (url, signal) =>
+      new Promise((resolve) => attempts.push({ resolve, signal })),
+    30,
+  );
+  assert.equal(await asset.ready, null);
+  assert.equal(asset.state, "unavailable");
+  assert.equal(attempts[0].signal.aborted, true);
+  const fresh = asset.retry();
+  assert.equal(asset.retrying, true);
+  attempts[0].resolve("Stale");
+  await Promise.resolve();
+  assert.equal(asset.state, "loading");
+  assert.equal(asset.value, null);
+  attempts[1].resolve("Fresh");
+  assert.equal(await fresh, "Fresh");
+  assert.equal(asset.value, "Fresh");
+  assert.equal(asset.retrying, false);
+});
 test("NASA Mimas topology and JPL triaxial ellipsoids have indexed, normalized vertices and complete UVs", () => {
   assert.equal(mimas.vertex.length, 5559 * 8);
   assert.equal(mimas.index.length, 10930 * 3);
@@ -280,7 +302,7 @@ test("Solar System and exoplanet renderers wait for decoded surfaces and essenti
   );
   Object.assign(globalThis, globals);
   const file = (url) =>
-    readFileSync(new URL("../dist/" + url, import.meta.url));
+    readFileSync(new URL("../dist/" + url.split("?")[0], import.meta.url));
   const decode = async (url) => {
     const img = requests.get(url);
     assert.ok(img, url);
@@ -318,7 +340,30 @@ test("Solar System and exoplanet renderers wait for decoded surfaces and essenti
         await decode("./assets/textures/saturn-ring.webp");
       }
       assert.equal(paint(body), "ready", id);
-      await decode("./assets/textures/" + id + ".webp");
+      const full = "./assets/textures/" + id + ".webp";
+      if (id === "neptune") {
+        requests.get(full).onerror();
+        await Promise.resolve();
+        assert.equal(engine.detailStatus(body), "unavailable");
+        assert.equal(paint(body), "ready", "Keep the preview interactive");
+        assert.equal(frames, before + 2);
+        engine.retry(body, true);
+        assert.equal(engine.detailStatus(body), "loading");
+        assert.equal(paint(body), "ready", "Keep the preview during retry");
+        const retry = [...requests.keys()].filter((url) =>
+          url.includes("?retry="),
+        );
+        assert.equal(retry.length, 1, "Only retry the failing HD texture");
+        assert.ok(retry[0].startsWith(full + "?retry="));
+        await decode(retry[0]);
+        assert.equal(engine.detailStatus(body), "ready");
+        continue;
+      }
+      await decode(full);
+      if (id === "earth") {
+        await decode("./assets/textures/earth-clouds.webp");
+        await decode("./assets/textures/earth-night.webp");
+      }
       assert.equal(paint(body), "ready");
       assert.equal(frames, before + 2, id);
     }
