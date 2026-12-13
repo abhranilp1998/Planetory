@@ -1390,8 +1390,8 @@ dialog a {
   .profile-mode .hero .measurements {
     margin-top: 15px;
   }
-  .profile-mode .action {
-    margin-top: 17px;
+  .profile-mode .hero-actions {
+    margin-block-start: 17px;
   }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 4/3) {
@@ -1450,7 +1450,9 @@ dialog a {
   .profile-mode .action {
     min-height: 28px;
     font-size: 11px;
-    margin-top: 8px;
+  }
+  #main .hero-actions {
+    margin-block-start: 8px;
   }
   .action svg {
     width: 13px;
@@ -1563,8 +1565,8 @@ dialog a {
     .hero-frame .measurements {
       margin-top: 13px;
     }
-    .hero-frame .action {
-      margin-top: 16px;
+    .hero-frame .hero-actions {
+      margin-block-start: 16px;
     }
   }
 }
@@ -1809,13 +1811,23 @@ dialog a {
 }
 .hero-actions {
   display: flex;
-  gap: 9px;
+  flex-wrap: wrap;
+  gap: 7px 9px;
   align-items: stretch;
+  margin-block-start: 26px;
 }
-.hero-actions .action {
-  padding-inline: 13px;
-  white-space: nowrap;
+.hero-actions > .action {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+  margin-block-start: 0;
+  padding: 5px 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
   gap: 7px;
+}
+.hero-actions > .action i {
+  flex: none;
 }
 .hero-actions .hero-secondary {
   background: #0c1017bb;
@@ -1891,6 +1903,7 @@ dialog a {
   }
   .hero-actions {
     gap: 6px;
+    margin-block-start: 13px;
   }
   .hero-actions .action {
     padding-inline: 9px;

@@ -44,7 +44,7 @@ export class SoftwareGlobe {
     const thermal = body.letter && !!exoplanetView(body).source;
     const isEarth = body.id === "earth",
       { outer, inner, q } = figure(body.id);
-    const extent = outer ? outer + 0.03 : 1.02;
+    const extent = outer ? outer + 0.03 : isEarth ? 1.033 : 1.02;
     const size = miniature
       ? Math.min(360, Math.max(16, Math.ceil(r * extent * 0.38) * 8))
       : Math.min(600, Math.max(160, Math.ceil((r * extent) / 16) * 32));
@@ -121,7 +121,7 @@ export class SoftwareGlobe {
             }
             const n = night ? texel(night, u, v) : 0,
               limb = isEarth
-                ? Math.pow(1 - z, 3) * Math.max(0, 0.4 + light)
+                ? Math.pow(1 - z, 4) * (0.045 + 0.7 * bound((light + 0.18) / 0.83, 0, 1))
                 : 0;
             for (let k = 0; k < 3; k++) {
               const base = surface.data[p + k];
@@ -134,6 +134,15 @@ export class SoftwareGlobe {
                 limb * (k === 2 ? 160 : k === 1 ? 80 : 30);
             }
             data[dst + 3] = 255;
+          }
+          if (!inside && isEarth && !miniature) {
+            const edge = Math.sqrt(rx * rx + (1 + q) * ry * ry / w) - 1;
+            const incidence = (px * lx + py * ly) / Math.hypot(px, py) / Math.hypot(lx, ly);
+            const day = bound((incidence + .30) / 1.04, 0, 1);
+            data[dst] = 71 + 21 * day;
+            data[dst+1] = 120 + 43 * day;
+            data[dst+2] = 214 + 41 * day;
+            data[dst+3] = 255 * (.016 + .27 * day) * Math.exp(-225 * edge);
           }
           if (ring) {
             const rr = Math.hypot(rx, ry / open),

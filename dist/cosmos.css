@@ -397,7 +397,13 @@ kbd {
   border-radius: 26px;
   min-height: 44px;
   cursor: pointer;
-  white-space: nowrap;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.object-actions > :is(a, button) i {
+  flex: none;
 }
 .primary-action {
   background: var(--accent);

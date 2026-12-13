@@ -26,6 +26,8 @@ test("Pages receives only site files, with no hidden paths or links", () => {
   }
   assert.deepEqual(html.sort(), [
     "assets/textures/credits.html",
+    "atmosphere.html",
+    "contents.html",
     "cosmos.html",
     "index.html",
   ]);
@@ -35,6 +37,8 @@ test("Each page enforces local code and styling, exact import maps and limited c
   for (const file of [
     "index.html",
     "cosmos.html",
+    "contents.html",
+    "atmosphere.html",
     "assets/textures/credits.html",
   ]) {
     const html = readFileSync(join(root, file), "utf8").replaceAll(
@@ -72,8 +76,10 @@ test("Each page enforces local code and styling, exact import maps and limited c
     if (file.endsWith("credits.html")) {
       assert.ok(parts.includes("script-src 'none'"));
       assert.doesNotMatch(html, /<script\b/i);
+    } else if (!map) {
+      assert.ok(parts.includes("script-src 'self'"));
+      assert.doesNotMatch(html, /<script(?! type="module" src="\.\/[^"\s]+"\s*>\s*<\/script>)/i);
     } else {
-      assert.ok(map);
       const hash = createHash("sha256").update(map).digest("base64");
       assert.ok(
         parts.includes(`script-src 'self' 'sha256-${hash}'`),

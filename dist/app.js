@@ -1,3 +1,4 @@
+import { paintScale, scaleFor } from "./object-scale.js";
 import {
   PLANETS,
   EXOPLANET_SYSTEMS,
@@ -301,6 +302,10 @@ function setHero({
     icon(actionIcon) + "<span>" + action + "</span>";
 }
 function renderUI(v) {
+  const atmosphere = $("#earth-atmosphere");
+  atmosphere.hidden = v.body.id !== "earth" || !["local", "profile"].includes(v.kind);
+  const subject = v.kind === "map" ? objects.get(v.system.id) : objects.get(v.body.id);
+  paintScale($("#hero-scale"), ["local", "profile", "map"].includes(v.kind) ? scaleFor(subject) : null);
   const { system, body, kind } = v,
     library = ["systems", "phenomena"].includes(kind);
   document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -621,7 +626,6 @@ $("#hero-secondary").onclick = () => {
   else if (view.kind === "profile") navigate("/system/" + view.system.id);
   else info.open(view.body.id);
 };
-$("#find-info").onclick = () => info.open();
 $("#system-crumb").onclick = () => info.open(view.system.id);
 $("#profile-extra").addEventListener("click", (e) => {
   if (e.target.closest("#orbital-data")) info.open(view.body.id);
@@ -733,11 +737,6 @@ window.addEventListener("keydown", (e) => {
     info.opened
   )
     return;
-  if (e.key === "/") {
-    e.preventDefault();
-    info.open();
-    return;
-  }
   if (scene.inLibrary) return;
   if (e.key.toLowerCase() === "i" && view.kind !== "shower") {
     info.open(view.kind === "map" ? view.system.id : view.body.id);

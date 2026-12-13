@@ -59,13 +59,21 @@ void main() {
   }
   float d=dot(p,p);
   if(det<0.){
-    float edge=sqrt(d)-1.;
-    if(kind==4 && edge<.75){
-      gl_FragColor=vec4(tint,.46*exp(-edge*5.)*(1.-smoothstep(.58,.75,edge))*opacity); return;
+    // Measure altitude from the projected ellipsoid. A spherical radius
+    // at an oblate limb can be negative and turn the glow into a solid rim.
+    float edge=sqrt(xy.x*xy.x + (1.+shape)*xy.y*xy.y/w)-1.;
+    if(kind==4 && sqrt(d)-1.<.75){
+      float starEdge=sqrt(d)-1.;
+      gl_FragColor=vec4(tint,.46*exp(-starEdge*5.)*(1.-smoothstep(.58,.75,starEdge))*opacity); return;
     }
-    if(kind!=1 || edge>.065)discard;
-    float facing=.18+.82*max(dot(normalize(p),normalize(light.xy)),0.);
-    gl_FragColor=vec4(.24,.57,1.,.47*exp(-edge*87.)*facing*opacity);return;
+    if(kind!=1 || edge>.033)discard;
+    float facing=dot(normalize(p),normalize(light.xy));
+    float day=smoothstep(-.30,.74,facing);
+    float twilight=(1.-smoothstep(.04,.55,abs(facing+.15)))*.18;
+    vec3 air=mix(vec3(.28,.47,.84),vec3(.36,.64,1.),day);
+    air=mix(air,vec3(.96,.57,.34),twilight);
+    float haze=(.016+.27*day)*exp(-max(0.,edge)*225.)*(1.-smoothstep(.021,.033,edge));
+    gl_FragColor=vec4(air,haze*opacity);return;
   }
   vec3 pos=vec3(p,z);
   vec3 n=normalize(pos+shape*dot(pos,axis)*axis);
@@ -81,8 +89,9 @@ void main() {
     col=mix(map,vec3(.94,.96,.99),cloud*.94);
     col*=.034+1.13*pow(diffuse,.53);
     col+=texture2D(night,uv).rgb*(1.-smoothstep(-.27,.18,sun))*hasNight*.60;
-    col+=vec3(.11,.36,.72)*pow(1.-z,2.9)*(.12+.88*smoothstep(-.2,.65,sun));
-    col+=vec3(.38,.63,1.)*limb*smoothstep(-.2,.7,sun)*.53;
+    float airLight=smoothstep(-.18,.65,sun);
+    col+=vec3(.16,.39,.76)*limb*(.035+.68*airLight);
+    col+=vec3(.68,.30,.12)*limb*(1.-smoothstep(.03,.30,abs(sun)))*.12;
   }else if(kind==6){
     col=map;
   }else if(kind==4){

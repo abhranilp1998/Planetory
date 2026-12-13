@@ -7,6 +7,8 @@ import { SOLAR_WIND_FEED } from "../dist/observations.js";
 for (const file of [
   "index.html",
   "cosmos.html",
+  "contents.html",
+  "atmosphere.html",
   "assets/textures/credits.html",
 ]) {
   const url = new URL("../dist/" + file, import.meta.url);
@@ -14,13 +16,14 @@ for (const file of [
   const map = source.match(
     /<script type="importmap">([\s\S]*?)<\/script>/,
   )?.[1];
+  const hasLocalScript = /<script type="module" src="\.\//.test(source);
   const hash = map && createHash("sha256").update(map).digest("base64");
   const directives = [
     "default-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
     "object-src 'none'",
-    hash ? `script-src 'self' 'sha256-${hash}'` : "script-src 'none'",
+    hash ? `script-src 'self' 'sha256-${hash}'` : hasLocalScript ? "script-src 'self'" : "script-src 'none'",
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",

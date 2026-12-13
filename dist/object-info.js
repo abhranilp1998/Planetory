@@ -120,7 +120,7 @@ export class ObjectInfo {
           return;
         if (
           !e.target.closest("#main,#sky-stage") ||
-          e.target.closest("button, a, input, .body-tag, .map-pin")
+          e.target.closest("button, a, input, details, .body-tag, .map-pin")
         )
           return;
         skyPress = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -200,8 +200,8 @@ export class ObjectInfo {
     if (exit) exit.finished.then(finish, () => {});
     else finish();
   }
-  open(id = null, section = "Overview") {
-    if (id && (!byId(id) || !groupOf(byId(id)))) return;
+  open(id, section = "Overview") {
+    if (!byId(id) || !groupOf(byId(id))) return;
     if (this.opened && !this.dialog.classList.contains("oi-leave")) {
       if (this.state.id === id && this.state.section === section)
         return this.close();
@@ -233,15 +233,16 @@ export class ObjectInfo {
     const badge = node("span", "oi-mark", n ? infoLabel(n) : "Orbital Atlas");
     if (!this.stack.length) badge.prepend(glyph("scope"));
     header.append(badge);
-    if (n)
-      header.append(
-        button(
-          "Find another object",
-          "oi-icon",
-          () => this.next(null),
-          "search",
-        ),
-      );
+    if (n) {
+      const lookup = button("Quick jump", "oi-icon", null, "search");
+      lookup.dataset.atlasOpen = "search";
+      lookup.setAttribute("aria-haspopup", "dialog");
+      header.append(lookup);
+    }
+    const contents = button("Contents", "oi-icon", null, "book");
+    contents.dataset.atlasOpen = "contents";
+    contents.setAttribute("aria-haspopup", "dialog");
+    header.append(contents);
     const close = button("Close info", "oi-icon", () => this.close(), "close");
     header.append(close);
     const title = node("h2", "", n ? displayName(n) : "Find an object");
@@ -282,9 +283,9 @@ export class ObjectInfo {
       this.tabs = tabs;
       this.dialog.append(tabs, this.content, this.footer(n));
       this.renderBody(n);
-    } else this.finder();
+    }
     if (!this.opened) this.showPanel();
-    (n ? title : this.input).focus({ preventScroll: true });
+    title.focus({ preventScroll: true });
     this.content.scrollTop = state.scroll || 0;
   }
   footer(n) {
@@ -316,72 +317,6 @@ export class ObjectInfo {
     };
     foot.append(go);
     return foot;
-  }
-  finder() {
-    const field = node("label", "oi-search");
-    field.append(glyph("search"));
-    const input = node("input");
-    input.type = "search";
-    input.setAttribute("aria-label", "Search objects");
-    input.placeholder = "Name, type or catalog number";
-    input.autocomplete = "off";
-    input.value = this.state.query || "";
-    this.input = input;
-    field.append(input);
-    const filters = node("nav", "oi-filters");
-    filters.setAttribute("aria-label", "Object categories");
-    this.state.filter ??= "All";
-    const clean = (s) => s.toLowerCase().replace(/['’\s-]/g, "");
-    const refresh = () => {
-      this.state.query = input.value;
-      const q = clean(input.value);
-      const selected = this.state.filter;
-      for (const b of filters.children)
-        b.setAttribute("aria-pressed", String(b.textContent === selected));
-      const ids =
-        selected === "All" ? Object.values(groups).flat() : groups[selected];
-      const matches = ids
-        .map(byId)
-        .filter((o) =>
-          [displayName(o), o.id, o.kind, ...factsFor(o).flat()].some((val) =>
-            clean(val).includes(q),
-          ),
-        );
-      // Direct type matches outrank incidental mentions in other records.
-      const rank = (o) =>
-        clean(o.name).startsWith(q)
-          ? 0
-          : clean(o.name).includes(q)
-            ? 1
-            : clean(o.kind).includes(q)
-              ? 2
-              : 3;
-      matches.sort((a, b) => rank(a) - rank(b));
-      this.content.replaceChildren();
-      this.content.scrollTop = 0;
-      this.list(matches);
-      if (!matches.length)
-        this.content.append(
-          node(
-            "p",
-            "",
-            "No matches in this category. Try another name or select All.",
-          ),
-        );
-    };
-    for (const key of ["All", ...Object.keys(groups)])
-      filters.append(
-        button(key, "", () => {
-          this.state.filter = key;
-          refresh();
-        }),
-      );
-    input.oninput = refresh;
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") this.content.querySelector("button")?.click();
-    };
-    this.dialog.append(field, filters, this.content);
-    refresh();
   }
   list(items) {
     const list = node("div", "oi-list");

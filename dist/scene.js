@@ -273,7 +273,7 @@ export class Scene {
     const skip = (e) =>
       this.inLibrary ||
       e.target.closest(
-        ".hero button,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
+        ".hero button,.hero .object-scale,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
       );
     const point = (e) => {
       const b = el.getBoundingClientRect();

@@ -1,3 +1,4 @@
+import { paintScale } from "./object-scale.js";
 import sample, { elementJD } from "./belt-data.js";
 import { asteroids } from "./small-bodies.js";
 import { SOURCES } from "./astronomy.js";
@@ -491,6 +492,9 @@ function asteroidDetails(body, ms, locate) {
   const { a, e, i, period, diameter, rotation, number } = body;
   const photo = photos.get(number);
   const content = el("div");
+  const scale = el("details", null);
+  scale.className = "object-scale";
+  paintScale(scale, { label: "Effective diameter", km: diameter });
   const tags = el("div", "actions");
   if (locate)
     tags.append(button("Locate in belt", () => locate(body), "chip", "scope"));
@@ -521,6 +525,7 @@ function asteroidDetails(body, ms, locate) {
             " AU.";
   content.append(
     tags,
+    scale,
     beltModel(body),
     el("p", null, highlight),
     chart(body, ms),
@@ -567,7 +572,12 @@ function meteorDetails(event) {
     ["Trail animation", (life / 1000).toFixed(2) + " s"],
   ];
   const parent = parents[shower?.code];
+  const scale = el("details", null);
+  scale.className = "object-scale";
+  paintScale(scale, { label: "Illustrative meteoroid diameter", km: 0.00001 });
+  scale.append(el("p", "foot", "A 1 cm reference for this simulation. The trail has no measured particle size."));
   content.append(
+    scale,
     art,
     el(
       "p",
@@ -631,14 +641,19 @@ function createPanel(onLocate) {
   title.append(caption, heading);
   const back = button("Back to results", null, "round", "back");
   const close = button("Close inspector", dismiss, "round", "close");
-  toolbar.append(back, title, close);
+  const contents = button("Contents", null, "round", "book");
+  contents.dataset.atlasOpen = "contents";
+  contents.setAttribute("aria-haspopup", "dialog");
+  toolbar.append(back, title, contents, close);
   const main = el("div", "view");
   dialog.append(toolbar, main);
   document.body.append(dialog);
   function dismiss() {
     if (!dialog.open || dialog.classList.contains("enc-out")) return;
     dialog.classList.add("enc-out");
-    const finish = () => dialog.close();
+    const finish = () => {
+      if (dialog.classList.contains("enc-out")) dialog.close();
+    };
     const leaving = dialog
       .getAnimations()
       .find((a) => a.animationName === "enc-out");
@@ -667,6 +682,7 @@ function createPanel(onLocate) {
   };
   window.addEventListener("hashchange", dismiss);
   function show(kicker, label, content, goBack) {
+    dialog.classList.remove("enc-out");
     caption.textContent = kicker;
     heading.textContent = label;
     back.hidden = !goBack;

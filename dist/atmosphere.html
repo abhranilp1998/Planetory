@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Earth’s atmosphere · Orbital Atlas</title>
+    <link rel="icon" href="./assets/mark.svg" />
+    <link rel="stylesheet" href="./atlas-ui.css?v=atlas-34" />
+    <link rel="stylesheet" href="./atmosphere.css?v=atlas-34" />
+  </head>
+  <body class="atlas-page descent-page">
+    <header class="atlas-mast">
+      <a href="./" class="atlas-brand" aria-label="Orbital Atlas home"><img src="./assets/mark.svg" alt="" />Orbital Atlas</a>
+      <nav aria-label="Primary"><a href="./">Explorer</a><a href="./cosmos.html#universe">Deep Sky</a></nav>
+      <div class="atlas-mast-tools">
+        <button data-atlas-open="contents" aria-haspopup="dialog">Contents</button>
+        <button data-atlas-open="search" aria-haspopup="dialog">Quick jump</button>
+      </div>
+    </header>
+    <main id="descent">
+      <div class="descent-scene">
+        <canvas id="descent-canvas" aria-label="Perspective model of Earth" tabindex="0"></canvas>
+        <p id="descent-render-status" class="descent-status" hidden role="status"></p>
+        <button class="atlas-button descent-retry" id="descent-retry" hidden>Retry textures</button>
+        <figure class="descent-locator" id="descent-locator" hidden>
+          <canvas id="locator-map" width="256" height="152" aria-label="Regional map centered on the flight target"></canvas>
+          <figcaption id="locator-caption"></figcaption>
+        </figure>
+        <span id="surface-marker" aria-hidden="true" hidden></span>
+        <div class="descent-altitude">
+          <span class="descent-label" id="altitude-label">Camera altitude</span>
+          <output id="descent-altitude">8,800 km</output>
+          <small>Above mean Earth radius</small>
+        </div>
+      </div>
+      <section class="descent-panel" aria-labelledby="descent-title">
+        <div class="descent-heading">
+          <a href="./">← Earth</a>
+          <h1 id="descent-title">Earth’s atmosphere</h1>
+          <div class="descent-controls">
+            <button class="atlas-button" id="shells" aria-pressed="false">3D layer view</button>
+            <button class="atlas-button" id="ionosphere" aria-pressed="false">Ionosphere</button>
+          </div>
+        </div>
+        <div class="descent-body">
+          <nav class="descent-stops" aria-label="Atmosphere layers"></nav>
+          <div class="descent-article" id="descent-facts" aria-live="polite" aria-atomic="true">
+            <span class="descent-label" id="layer-tag"></span>
+            <h2 id="layer-title"></h2>
+            <span id="layer-range"></span>
+            <p id="layer-copy"></p>
+            <p id="layer-landmark"></p>
+          </div>
+        </div>
+        <p id="descent-mode-note" class="descent-label">Scroll or swipe the globe to descend.</p>
+        <p id="ionosphere-note" hidden>Approximately 48–965 km in NASA’s reference diagram. This region of charged particles overlaps several of the main layers and changes with solar activity.</p>
+        <div class="descent-step">
+          <button class="atlas-button" id="ascend">↑ Ascend</button>
+          <button class="atlas-button" id="descend">↓ Descend</button>
+        </div>
+        <details class="descent-location">
+          <summary>Flight target <span id="target-name">Kolkata · sample</span></summary>
+          <div class="descent-location-controls">
+            <button class="atlas-button" id="use-location">Use my location</button>
+            <button class="atlas-button" id="reset-location">Kolkata</button>
+          </div>
+          <form id="target-form">
+            <label>Latitude<input id="target-lat" type="number" inputmode="decimal" step="any" min="-90" max="90" required value="22.57" /></label>
+            <label>Longitude<input id="target-lon" type="number" inputmode="decimal" step="any" min="-180" max="180" required value="88.36" /></label>
+            <button class="atlas-button">Set target</button>
+          </form>
+          <p id="target-status" role="status">Coordinates stay on this page, rounded to 0.01°.</p>
+        </details>
+        <details class="descent-sources">
+          <summary>Sources & model</summary>
+          <p>Elevation boundaries are indicative. Height varies with latitude, season, and solar activity. Layer view exaggerates spacing. Daylight and clouds illustrate the view.</p>
+          <ul id="atmosphere-sources"></ul>
+          <a href="./assets/textures/credits.html">Globe imagery credits</a>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
+    <script type="module" src="./atmosphere.js?v=atlas-32"></script>
+  </body>
+</html>

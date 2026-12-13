@@ -1,0 +1,234 @@
+import { chapters, collections, scaleStops, contentsPage, collectionsPage } from "./atlas-destinations.js";
+import { icon } from "./icons.js";
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+function element(tag, className, label) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (label) node.textContent = label;
+  return node;
+}
+function glyph(name) {
+  const mark = element("i");
+  mark.setAttribute("aria-hidden", "true");
+  mark.innerHTML = icon(name);
+  return mark;
+}
+function button(label, action, className = "atlas-button") {
+  const node = element("button", className, label);
+  node.type = "button";
+  node.onclick = action;
+  return node;
+}
+function link(label, href, className) {
+  const node = element("a", className, label);
+  node.href = href;
+  return node;
+}
+function samePage(href) {
+  const url = new URL(href, location.href);
+  if (url.origin !== location.origin || url.pathname.replace(/index\.html$/, "") !== location.pathname.replace(/index\.html$/, "")) return false;
+  return url.hash === location.hash || (url.hash === "#/explorer" && !location.hash);
+}
+function rows(entries, group = "atlas-links") {
+  const list = element("ul", group);
+  for (const { label, href, group: detail } of entries) {
+    const item = element("li");
+    const row = link(label, href);
+    if (detail) row.append(element("small", "", detail));
+    if (samePage(href)) row.setAttribute("aria-current", "page");
+    row.append(glyph("forward"));
+    item.append(row);
+    list.append(item);
+  }
+  return list;
+}
+
+let overlay;
+let searchModule;
+function requestSearch() {
+  return searchModule ??= import("./atlas-search.js").catch((error) => {
+    searchModule = undefined;
+    throw error;
+  });
+}
+function showLookup(mode, trigger) {
+  if (overlay?.open) {
+    overlay.close();
+    overlay.remove();
+  }
+  const dialog = element("dialog", mode === "contents" ? "atlas-dialog atlas-drawer" : "atlas-dialog atlas-quick");
+  overlay = dialog;
+  const heading = element("h2", "", mode === "contents" ? "Contents" : "Quick jump");
+  heading.id = "atlas-dialog-title";
+  dialog.setAttribute("aria-labelledby", heading.id);
+  const header = element("header", "atlas-dialog-head");
+  const close = button("Close", () => dismiss(), "atlas-close");
+  close.prepend(glyph("close"));
+  header.append(heading, close);
+  const body = element("div", "atlas-dialog-body");
+  dialog.append(header, body);
+  document.body.append(dialog);
+  let leaving = false;
+  const dismiss = () => {
+    if (leaving) return;
+    leaving = true;
+    if (reduced.matches) return dialog.close();
+    dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 125 })
+      .finished.then(() => dialog.close(), () => dialog.close());
+  };
+  dialog.oncancel = (event) => {
+    event.preventDefault();
+    dismiss();
+  };
+  dialog.onclick = (event) => {
+    if (event.target === dialog) return dismiss();
+    const destination = event.target.closest("a[href]");
+    if (!destination || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    dialog.close();
+    if (destination.href === location.href) window.dispatchEvent(new Event("atlas:repeat-destination"));
+  };
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (overlay === dialog) overlay = null;
+  }, { once: true });
+  if (mode === "contents") {
+    const shortcuts = element("nav", "atlas-shortcuts");
+    shortcuts.append(link("Full contents", contentsPage), link("Collections", collectionsPage));
+    const search = button("Quick jump", () => showLookup("search", trigger));
+    search.prepend(glyph("search"));
+    shortcuts.append(search);
+    body.append(shortcuts);
+    chapters.forEach(({ title, icon, entries }, index) => {
+      const fold = element("details", "atlas-fold");
+      const label = element("summary", "", title);
+      label.prepend(glyph(icon));
+      fold.append(label, rows(entries));
+      fold.open = entries.some(({ href }) => samePage(href)) || (!location.hash && index === 0);
+      body.append(fold);
+    });
+  } else buildSearch(body);
+  dialog.showModal();
+  if (mode === "search") dialog.querySelector("input").focus();
+}
+function buildSearch(body) {
+  const input = element("input", "atlas-search");
+  input.type = "search";
+  input.placeholder = "Section, object or catalog number";
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Search the atlas");
+  const filter = element("select");
+  filter.setAttribute("aria-label", "Filter results");
+  filter.append(new Option("All categories", "All"));
+  const field = element("div", "atlas-search-field");
+  field.append(input, filter);
+  const status = element("p", "atlas-result-state");
+  status.setAttribute("aria-live", "polite");
+  const area = element("div");
+  const next = button("Show more", () => render(limit + 36));
+  next.hidden = true;
+  body.append(field, status, area, next);
+  area.append(rows(chapters.flatMap(({ entries }) => entries)));
+  let search, limit = 36;
+  function render(count = 36) {
+    if (!search) return;
+    limit = count;
+    const matches = search(input.value, filter.value);
+    const browsing = !input.value.trim() && filter.value === "All";
+    status.textContent = browsing ? "Browse a section" : matches.length + (matches.length === 1 ? " match" : " matches");
+    area.replaceChildren(matches.length ? rows(matches.slice(0, count)) : element("p", "", "Try another name or choose All categories."));
+    next.hidden = matches.length <= count;
+    if (next.hidden && document.activeElement === next) [...area.querySelectorAll("a")].at(-1)?.focus();
+  }
+  async function load() {
+    status.textContent = "Loading catalog…";
+    try {
+      const module = await requestSearch();
+      search = module.searchAtlas;
+      for (const category of module.filters.slice(1)) filter.append(new Option(category));
+      render();
+    } catch {
+      status.textContent = "Catalog unavailable. Section links are available below.";
+      const retry = button("Retry catalog", () => { retry.remove(); load(); });
+      status.after(retry);
+    }
+  }
+  input.oninput = filter.onchange = () => render();
+  input.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      area.querySelector("a")?.click();
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      area.querySelector("a")?.focus();
+    }
+  };
+  load();
+}
+
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest("[data-atlas-open]");
+  if (!trigger || event.defaultPrevented) return;
+  event.preventDefault();
+  showLookup(trigger.dataset.atlasOpen, trigger);
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+    event.target.closest?.("input,textarea,select,[contenteditable]") || overlay?.open) return;
+  event.preventDefault();
+  showLookup("search", document.activeElement);
+});
+
+const directory = document.querySelector("#atlas-directory");
+if (directory) {
+  const heading = directory.querySelector("h1");
+  const shelf = directory.querySelector("#atlas-shelf");
+  const scale = directory.querySelector("#atlas-scale");
+  const switches = document.querySelectorAll(".atlas-switch a");
+  function renderScale() {
+    const stops = element("div", "atlas-scale-stops");
+    const destinations = element("div");
+    function select(index) {
+      stops.querySelectorAll("button").forEach((node, i) => node.setAttribute("aria-pressed", String(i === index)));
+      destinations.replaceChildren(rows(scaleStops[index][1]));
+    }
+    scaleStops.forEach(([label], index) => stops.append(button(label, () => select(index))));
+    scale.append(stops, destinations);
+    select(0);
+  }
+  function renderPage() {
+    const gallery = location.hash === "#collections";
+    heading.textContent = gallery ? "Collections" : "Contents";
+    document.title = heading.textContent + " · Orbital Atlas";
+    switches.forEach((item, i) => item.setAttribute("aria-current", (i === 1) === gallery ? "page" : "false"));
+    shelf.className = gallery ? "atlas-shelf atlas-gallery" : "atlas-shelf";
+    shelf.replaceChildren();
+    scale.hidden = gallery;
+    if (gallery) {
+      for (const [label, source, entries] of collections) {
+        const card = element("article", "atlas-cover");
+        const image = element("img");
+        image.src = source;
+        image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        const content = element("div");
+        content.append(element("h2", "", label), rows(entries));
+        card.append(image, content);
+        shelf.append(card);
+      }
+    } else {
+      for (const { title, icon, entries } of chapters) {
+        const chapter = element("section", "atlas-chapter");
+        const h2 = element("h2", "", title);
+        h2.prepend(glyph(icon));
+        chapter.append(h2, rows(entries));
+        shelf.append(chapter);
+      }
+    }
+  }
+  renderScale();
+  renderPage();
+  window.addEventListener("hashchange", renderPage);
+}

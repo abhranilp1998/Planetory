@@ -1,3 +1,4 @@
+import { paintScale, scaleFor } from "./object-scale.js";
 import {
   objects,
   sourceFileFor,
@@ -14,7 +15,7 @@ import { hasVolume, volumeNote } from "./volumes.js";
 import { smallModel, smallSources, smallNote } from "./model-view.js";
 import { turn } from "./orientation.js";
 import { galaxyGuide } from "./galaxy-guide.js";
-import { createEncounters, belt, beltSearch } from "./small-encounters.js";
+import { createEncounters, belt } from "./small-encounters.js";
 import { ObjectInfo } from "./object-info.js";
 import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
@@ -455,6 +456,8 @@ scene.stopAuto = () => autoOrbit(false);
 function paintRoute(n) {
   const previous = current;
   current = n;
+  paintScale($("#sky-scale"), scaleFor(n));
+  $("#sky-atmosphere").hidden = n.id !== "earth";
   info.syncScene(previous?.id);
   if (
     previous &&
@@ -648,9 +651,13 @@ function route() {
   if (dialog.open) dialog.close();
   inspect(false);
   endTour();
-  const n = objects.get(location.hash.slice(1)) || objects.get("universe");
-  if (location.hash !== "#" + n.id) history.replaceState(null, "", "#" + n.id);
+  const [id, query] = location.hash.slice(1).split("?");
+  const n = objects.get(id) || objects.get("universe");
+  if (id !== n.id) history.replaceState(null, "", "#" + n.id);
   paintRoute(n);
+  const params = new URLSearchParams(query);
+  if (n.id === "sol" && params.has("belt"))
+    scene.encounters.browse(belt.find(({ number }) => String(number) === params.get("belt")));
 }
 function updateEpoch() {
   if (!current?.scaleFactor) return;
@@ -905,8 +912,7 @@ function showPanel(kind) {
     sheet.querySelector("h2").after(checkButton);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
-  if (kind === "index") $("#object-query").focus();
-  else if (kind === "members") $("#cluster-query")?.focus();
+  if (kind === "members") $("#cluster-query")?.focus();
   else $("#close-sheet").focus();
 }
 function creditsFor(n) {
@@ -1276,110 +1282,7 @@ function renderPanel() {
     );
     return;
   }
-  const input = make("input", "index-search");
-  input.type = "search";
-  input.autocomplete = "off";
-  input.id = "object-query";
-  input.placeholder = "Name, type or catalog number";
-  input.setAttribute("aria-label", "Search objects");
-  const list = make("div", "index-list");
-  const categories = [
-    ["All", null],
-    ["Planets", "worlds"],
-    ["Stars", "stars"],
-    ["Star clusters", "clusters"],
-    ["Systems", "solar-neighborhood"],
-    ["Galaxies", "galaxies"],
-    ["Moons", "moons"],
-    ["Asteroids", "asteroids"],
-    ["Main belt", "belt"],
-    ["Black holes", "black-holes"],
-    ["Telescope", "fields"],
-  ];
-  const filters = make("div", "catalog-filters");
-  let ids;
-  for (const [label, id] of categories) {
-    const items =
-      id === "belt" ? belt : id ? chartFor(id).map((row) => row[0]) : null;
-    const b = make("button", "", label + (items ? " " + items.length : ""));
-    b.setAttribute("aria-pressed", String(!id));
-    b.onclick = () => {
-      ids = items;
-      for (const other of filters.children)
-        other.setAttribute("aria-pressed", String(other === b));
-      filter();
-    };
-    filters.append(b);
-  }
-  const clean = (s) => s.toLowerCase().replace(/[’'\s-]/g, "");
-  function filter() {
-    const q = clean(input.value),
-      matches = [];
-    for (const obj of ids === belt
-      ? []
-      : ids
-        ? ids.map((id) => objects.get(id))
-        : objects.values()) {
-      const name = clean(displayName(obj));
-      const haystack = [
-        obj.id,
-        obj.kind,
-        obj.aliases || "",
-        ...obj.facts.flat(),
-      ].map(clean);
-      const rank =
-        name === q
-          ? 0
-          : name.startsWith(q)
-            ? 1
-            : name.includes(q)
-              ? 2
-              : clean(obj.kind).includes(q)
-                ? 3
-                : haystack.some((s) => s.includes(q))
-                  ? 4
-                  : 5;
-      if (rank < 5) matches.push({ obj, rank, label: displayName(obj) });
-    }
-    if (ids === belt || (!ids && q)) matches.push(...beltSearch(input.value));
-    const fragment = document.createDocumentFragment();
-    const compare = new Intl.Collator("en", { numeric: true });
-    for (const { obj, body, label } of matches.sort(
-      (a, b) => a.rank - b.rank || compare.compare(a.label, b.label),
-    )) {
-      if (body) {
-        const item = make("button", "belt-result", label);
-        item.append(
-          make("small", "", "Main belt · " + body.a.toFixed(2) + " AU"),
-        );
-        item.onclick = () => {
-          dialog.close();
-          scene.encounters.browse(body);
-        };
-        fragment.append(item);
-        continue;
-      }
-      const a = link(displayName(obj), "#" + obj.id);
-      a.append(make("small", "", obj.kind));
-      a.onclick = () => {
-        dialog.close();
-        if (obj.id === current.id) showObject(obj.id);
-      };
-      fragment.append(a);
-    }
-    if (!matches.length) fragment.append(make("p", "", "No matching objects."));
-    list.replaceChildren(fragment);
-    list.scrollTop = 0;
-  }
-  input.oninput = filter;
-  input.onkeydown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      list.querySelector("a,button")?.click();
-    }
-  };
-  filter();
-  sheet.replaceChildren(title("Object index"), input, filters, list);
+
 }
 $("#notes-open").onclick = () => showObject();
 $("#cluster-stars").onclick = () => showPanel("members");
@@ -1389,7 +1292,6 @@ $("#cluster-earth").onclick = () => {
   Object.assign(scene, { yaw: 0, lat: 0, roll: 0 });
   $("#sky-status").textContent = "Earth view of " + current.name;
 };
-$("#index-open").onclick = () => showPanel("index");
 $("#signal").onclick = () => showPanel("telemetry");
 $("#close-sheet").onclick = () => dialog.close();
 dialog.addEventListener("close", () => {
@@ -1442,11 +1344,6 @@ document.addEventListener("keydown", (e) => {
     showObject(id && groupOf(objects.get(id)) ? id : current.id);
     return;
   }
-  if (e.key === "/" && !scene.inspecting) {
-    e.preventDefault();
-    showPanel("index");
-    return;
-  }
   if (["+", "=", "-", "_"].includes(e.key)) {
     e.preventDefault();
     travel(["+", "="].includes(e.key) ? 1 : -1);
@@ -1476,4 +1373,7 @@ const telemetry = new SolarTelemetry(() => {
   if (panel === "telemetry") renderPanel();
 });
 window.addEventListener("hashchange", route);
+window.addEventListener("atlas:repeat-destination", () => {
+  if (location.hash.startsWith("#sol?belt=")) route();
+});
 route();

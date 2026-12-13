@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contents · Orbital Atlas</title>
+    <link rel="icon" href="./assets/mark.svg" />
+    <link rel="stylesheet" href="./atlas-ui.css?v=atlas-34" />
+  </head>
+  <body class="atlas-page">
+    <header class="atlas-mast">
+      <a href="./" class="atlas-brand" aria-label="Orbital Atlas home"><img src="./assets/mark.svg" alt="" />Orbital Atlas</a>
+      <nav aria-label="Primary"><a href="./">Explorer</a><a href="./cosmos.html#universe">Deep Sky</a></nav>
+      <div class="atlas-mast-tools"><button data-atlas-open="search" aria-haspopup="dialog">Quick jump</button></div>
+    </header>
+    <main class="atlas-directory" id="atlas-directory">
+      <div class="atlas-title">
+        <h1>Contents</h1>
+        <nav class="atlas-switch" aria-label="Atlas browse views">
+          <a href="./contents.html">Contents</a>
+          <a href="#collections">Collections</a>
+        </nav>
+      </div>
+      <div id="atlas-shelf" class="atlas-shelf"></div>
+      <details id="atlas-scale"><summary>Browse by cosmic scale</summary></details>
+    </main>
+    <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
+  </body>
+</html>
