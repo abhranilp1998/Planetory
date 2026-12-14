@@ -1,3 +1,4 @@
+import { atmosphereOf } from "./atmospheres.js";
 import {
   loadModelImage,
   paintModelNotice,
@@ -29,7 +30,8 @@ uniform float longitude, latitude, time, opacity, hasClouds, hasNight, hasRing;
 uniform int kind;
 uniform float roll, shape;
 uniform vec2 radii;
-uniform vec3 tint;
+uniform vec3 tint, scatter;
+uniform float airDensity, falloff;
 const float PI = 3.14159265359;
 void main() {
   // Intersect a view ray with an oblate spheroid and its equatorial
@@ -66,13 +68,15 @@ void main() {
       float starEdge=sqrt(d)-1.;
       gl_FragColor=vec4(tint,.46*exp(-starEdge*5.)*(1.-smoothstep(.58,.75,starEdge))*opacity); return;
     }
-    if(kind!=1 || edge>.033)discard;
+    if(airDensity<=0. || edge>.075)discard;
     float facing=dot(normalize(p),normalize(light.xy));
-    float day=smoothstep(-.30,.74,facing);
+    float day=smoothstep(-.42,.74,facing);
     float twilight=(1.-smoothstep(.04,.55,abs(facing+.15)))*.18;
-    vec3 air=mix(vec3(.28,.47,.84),vec3(.36,.64,1.),day);
-    air=mix(air,vec3(.96,.57,.34),twilight);
-    float haze=(.016+.27*day)*exp(-max(0.,edge)*225.)*(1.-smoothstep(.021,.033,edge));
+    vec3 air=scatter*(.80+.20*day);
+    if(kind==1)air=mix(air,vec3(.96,.57,.34),twilight);
+    float depth=max(0.,edge)*falloff;
+    float haze=airDensity*(.075+.925*day)*(.78*exp(-depth)+.22*exp(-depth*.53));
+    haze*=1.-smoothstep(.048,.075,edge);
     gl_FragColor=vec4(air,haze*opacity);return;
   }
   vec3 pos=vec3(p,z);
@@ -99,7 +103,7 @@ void main() {
   }else {
 
     col*=.047+1.18*pow(diffuse,.58);
-    col+=tint*limb*.085*smoothstep(-.2,.75,sun);
+    col+=scatter*limb*airDensity*(.07+.86*smoothstep(-.2,.75,sun));
   }
   if(hasRing>.5){
     if(abs(incidence)>.002 && diffuse>0.){
@@ -167,7 +171,7 @@ export class Globes {
       gl.enableVertexAttribArray(p);
       gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
       this.u = {};
-      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii".split(
+      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii scatter airDensity falloff".split(
         " ",
       ))
         this.u[key] = gl.getUniformLocation(program, key);
@@ -355,6 +359,11 @@ export class Globes {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, t || this.blank);
     });
+    const air = atmosphereOf(id);
+    gl.uniform3fv(u.scatter, air ? air.rgb.map(v => v/255) : [0,0,0]);
+    gl.uniform1f(u.airDensity, air?.strength ?? 0);
+    // Keep small globes legible without a hard outline on close approaches.
+    gl.uniform1f(u.falloff, Math.min(air?.falloff ?? 0, Math.max(26, r*.66)));
     gl.uniform1f(u.hasClouds, +!!textures[1]);
     gl.uniform1f(u.hasNight, +!!textures[2]);
     gl.uniform1f(u.hasRing, +!!textures[3]);

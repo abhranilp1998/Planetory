@@ -56,7 +56,9 @@ test("Each page enforces local code and styling, exact import maps and limited c
       "form-action 'none'",
       "object-src 'none'",
       "style-src 'self'",
-      "img-src 'self'",
+      file === "atmosphere.html"
+        ? "img-src 'self' https://tiles.maps.eox.at https://tile.openstreetmap.org"
+        : "img-src 'self'",
       "font-src 'self'",
     ]) {
       assert.ok(parts.includes(rule), file + " missing " + rule);

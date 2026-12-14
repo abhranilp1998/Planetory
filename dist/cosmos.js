@@ -1,3 +1,4 @@
+import { setAirGuide } from "./air-guide.js";
 import { paintScale, scaleFor } from "./object-scale.js";
 import {
   objects,
@@ -457,7 +458,7 @@ function paintRoute(n) {
   const previous = current;
   current = n;
   paintScale($("#sky-scale"), scaleFor(n));
-  $("#sky-atmosphere").hidden = n.id !== "earth";
+  setAirGuide($("#sky-atmosphere"), n);
   info.syncScene(previous?.id);
   if (
     previous &&

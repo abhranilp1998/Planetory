@@ -1,3 +1,4 @@
+import { setAirGuide } from "./air-guide.js";
 import { paintScale, scaleFor } from "./object-scale.js";
 import {
   PLANETS,
@@ -302,8 +303,7 @@ function setHero({
     icon(actionIcon) + "<span>" + action + "</span>";
 }
 function renderUI(v) {
-  const atmosphere = $("#earth-atmosphere");
-  atmosphere.hidden = v.body.id !== "earth" || !["local", "profile"].includes(v.kind);
+  setAirGuide($("#earth-atmosphere"), ["local", "profile"].includes(v.kind) ? objects.get(v.body.id) : null);
   const subject = v.kind === "map" ? objects.get(v.system.id) : objects.get(v.body.id);
   paintScale($("#hero-scale"), ["local", "profile", "map"].includes(v.kind) ? scaleFor(subject) : null);
   const { system, body, kind } = v,

@@ -39,17 +39,18 @@ export const flight = [
   {
     id: "surface", name: "Surface", low: 0, high: 0, altitude: 0.8,
     color: "#ffce97", tag: "Arrival above your target",
-    copy: "The reticle marks your target. The regional map puts the arrival point in context.",
-    landmark: "The camera ends 800 m above the spherical Earth datum. The globe uses world-scale imagery.",
+    copy: "The reticle marks your target. The camera levels out for a north-up street map of the area.",
+    landmark: "The camera stops 800 m above a spherical Earth. Local terrain and building heights are omitted.",
   },
 ];
 
-export function coordinates(latitude, longitude) {
+export function coordinates(latitude, longitude, precision = 2) {
   if (latitude == null || longitude == null || String(latitude).trim() === "" || String(longitude).trim() === "") return null;
   const lat = Number(latitude);
   const lon = Number(longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-  return [lat, lon].map((value) => Math.round(value * 100) / 100);
+  const scale = 10 ** precision;
+  return [lat, lon].map((value) => Math.round(value * scale) / scale);
 }
 
 export function flightPose(latitude, longitude, altitude, overview, approach = true) {
@@ -60,7 +61,9 @@ export function flightPose(latitude, longitude, altitude, overview, approach = t
   const radialAt = (y) => [Math.cos(y) * Math.sin(x), Math.sin(y), Math.cos(y) * Math.cos(x)];
   const target = radialAt(targetLat);
   const lean = approach ? Math.max(0, Math.min(1, Math.log(700 / altitude) / 4.4)) : 0;
-  const tilt = Math.min(Math.asin(1 / distance) - 0.02, 0.035 * overview + 1.33 * lean);
+  // Bank toward the horizon during entry, then level out for the street map.
+  const landing = Math.max(0, Math.min(1, Math.log(altitude/.8)/Math.log(6/.8)));
+  const tilt = .035 * overview + .31 * Math.sin(Math.PI * lean * .77) * landing * landing * (3 - 2 * landing);
   const cos = Math.cos(tilt), sin = Math.sin(tilt);
   // Move along the meridian as the camera pitches up so the center ray
   // continues to meet the selected coordinates.

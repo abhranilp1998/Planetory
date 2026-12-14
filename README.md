@@ -56,6 +56,14 @@ Repeat on the same scene with and without movement. The atlas intentionally draw
 
 GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. After editing an import map, run `node scripts/update-policy.mjs` to refresh its SHA-256 hash before running the tests.
 
+## Earth flight and atmosphere guides
+
+Choose **Atmosphere** on Earth and swipe, pinch, scroll, use the arrow keys or select a layer. The [flight](https://abhranilp1998.github.io/Planetory/atmosphere.html) starts over Kolkata. **Flight target** lets you enter coordinates or explicitly request your browser location once. The page keeps coordinates in memory and out of URLs. Image requests reveal the map area and IP address to the respective providers and may be cached by your browser. This is separate from Night Sky.
+
+During descent the globe uses [EOxCloudless](https://cloudless.eox.at/) by [EOX IT Services GmbH](https://eox.at/) (contains modified Copernicus Sentinel data 2016, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), reprojected and shaded. The final stop uses [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Both are reference maps. The camera is 800 m above a spherical datum, without local terrain or building heights. Beyond Web Mercator coverage, the atlas retains its world texture.
+
+Planetary limb colours, atmospheric thickness and stellar activity are illustrations. Atmosphere guides link to the underlying science, including the inferred gas envelopes of Kepler-11 d, e and f. Mercury has a sparse exosphere and no bright rim.
+
 ## Data and imagery
 
 Solar System positions use [JPL orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Exoplanet orbits use [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) measurements with a circular approximation. Surface illustrations and the spacing of objects on the maps are for exploration.

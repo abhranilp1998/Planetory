@@ -1,3 +1,4 @@
+import { atmosphereOf } from "./atmospheres.js";
 import { exoplanetView } from "./materials.js";
 import { figure } from "./orientation.js";
 // A cached, lower-resolution spherical projection for browsers without WebGL.
@@ -44,7 +45,11 @@ export class SoftwareGlobe {
     const thermal = body.letter && !!exoplanetView(body).source;
     const isEarth = body.id === "earth",
       { outer, inner, q } = figure(body.id);
-    const extent = outer ? outer + 0.03 : isEarth ? 1.033 : 1.02;
+    const air = atmosphereOf(body.id);
+    const density = air?.strength ?? 0;
+    const scatter = isEarth ? [30,80,160] : air?.rgb;
+    const falloff = density && Math.min(air.falloff, Math.max(26, r*.66));
+    const extent = outer ? outer + 0.03 : density ? 1.075 : 1.02;
     const size = miniature
       ? Math.min(360, Math.max(16, Math.ceil(r * extent * 0.38) * 8))
       : Math.min(600, Math.max(160, Math.ceil((r * extent) / 16) * 32));
@@ -122,7 +127,7 @@ export class SoftwareGlobe {
             const n = night ? texel(night, u, v) : 0,
               limb = isEarth
                 ? Math.pow(1 - z, 4) * (0.045 + 0.7 * bound((light + 0.18) / 0.83, 0, 1))
-                : 0;
+                : density * Math.pow(bound(1 - z, 0, 1), 4) * (.07 + .86 * bound((light+.2)/.95,0,1));
             for (let k = 0; k < 3; k++) {
               const base = surface.data[p + k];
               const city = night
@@ -131,18 +136,18 @@ export class SoftwareGlobe {
               data[dst + k] =
                 (base * (1 - c) + 247 * c) * shade +
                 city +
-                limb * (k === 2 ? 160 : k === 1 ? 80 : 30);
+                limb * (scatter?.[k] ?? 0);
             }
             data[dst + 3] = 255;
           }
-          if (!inside && isEarth && !miniature) {
+          if (!inside && density) {
             const edge = Math.sqrt(rx * rx + (1 + q) * ry * ry / w) - 1;
             const incidence = (px * lx + py * ly) / Math.hypot(px, py) / Math.hypot(lx, ly);
-            const day = bound((incidence + .30) / 1.04, 0, 1);
-            data[dst] = 71 + 21 * day;
-            data[dst+1] = 120 + 43 * day;
-            data[dst+2] = 214 + 41 * day;
-            data[dst+3] = 255 * (.016 + .27 * day) * Math.exp(-225 * edge);
+            const day = bound((incidence + .42) / 1.16, 0, 1);
+            for (let k = 0; k < 3; k++) data[dst+k] = air.rgb[k] * (.8+.2*day);
+            const depth = Math.max(0,edge)*falloff;
+            data[dst+3] = 255 * density * (.075+.925*day) *
+              (.78*Math.exp(-depth)+.22*Math.exp(-depth*.53)) * bound((.075-edge)/.027,0,1);
           }
           if (ring) {
             const rr = Math.hypot(rx, ry / open),

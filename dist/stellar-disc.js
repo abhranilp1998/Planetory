@@ -1,3 +1,4 @@
+import { stellarEnvelope } from "./atmospheres.js";
 import { EXOPLANET_SYSTEMS } from "./astronomy.js";
 import { hostStyle, polarRatio } from "./identities.js";
 import chart from "./bright-stars.js";
@@ -91,6 +92,7 @@ export function stellarStyle(n) {
             ? 0.022 + (seed % 13) * 0.001
             : 0.04 + (seed % 37) * 0.001,
     compact,
+    envelope: { solar: 1, stellar: .86, extended: 1.48, remnant: .15, compact: 0 }[stellarEnvelope(n)],
   };
   cache.set(n, values);
   return values;
@@ -112,7 +114,7 @@ precision highp float;
 varying vec2 point;
 uniform vec3 tint;
 uniform vec3 sites[5];
-uniform float clockTime, longitude, latitude, rollAngle, cellSize, phase, pole;
+uniform float envelope, clockTime, longitude, latitude, rollAngle, cellSize, phase, pole;
 uniform vec4 traits; // convection, spots, blue-white tint, magnetic poles
 float hash(vec3 v){
   v=fract(v*.1031);
@@ -159,12 +161,17 @@ void main(){
       vec3 dir=p/radius;
       float plume=noise(dir*(8.+cellSize*.52)+vec3(phase,t*.35-h*2.,t*.14));
       float strands=noise(dir*94.+vec3(-t*.26+h*7.,phase,t*.07));
-      float density=exp(-h*(9.+14.*(1.-plume)));
+      float density=exp(-h*(9.+14.*(1.-plume))/max(.23,envelope));
       column+=density*(.08+plume*plume*(.62+strands*2.3));
     }
     float a=column*stepSize*1.7+.39*exp(-(d-1.)*88.);
     a *= traits.w < 0. ? .18 : .83+.31*traits.y+.51*traits.x;
-    gl_FragColor=vec4(tint,clamp(a,0.,1.));
+    // An inner band of hot gas follows the rotating material, separate
+    // from the diffuse outer streamers. Its colour contrast is enhanced.
+    float band=exp(-max(0.,d-1.)*65./max(.18,envelope))*envelope;
+    float activity=.52+.48*noise(normal*55.+vec3(phase,t*.8,-t));
+    vec3 chroma=mix(tint,vec3(1.,.27,.13),.62*(1.-traits.z));
+    gl_FragColor=vec4(mix(tint,chroma,band*activity),clamp(a+.47*band*activity,0.,1.));
     return;
   }
   vec3 drift=vec3(t*.21,t*.15,-t*.23)*(.82-.52*traits.x)+vec3(phase,.5*phase,-phase);
@@ -247,6 +254,7 @@ export class StellarDisc {
     gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
     this.u = {};
     for (const name of [
+      "envelope",
       "clockTime",
       "tint",
       "longitude",
@@ -290,6 +298,7 @@ export class StellarDisc {
       canvas.width = canvas.height = target;
       gl.viewport(0, 0, target, target);
     }
+    gl.uniform1f(u.envelope, stellarStyle(n).envelope);
     gl.uniform1f(u.phase, phase);
     gl.uniform3f(u.tint, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
     gl.uniform3fv(u.sites, siteVectors);

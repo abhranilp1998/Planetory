@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-RhO53ywrLftNVmyTUCgrDrVgX/REKOiZn0K+vLlzvwg='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-FGsxQP4I2Ztk+fgDYmLMGORdzdOVCJLjSbrouQbZcSY='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -35,7 +35,7 @@
     <link rel="stylesheet" href="./encounters.css?v=atlas-32" />
     <link rel="stylesheet" href="./encounter-view.css?v=atlas-32" />
     <link rel="stylesheet" href="./camera.css?v=atlas-32" />
-    <link rel="stylesheet" href="./atlas-ui.css?v=atlas-34" />
+    <link rel="stylesheet" href="./atlas-ui.css?v=atlas-36" />
   </head>
   <body>
     <a href="#main" class="skip">Skip to explorer</a>
@@ -129,7 +129,7 @@
               <button class="action hero-secondary" id="hero-secondary">
                 <i data-icon="info"></i>Planet info
               </button>
-              <a class="action hero-secondary" id="earth-atmosphere" href="./atmosphere.html" hidden>Atmosphere</a>
+              <button type="button" class="action hero-secondary" id="earth-atmosphere" hidden>Atmosphere</button>
               <a id="companions" class="action hero-secondary" hidden></a>
             </div>
           </section>
@@ -280,6 +280,8 @@
     <script type="importmap">
       {
         "imports": {
+          "./atmospheres.js": "./atmospheres.js?v=atlas-36",
+          "./air-guide.js": "./air-guide.js?v=atlas-36",
           "./atlas-destinations.js": "./atlas-destinations.js?v=atlas-32",
           "./atlas-search.js": "./atlas-search.js?v=atlas-32",
           "./object-scale.js": "./object-scale.js?v=atlas-32",
@@ -304,7 +306,7 @@
           "./frame-check.js": "./frame-check.js?v=atlas-32",
           "./galaxies.js": "./galaxies.js?v=atlas-32",
           "./galaxy-guide.js": "./galaxy-guide.js?v=atlas-32",
-          "./globes.js": "./globes.js?v=atlas-32",
+          "./globes.js": "./globes.js?v=atlas-36",
           "./horizon.js": "./horizon.js?v=atlas-32",
           "./icons.js": "./icons.js?v=atlas-32",
           "./identities.js": "./identities.js?v=atlas-32",
@@ -316,7 +318,7 @@
           "./model-preview.js": "./model-preview.js?v=atlas-32",
           "./model-view.js": "./model-view.js?v=atlas-32",
           "./moon-geometry.js": "./moon-geometry.js?v=atlas-32",
-          "./moon-model.js": "./moon-model.js?v=atlas-32",
+          "./moon-model.js": "./moon-model.js?v=atlas-36",
           "./moon-shader.js": "./moon-shader.js?v=atlas-32",
           "./night-controls.js": "./night-controls.js?v=atlas-32",
           "./object-details.js": "./object-details.js?v=atlas-32",
@@ -335,11 +337,11 @@
           "./sky-layout.js": "./sky-layout.js?v=atlas-32",
           "./small-bodies.js": "./small-bodies.js?v=atlas-32",
           "./small-encounters.js": "./small-encounters.js?v=atlas-32",
-          "./software-globe.js": "./software-globe.js?v=atlas-32",
+          "./software-globe.js": "./software-globe.js?v=atlas-36",
           "./solar-telemetry.js": "./solar-telemetry.js?v=atlas-32",
           "./stars.js": "./stars.js?v=atlas-32",
-          "./stellar-disc.js": "./stellar-disc.js?v=atlas-32",
-          "./stellar-geometry.js": "./stellar-geometry.js?v=atlas-32",
+          "./stellar-disc.js": "./stellar-disc.js?v=atlas-36",
+          "./stellar-geometry.js": "./stellar-geometry.js?v=atlas-36",
           "./transit.js": "./transit.js?v=atlas-32",
           "./volume-lensing.js": "./volume-lensing.js?v=atlas-32",
           "./volume-models.js": "./volume-models.js?v=atlas-32",
@@ -350,6 +352,6 @@
     </script>
     <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
     <script type="module" src="./navigation.js?v=atlas-32"></script>
-    <script type="module" src="./app.js?v=atlas-32"></script>
+    <script type="module" src="./app.js?v=atlas-36"></script>
   </body>
 </html>

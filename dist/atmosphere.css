@@ -77,22 +77,51 @@
   .descent-scene { position: sticky; z-index: 1; top: 0; min-height: 180px; height: min(36dvh, 330px); }
   html:has(.descent-page) { scroll-padding-top: min(36dvh, 330px); }
 }
-@media (max-height: 510px) and (orientation: landscape) {
-  .descent-scene { position: relative; z-index: auto; }
+@media (max-height: 510px) and (orientation: landscape) and (min-width:620px) {
+  #descent { grid-template-columns: minmax(0,1fr) minmax(325px, 48%); }
+  .descent-scene { height: calc(100dvh - 61px); min-height: 215px; }
+  .descent-body { grid-template-columns: 93px minmax(0,1fr); }
+  .descent-stops button { padding-left: 9px; }
+  .descent-article h2 { overflow-wrap:anywhere; }
   html:has(.descent-page) { scroll-padding-top: 0; }
 }
 
-.descent-locator {
-  position: absolute; top: 12px; right: 12px; width: clamp(102px,19%,150px);
-  margin: 0; border: 1px solid #d6e2fb70; border-radius: 7px;
-  overflow: hidden; background: #0d1420;
+.descent-location { margin-top: 12px; }
+.descent-location summary { min-height: 22px; }
+.descent-location summary:hover, .descent-stops button:hover { color: var(--atlas-gold); }
+.descent-location #map-privacy, #target-status { font-size: 12px; color: var(--atlas-muted); }
+#target-form label, #target-form input, .descent-panel, .descent-scene { min-width: 0; }
+#target-form input { box-sizing: border-box; width: 100%; padding: 8px; }
+#target-fix { color: var(--atlas-gold); }
+.map-credit { position: absolute; bottom: 0; right: 0; max-width: 100%; text-align: right; font: 11px/1.35 Atlas Sans, sans-serif; }
+.map-credit > * { display: block; background: #060c18ed; padding: 3px 7px; }
+.map-credit a { text-decoration: underline; color: #e1eafc; }
+#map-notice {
+  position: absolute; top: 12px; left: 12px; display: flex; align-items: center;
+  flex-wrap: wrap; gap: 7px; max-width: calc(100% - 44px); font-size: 12px;
+  line-height: 1.4; border-radius: 7px; background: #0b1220ed; padding: 7px 10px;
 }
-.descent-locator canvas { width: 100%; height: auto; display: block; }
-.descent-locator::after {
-  position: absolute; left: 50%; top: calc((100% - 23px)/2); transform: translate(-50%,-50%);
-  content: ""; background: #ffdb9a; width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 0 3px #141721bd;
+#map-retry { color: var(--atlas-gold); font-size: 12px; }
+#descent-render-status:not([hidden]) ~ #map-notice { display: none; }
+.descent-altitude { bottom: 42px; }
+.map-credit:has(#osm-credit:not([hidden])):has(#sat-credit:not([hidden])) ~ .descent-altitude { bottom: 62px; }
+#surface-marker { background: #101c3099; box-shadow: 0 0 0 2px #111b29d0, 0 0 0 9px #ffdb9a36; }
+#surface-marker::after { inset: 5px; }
+.descent-controls .atlas-button[aria-pressed=true], #use-location { border-color: #ffd49a91; color: var(--atlas-gold); }
+@media(max-width:810px), (max-height:560px) {
+  .descent-altitude { padding: 6px 10px; left: 10px; bottom: 39px; }
+  .descent-altitude .descent-label, .descent-altitude small:not(#target-fix) { display: none; }
+  .descent-altitude output { font-size: 23px; }
+  .descent-heading h1 { font-size: 36px; }
+  .descent-article h2 { font-size: clamp(23px,7vw,32px); }
+  .descent-location { margin-top: 9px; }
+  .descent-body { margin-top: 3px; }
+  .descent-panel { padding-top: 10px; }
+  .map-credit { font-size: 10px; }
 }
-.descent-locator figcaption {
-  height: 23px; display: grid; align-content: center; padding-left: 6px;
-  font-size: 10px; font-variant-numeric: tabular-nums;
+@media(max-width:360px) {
+  #target-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  #target-form button { grid-column: span 2; }
+  .descent-body { grid-template-columns: 94px minmax(0,1fr); }
+  .descent-article h2 { overflow-wrap: anywhere; }
 }

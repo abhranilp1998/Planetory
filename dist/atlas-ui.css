@@ -178,3 +178,11 @@
   .sky-mast .sky-brand i svg { width: 21px; height: 21px; }
   .sky-mast .mast-end .atlas-lookup { min-width: 36px; }
 }
+
+.air-guide { width: min(460px, calc(100% - 24px)); }
+.air-guide .atlas-dialog-body { padding-top: 20px; }
+.air-guide h2 { overflow-wrap: anywhere; }
+.air-guide small { text-transform: uppercase; letter-spacing: .1em; color: var(--atlas-gold); }
+.air-guide h3 { margin: 6px 0 10px; font: 400 29px/1.13 Atlas Serif, Georgia, serif; }
+.air-guide p { margin: 12px 0; font: 15px/1.55 Atlas Sans, sans-serif; color: #ccd6e5; }
+.air-guide a { display: inline-block; margin-top: 4px; font-size: 14px; color: var(--atlas-gold); text-decoration: underline; }

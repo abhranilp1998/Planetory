@@ -1,3 +1,4 @@
+import { atmosphereOf } from "./atmospheres.js";
 import { basis, ellipsoid, unpackMimas } from "./moon-geometry.js";
 import { MeshPass } from "./moon-shader.js";
 import { loadModelImage, modelAsset, textureStatus } from "./model-loading.js";
@@ -187,6 +188,18 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
   const mesh = useMesh || meshes.get(key);
   const b = basis(pose),
     gain = id === "miranda" ? 1.48 : id === "titan" ? 1 : 1.15;
+  const air = atmosphereOf(id);
+  if (air?.strength) {
+    const edge = ctx.createRadialGradient(x,y,r*.97,x,y,r*1.10);
+    const rgb = air.rgb.join(",");
+    edge.addColorStop(0, "rgba("+rgb+","+air.strength+")");
+    edge.addColorStop(.45, "rgba("+rgb+","+air.strength*.34+")");
+    edge.addColorStop(1, "rgba("+rgb+",0)");
+    ctx.save();
+    ctx.fillStyle = edge;
+    ctx.fillRect(x-1.1*r,y-1.1*r,2.2*r,2.2*r);
+    ctx.restore();
+  }
   const radius = r / 0.982;
   const draw = (canvas) =>
     ctx.drawImage(canvas, x - radius, y - radius, 2 * radius, 2 * radius);

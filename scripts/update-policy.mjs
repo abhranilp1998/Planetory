@@ -25,7 +25,7 @@ for (const file of [
     "object-src 'none'",
     hash ? `script-src 'self' 'sha256-${hash}'` : hasLocalScript ? "script-src 'self'" : "script-src 'none'",
     "style-src 'self'",
-    "img-src 'self'",
+    "img-src 'self'" + (file === "atmosphere.html" ? " https://tiles.maps.eox.at https://tile.openstreetmap.org" : ""),
     "font-src 'self'",
     "connect-src " + (file === "cosmos.html" ? SOLAR_WIND_FEED : "'none'"),
   ];

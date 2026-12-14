@@ -236,6 +236,7 @@ export function renderStellarPixels(pixels, size, style, view, clock = 0) {
   const grain = Math.min(diameter * 0.46, 147);
   const coronalScale = 6 + scale * 0.53;
   const spotWidth = 0.018 * (1 - 0.96 * hot);
+  const envelope = style.envelope ?? 1;
   const corona = remnant
     ? 0.18
     : compact
@@ -288,10 +289,12 @@ export function renderStellarPixels(pixels, size, style, view, clock = 0) {
         const emission =
           (0.1 + plume * plume * (1 + strands * 2.4)) * taper * taper * taper +
           0.42 * clamp(1 + a * 37);
-        pixels[index] = red;
-        pixels[index + 1] = green;
-        pixels[index + 2] = blue;
-        pixels[index + 3] = 255 * corona * emission;
+        const band = envelope * Math.exp(a*65/Math.max(.18,envelope)) * (.52+.48*strands);
+        const warm = .62*(1-hot)*band;
+        pixels[index] = red + (255-red)*warm;
+        pixels[index + 1] = green + (69-green)*warm;
+        pixels[index + 2] = blue + (33-blue)*warm;
+        pixels[index + 3] = 255 * (corona * emission * Math.min(1,envelope) + .47*band);
         continue;
       }
       const z0 = c * a + depth;
