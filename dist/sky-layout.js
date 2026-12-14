@@ -191,30 +191,6 @@ export function projectChart(id, w, h, page = 0) {
       };
     });
   }
-  if (id === "universe" && (vertical || mobile)) {
-    const slots = [
-      [0.5, 0.412, 0.478],
-      [0.187, 0.13, 0.127],
-      [0.749, 0.125, 0.271],
-      [0.744, 0.716, 0.268],
-      [0.178, 0.556, 0.154],
-      [0.21, 0.83, 0.141],
-      [0.852, 0.415, 0.161],
-      [0.475, 0.86, 0.194],
-    ];
-    const top = mobile ? 119 : 144,
-      bottom = h - (mobile ? (h < 715 ? 161 : 199) : 238);
-    return items.map(([id, , , , depth], i) => {
-      const [x, y, scale] = slots[i];
-      return {
-        id,
-        x: x * w,
-        y: top + y * (bottom - top),
-        width: Math.min(w, 1.1 * (bottom - top)) * scale,
-        depth,
-      };
-    });
-  }
   if (id === "asteroids") {
     const cols = vertical ? 2 : 3,
       rows = 6 / cols;
@@ -236,12 +212,17 @@ export function projectChart(id, w, h, page = 0) {
       { id: "m87-star", x: w * 0.68, y: h * 0.535, width: d * 0.73, depth: 1 },
     ];
   }
-  const dense = charts[id].length > 8;
+  // Generate the portrait grid from the actual chapter count, including
+  // clusters. A separate fixed list used to drop the ninth destination.
+  const dense = id === "universe" || charts[id].length > 8;
   const usable = Math.min(w, 1.82 * h);
   if ((mobile || vertical) && dense) {
     const rows = Math.ceil(items.length / 3),
       start = mobile ? (h < 715 ? 120 : 142) : 148,
-      limit = h - (mobile ? (h < 715 ? 173 : 205) : 248);
+      limit = Math.max(
+        start + 48 * rows,
+        h - (mobile ? (h < 715 ? 173 : 205) : 248),
+      );
     return items.map((entry, i) => {
       const [key, , , size, depth] = entry;
       const slot =

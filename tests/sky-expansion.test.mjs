@@ -9,9 +9,26 @@ import {
 } from "../dist/cluster-view.js";
 import { objects, pathTo } from "../dist/cosmic-objects.js";
 import { clusterIds } from "../dist/cluster-catalog.js";
-import { projectChart } from "../dist/sky-layout.js";
+import { chartFor, projectChart } from "../dist/sky-layout.js";
 import { observe } from "../dist/observer.js";
 import { turn } from "../dist/orientation.js";
+
+test("Universe keeps every chapter visible and distinct in portrait and landscape", () => {
+  const ids = chartFor("universe").map(([id]) => id);
+  assert.ok(ids.includes("clusters"));
+  for (const [w, h] of [
+    [320, 568], [390, 844], [430, 932], [812, 390],
+    [829, 953], [1024, 768], [1440, 900],
+  ]) {
+    const points = projectChart("universe", w, h);
+    assert.deepEqual(points.map(({ id }) => id), ids);
+    assert.equal(new Set(points.map(({ x, y }) => x + "/" + y)).size, ids.length);
+    for (const { id, x, y, width, depth } of points) {
+      assert.ok(x > 0 && x < w && y > 0 && y < h && width > 0 && depth > 0,
+        `${id} at ${w}×${h}`);
+    }
+  }
+});
 
 test("The published constellations cover the sky with shared boundaries and distinct Serpens labels", () => {
   assert.equal(new Set(labels.map(([id]) => id)).size, 88);
