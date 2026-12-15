@@ -34,6 +34,7 @@ try {
     });
     try {
       page.setDefaultTimeout(12000);
+      if (live) page.setDefaultNavigationTimeout(45000);
       const errors = await configure(page, engine, cpu, url);
       const tiles = new Set();
       const shot = (part) =>
@@ -51,8 +52,9 @@ try {
         }
       };
       let intercepted = false;
+      const isTile = (r) => r.ok() && r.url().includes("/blue-marble/");
       page.on("response", (r) => {
-        if (r.ok() && r.url().includes("/blue-marble/")) tiles.add(r.url());
+        if (isTile(r)) tiles.add(r.url());
       });
       if (!live && width === 1040 && engine === "chrome")
         await page.route("**/blue-marble/*.webp", async (route) => {
@@ -93,6 +95,9 @@ try {
         await retry.click();
         await retry.waitFor({ state: "hidden" });
       }
+      // The overview can be idle before zoom starts. Wait for the new
+      // image response even if the page already reached networkidle.
+      if (!tiles.size) await page.waitForResponse(isTile, { timeout: 18000 });
       await page.waitForLoadState("networkidle");
       assert.ok(
         tiles.size > 0 && tiles.size < 65,
