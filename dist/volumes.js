@@ -1,6 +1,8 @@
 import { redshiftCount } from "./redshift-field.js";
 import { makeVolume, volumeIds } from "./volume-models.js";
 import { volumeCamera, volumePixels, volumePoint } from "./volume-raster.js";
+import { rasterWindow } from "./raster-window.js";
+import { gpuLens } from "./lens-gl.js";
 import { lensPixels } from "./volume-lensing.js";
 
 const hole = (id) => id === "m87-star" || id === "sgr-a";
@@ -41,7 +43,7 @@ export class Volumes {
     this.id = id;
     this.model = makeVolume(id);
     this.cache = {};
-    this.lastPose = null;
+    this.lastPose = this.lastKey = null;
     this.lights = [];
     if (this.model) {
       const data = this.model.data;
@@ -59,7 +61,7 @@ export class Volumes {
   preview(ctx, node, x, y, width, pose) {
     if (!hasVolume(node) || !(width > 0)) return false;
     const id = node.id;
-    const n = 152;
+    const n = width > 145 ? 300 : 184;
     let thumb = this.thumbs.get(id);
     if (!pose && thumb?.home) {
       ctx.drawImage(thumb.layer, x - width / 2, y - width / 2, width, width);
@@ -149,42 +151,54 @@ export class Volumes {
     this.load(node.id);
     const animated = hole(node.id);
     const m = volumeCamera(node.id, pose);
-    const key = m.join(",");
-    const changed = this.lastPose !== key;
+    const poseKey = m.join(",");
+    const changed = this.lastPose !== poseKey;
     const now = performance.now();
     if (changed) this.moved = now;
     const turning = now - this.moved < 115;
     const zooming = Math.abs(width - this.lastWidth) > 0.8;
     this.lastWidth = width;
-    // Avoid allocating new buffers for every tick in a zoom transition.
-    const dpr = Math.min(1.7, ctx.getTransform?.().a || 1);
-    const max = animated ? 576 : 1120;
-    const n = turning
-      ? width < 490
-        ? 288
-        : 376
-      : zooming && this.layer
-        ? this.layer.width
-        : Math.min(max, Math.max(416, Math.ceil((width * dpr) / 192) * 192));
+    const moving = turning || zooming;
+    if (animated) {
+      if (this.lens === undefined) this.lens = gpuLens();
+      if (this.lens?.draw(ctx, node.id, m, x, y, width, clock)) return true;
+    }
+    const budget = animated
+      ? moving
+        ? 118000
+        : 745000
+      : moving
+        ? 215000
+        : 1850000;
+    const area = rasterWindow(ctx, x, y, width / 2, width / 2, budget);
+    if (!area) return true;
     if (!this.layer) {
       this.layer = document.createElement("canvas");
       this.paint = this.layer.getContext("2d");
     }
-    const resized = this.layer.width !== n;
-    const tick = animated ? Math.floor(clock * 28) : 0;
-    if (resized || changed || this.tick !== tick) {
+    // Quantized scratch sizes prevent allocation on each frame of a dolly.
+    const bucket = (v) => Math.ceil(v / 32) * 32;
+    const n = (area.width = bucket(area.width)),
+      h = (area.height = bucket(area.height));
+    const resized =
+      !this.frame || this.layer.width !== n || this.layer.height !== h;
+    const key = [poseKey, area.u, area.v, area.du, area.dv].join(",");
+    const tick = animated ? Math.floor(clock * (moving ? 26 : 18)) : 0;
+    if (resized || this.lastKey !== key || this.tick !== tick) {
       if (resized) {
-        this.layer.width = this.layer.height = n;
-        this.frame = this.paint.createImageData(n, n);
+        this.layer.width = n;
+        this.layer.height = h;
+        this.frame = this.paint.createImageData(n, h);
       }
       if (animated)
-        lensPixels(node.id, m, n, this.frame.data, clock, this.cache);
-      else volumePixels(this.model, m, n, this.frame.data, this.cache);
+        lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
+      else volumePixels(this.model, m, n, this.frame.data, this.cache, area);
       this.paint.putImageData(this.frame, 0, 0);
-      this.lastPose = key;
+      this.lastPose = poseKey;
+      this.lastKey = key;
       this.tick = tick;
     }
-    ctx.drawImage(this.layer, x - width / 2, y - width / 2, width, width);
+    ctx.drawImage(this.layer, area.left, area.top, area.w, area.h);
     if (!animated) this.glints(ctx, m, x, y, width, clock);
     return true;
   }

@@ -32,6 +32,10 @@ function trace() {
     }
   }
 }
+export function rayTable() {
+  if (!paths) trace();
+  return { data: paths, width: arcSteps, height: samples + 1, limit };
+}
 export function inverseRadius(impact, angle) {
   if (!paths) trace();
   if (impact < 0 || impact >= limit || angle < 0 || angle >= tau) return 0;
@@ -48,7 +52,7 @@ export function inverseRadius(impact, angle) {
 }
 
 const patterns = new Map();
-function gasPattern(m87) {
+export function gasPattern(m87) {
   if (patterns.has(m87)) return patterns.get(m87);
   // Logarithmic shear and correlated turbulence in the disk's own plane.
   const values = new Float32Array(512 * 256);
@@ -77,7 +81,7 @@ function gasPattern(m87) {
   patterns.set(m87, values);
   return values;
 }
-function orientation(m, roll, inc) {
+export function orientation(m, roll, inc) {
   function rotate(x, y, z) {
     return [
       m[0] * x + m[1] * y + m[2] * z,
@@ -94,7 +98,9 @@ function orientation(m, roll, inc) {
     north = rotate(-c * b, c * a, d);
   return { normal, east, north };
 }
-function lensGeometry(id, m, n, cache) {
+function lensGeometry(id, m, n, cache, area) {
+  const { height = n, u = -1, v = 1, du = 2, dv = 2 } = area;
+  const pixels = n * height;
   const m87 = id === "m87-star",
     pitch = ((m87 ? 17 : 49) * PI) / 180;
   const {
@@ -103,19 +109,20 @@ function lensGeometry(id, m, n, cache) {
     north,
   } = orientation(m, m87 ? 1.31 : -0.24, pitch);
   const close = m87 ? 2.92 : 2.68;
-  const angleWidth = 22 / n,
-    top = n / 2;
+  const angleWidth = (11 * du) / n;
   // Cache the two intersections and beaming factors for one camera angle.
   // Swirling emissivity then animates without re-integrating or re-projecting.
-  const map = cache.map || (cache.map = new Float32Array(n * n * 6));
+  const map = cache.map || (cache.map = new Float32Array(pixels * 6));
   map.fill(0);
+  cache.ring.fill(0);
+  cache.shadow.fill(0);
   const direction = nz < 0 ? -1 : 1;
   const opening = max(abs(nz), 0.0025);
   const side = min(1, opening / 0.1);
-  for (let y = 0; y < n; y++) {
-    const py = (top - y - 0.5) * angleWidth;
+  for (let y = 0; y < height; y++) {
+    const py = 11 * (v - ((y + 0.5) * dv) / height);
     for (let x = 0; x < n; x++) {
-      const px = (x + 0.5 - top) * angleWidth;
+      const px = 11 * (u + ((x + 0.5) * du) / n);
       const index = (y * n + x) * 6;
       const impact = sqrt(px * px + py * py);
       if (impact > 11) continue;
@@ -178,20 +185,21 @@ function light(map, index, gas, a, b, w) {
       texture(gas, angle + b * rate, row) * (1 - w))
   );
 }
-export function lensPixels(id, m, n, out, clock = 0, cache = {}) {
+export function lensPixels(id, m, n, out, clock = 0, cache = {}, area = {}) {
+  const pixels = n * (area.height || n);
   const m87 = id === "m87-star";
-  if (cache.size !== n || cache.id !== id) {
-    cache.size = n;
+  if (cache.size !== pixels || cache.id !== id) {
+    cache.size = pixels;
     cache.id = id;
     cache.gas = gasPattern(m87);
     cache.map = null;
-    cache.ring = new Float32Array(n * n);
-    cache.shadow = new Float32Array(n * n);
+    cache.ring = new Float32Array(pixels);
+    cache.shadow = new Float32Array(pixels);
     cache.key = null;
   }
-  const key = m.join(",");
+  const key = [...m, n, area.u, area.v, area.du, area.dv].join(",");
   if (key !== cache.key) {
-    lensGeometry(id, m, n, cache);
+    lensGeometry(id, m, n, cache, area);
     cache.key = key;
   }
   const { map, gas, ring, shadow } = cache;
@@ -200,7 +208,7 @@ export function lensPixels(id, m, n, out, clock = 0, cache = {}) {
   const a = phase - 256,
     b = ((phase + 256) % 512) - 256,
     w = 0.5 - 0.5 * cos((phase * tau) / 512);
-  for (let i = 0; i < n * n; i++) {
+  for (let i = 0; i < pixels; i++) {
     const dot = i * 6,
       p = i * 4;
     const flux =

@@ -48,16 +48,21 @@ function sample(grid, i, j, t, u) {
 // sources. Bilinear splats avoid flickering when a star moves across a pixel.
 // Each particle retains its depth. Extinction is weighted toward the near
 // side of the scene, an approximation rather than full radiative transfer.
-export function volumePixels(model, m, n, out, cache = {}) {
-  const gridWidth = Math.ceil(n * 0.345) + 2,
+export function volumePixels(model, m, n, out, cache = {}, area = {}) {
+  // Keep optical depth tied to projected density. The fine cores and output
+  // are sampled only in the visible rectangle, even at the maximum zoom.
+  const { height = n, u: left = -1, v: top = 1, du = 2, dv = 2 } = area;
+  const native = Math.min(2200, Math.max(2, Math.round((2 * n) / du)));
+  const gridWidth = Math.ceil(native * 0.345) + 2,
     stride = gridWidth * 4;
   const softWidth = Math.ceil(gridWidth / 6) + 2,
     step = softWidth * 4;
-  if (cache.size !== n) {
-    cache.size = n;
+  if (cache.size !== n * height || cache.gridWidth !== gridWidth) {
+    cache.size = n * height;
+    cache.gridWidth = gridWidth;
     cache.grid = new Float32Array(stride * gridWidth);
     cache.halo = new Float32Array(step * softWidth);
-    cache.cores = new Float32Array(n * n);
+    cache.cores = new Float32Array(n * height);
   }
   const { grid, halo, cores } = cache;
   grid.fill(0);
@@ -110,11 +115,11 @@ export function volumePixels(model, m, n, out, cache = {}) {
     splat(halo, fi + step + 4, dx * dy, red, green, blue, 0);
 
     // Keep tight luminous cores at the output resolution.
-    const fx = u * n,
-      fy = v * n,
+    const fx = ((u * 2 - 1 - left) * n) / du,
+      fy = ((v * 2 - 1 + top) * height) / dv,
       j = fx | 0,
       k = fy | 0;
-    if (j + 1 < n && k + 1 < n) {
+    if (fx >= 0 && fy >= 0 && j + 1 < n && k + 1 < height) {
       const bright = data[i + 6];
       const energy = ((red + green + blue) * 0.12 + bright * 0.84) * fac;
       const p = k * n + j,
@@ -128,8 +133,8 @@ export function volumePixels(model, m, n, out, cache = {}) {
   }
   const broad = h * h * 0.000000746 * model.density;
   let p = 0;
-  for (let y = 0; y < n; y++) {
-    const v = (y + 0.5) / n,
+  for (let y = 0; y < height; y++) {
+    const v = (1 - top + ((y + 0.5) * dv) / height) / 2,
       gy = v * resolution + 0.5,
       b = v * h + 0.5,
       ty = gy - (gy | 0),
@@ -137,7 +142,7 @@ export function volumePixels(model, m, n, out, cache = {}) {
     const row = (gy | 0) * stride,
       low = (b | 0) * step;
     for (let x = 0; x < n; x++, p++) {
-      const u = (x + 0.5) / n,
+      const u = (1 + left + ((x + 0.5) * du) / n) / 2,
         gx = u * resolution + 0.5,
         a = u * h + 0.5,
         tx = gx - (gx | 0),

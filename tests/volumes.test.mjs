@@ -206,3 +206,38 @@ test("Spectroscopic fields preserve observed positions while separating sources 
     assert.match(volumeNote(objects.get(id)), /spectroscopic sources/);
   }
 });
+
+test("Off-center rectangular crops keep their ray coordinates and clear stale shadow pixels", () => {
+  const n = 192,
+    width = 73,
+    height = 81,
+    x = 54,
+    y = 60;
+  const area = {
+    height,
+    u: (2 * x) / n - 1,
+    v: 1 - (2 * y) / n,
+    du: (2 * width) / n,
+    dv: (2 * height) / n,
+  };
+  for (const id of holes) {
+    const camera = volumeCamera(id),
+      cache = {};
+    const entire = lensPixels(
+      id,
+      camera,
+      n,
+      new Uint8ClampedArray(n * n * 4),
+      5,
+    );
+    const out = new Uint8ClampedArray(width * height * 4);
+    lensPixels(id, camera, width, out, 5, cache, area);
+    for (let i = 0; i < height; i++)
+      assert.deepEqual(
+        out.slice(i * width * 4, (i + 1) * width * 4),
+        entire.slice(((y + i) * n + x) * 4, ((y + i) * n + x + width) * 4),
+      );
+    lensPixels(id, camera, width, out, 5, cache, { ...area, u: -1, v: 1 });
+    assert.equal(out[3], 0);
+  }
+});

@@ -30,6 +30,7 @@ try {
   for (const task of [
     "run",
     "compare",
+    "lenses",
     "catalog",
     "layouts",
     "sections",
