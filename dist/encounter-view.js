@@ -9,6 +9,7 @@ function el(tag) {
 // orientation, projection and shading. Detaching a panel ends playback.
 export function modelInspector({
   subject,
+  controls,
   credit,
   paint,
   prepare,
@@ -162,6 +163,17 @@ export function modelInspector({
     caption.hidden = next === "loading";
     if (!caption.hidden) credit(caption);
     showModelNotice(notice, next, "3D model");
+  }
+  if (controls) {
+    const panel = el("div");
+    panel.className = "enc-options";
+    controls(panel, () => {
+      if (state === "ready") {
+        credit(caption);
+        request();
+      }
+    });
+    if (panel.childElementCount) caption.before(panel);
   }
   updateState(state);
   if (!ctx) return root;

@@ -5,6 +5,7 @@ import { SOURCES } from "./astronomy.js";
 import { icon } from "./icons.js";
 import { meteorModel } from "./meteor-model.js";
 import { modelInspector } from "./encounter-view.js";
+import { observations, studyControls } from "./belt-observations.js";
 import { spectra } from "./belt-spectra.js";
 import { Rocks, rockNote, rockSources } from "./rocks.js";
 import { homePose, turn } from "./orientation.js";
@@ -457,7 +458,9 @@ function comparison(body) {
 
 export function beltModel(body) {
   const rocks = new Rocks();
+  const inspected = { ...body };
   return modelInspector({
+    controls: (panel, redraw) => studyControls(inspected, panel, redraw),
     subject: body.name + " 3D model",
     origin: () => homePose(body.name.toLowerCase()),
     turn,
@@ -465,7 +468,7 @@ export function beltModel(body) {
     prepare: () => rocks.prepare(body),
     retry: () => rocks.retry(body),
     credit(node) {
-      node.textContent = rockNote(body);
+      node.textContent = rockNote(inspected);
       if (rocks.status(body) === "ready")
         node.append(" Spin is accelerated for inspection.");
       const dr = body.number === 39 ? "DR3" : "DR4";
@@ -483,7 +486,7 @@ export function beltModel(body) {
       // One real-time second plays back half an hour of the rotation period.
       return rocks.draw(
         ctx,
-        body,
+        inspected,
         w / 2,
         h / 2,
         h * 0.49 * pose.zoom,
@@ -532,6 +535,7 @@ function asteroidDetails(body, ms, locate) {
     tags,
     scale,
     beltModel(body),
+    observations(body, spectra[body.number]),
     el("p", null, highlight),
     chart(body, ms),
     comparison(body),

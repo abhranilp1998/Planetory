@@ -24,11 +24,11 @@ The closest JPL period breaks most ties. For Gaspra we prefer the pole near 20°
 
 ## Individual review
 
-[Open the 87-object index](objects.md) to go straight to an inspector or its source. There are 68 archival meshes, one binary fit, seven other ellipsoid estimates, three tentative ellipsoid estimates, one hypothetical ellipsoid and seven size markers.
+[Open the 87-object index](objects.md) to go straight to an inspector or its source. There are 68 archival meshes, one binary fit, seven other ellipsoid estimates, three tentative ellipsoid estimates, one experimental fit, one radar hypothesis and six lightcurve illustrations.
 
 - [Hermentaria](https://doi.org/10.1017/S1743921315008777) uses the published approximate axial proportions. The study gives two comparable poles with 17.79 h periods. JPL gives 28.523 h. This fit joins Vienna and Eurydike in the tentative group.
 - [Glauke](https://echo.jpl.nasa.gov/asteroids/ostro%2B2001_glauke.pdf) displays the **assumption** used to interpret radar echoes in Ostro et al. 2001. The 2.5 to 1 elongation was motivated by a lightcurve amplitude. No radar surface map is implied. The Gaia solution with flag 24 fails the residual and period quality screens.
-- For Felicia, Apollonia, Huenna, Berolina, Alleghenia, Alekto and Argentina we found size, photometry or orbital information, without a defensible three-axis solution. Each inspector links its study. The seven smooth references show effective size, with an illustrative tonal variation to make rotation visible. No surface features were inferred. Gaia flags the rotation periods as ambiguous. Huenna's companion orbit is known independently of its primary's shape.
+- [The eight least certain shapes](photometry.md) include the Apollonia experiment, Glauke hypothesis and six lightcurve illustrations. Compare each with its diameter reference and explore the data behind it.
 
 ## Reproduce the visual review
 

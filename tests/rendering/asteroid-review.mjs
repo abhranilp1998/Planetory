@@ -38,6 +38,8 @@ function category(body) {
   if (n === 92) return "Survey mesh";
   if (fit.mesh) return "VLT/SPHERE";
   if (fit.components) return "Binary";
+  if (fit.amplitude) return "Lightcurve illustration";
+  if (n === 358) return "Experimental fit";
   if (fit.assumption) return "Hypothesis";
   if (!fit.axes) return "Diameter only";
   return fit.note.includes("Tentative") ? "Tentative fit" : "Ellipsoid";

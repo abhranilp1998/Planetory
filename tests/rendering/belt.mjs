@@ -100,6 +100,32 @@ async function visit(list) {
     const counts = [differences(opening,turned), differences(turned,zoomed), differences(opening,reset)];
     if (counts[0] < 20 || counts[1] < 40 || counts[2] > 5)
       throw Error("Rotation, zoom or reset mismatch for " + name + ": " + counts);
+    if ([288,294,358,379,422,457,465,469].includes(number)) {
+      const inspector = canvas.closest("dialog");
+      const diameter = [...inspector.querySelectorAll(".enc-options button")].find(b => b.textContent === "Diameter only");
+      diameter.click();
+      await frame();
+      if (differences(opening,pixels()) < 15 || !inspector.textContent.includes("Diameter reference"))
+        throw Error("Diameter comparison did not change for " + name);
+      diameter.click();
+      await frame();
+      if (differences(opening,pixels()) > 5) throw Error("Study reset failed for " + name);
+      const details = inspector.querySelector(".enc-science");
+      details.open = true;
+      while (!details.querySelector("output")) {
+        if (performance.now() - start > 20000) throw Error("No observations for " + name);
+        await frame();
+      }
+      const sliders = details.querySelectorAll("input");
+      if (sliders.length !== 2) throw Error("Missing observation plot " + name);
+      for (const slider of sliders) {
+        const before = slider.getAttribute("aria-valuetext");
+        slider.value = slider.max;
+        slider.dispatchEvent(new Event("input"));
+        if (before === slider.getAttribute("aria-valuetext")) throw Error("Observation cursor failed for "+name);
+      }
+      if (details.scrollWidth > details.clientWidth+2) throw Error("Plot overflow "+name);
+    }
     checked.push(number);
   }
   return checked;

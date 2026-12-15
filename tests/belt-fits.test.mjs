@@ -68,7 +68,7 @@ test("Gaia ratios and signed playback match the archived rows, including quality
 
 test("Published ellipsoids and hypotheses preserve their ratios on the actual mesh", () => {
   const ids = Object.keys(beltFits).filter(id => beltFits[id].axes);
-  assert.equal(ids.length, 11);
+  assert.equal(ids.length, 18);
   for (const id of ids) {
     const rocks = new Rocks();
     rocks.render(lookup(+id),pose,0,192);
@@ -115,7 +115,7 @@ test("Unresolved shading stays fixed across mesh resolutions", () => {
   }
 });
 
-test("Every audit number has one documented decision, with seven diameter markers", () => {
+test("Every audit number has one documented decision, with eight optional diameter comparisons", () => {
   const rows = csv("asteroid-audit.csv");
   assert.equal(rows.length,87);
   const references = [];
@@ -124,9 +124,12 @@ test("Every audit number has one documented decision, with seven diameter marker
     assert.equal(body.name,name);
     assert.equal(Boolean(beltFits[num]), damit === "none");
     assert.ok(rockSources(body)[0][1].startsWith("https://"));
-    if (rockNote(body).startsWith("Size reference")) references.push(+num);
+    if (beltFits[num]?.study) {
+      references.push(+num);
+      assert.ok(rockNote({...body,diameterOnly:true}).startsWith("Diameter reference"));
+    }
   }
-  assert.deepEqual(references,[294,358,379,422,457,465,469]);
+  assert.deepEqual(references,[288,294,358,379,422,457,465,469]);
 });
 
 import { spectra } from "../dist/belt-spectra.js";
@@ -153,4 +156,25 @@ test("Undina uses the survey polyhedron and records its pole ambiguity", async (
   assert.equal(beltFits[92].hours,15.936194);
   assert.match(rockNote(body),/unconstrained/);
   assert.match(rockSources(body)[0][1],/zenodo.22812438/);
+});
+
+import { visits } from "../dist/belt-visits.js";
+test("487 photometric visits stay distinct from assumed shapes", () => {
+  assert.equal(Object.values(visits).flat().length,487);
+  for (const [n, count] of [[288,55],[294,68],[358,49],[379,78],[422,55],[457,68],[465,52],[469,62]]) {
+    const rows=visits[n], fit=beltFits[n];
+    assert.equal(rows.length,count);
+    assert.ok(rows.every(([day,angle,g],i) => (!i || day>rows[i-1][0]) && angle>0 && angle<45 && g>7 && g<15));
+    if (fit.amplitude) close(fit.axes[0],10**(.4*fit.amplitude));
+    const engine=new Rocks(), body=lookup(n);
+    const mask=engine.render(body,pose,0,160).z.map(Number.isFinite);
+    const ref=engine.render({...body,diameterOnly:true},pose,0,160).z.map(Number.isFinite);
+    assert.ok(mask.some((x,i)=>x!==ref[i]));
+    assert.deepEqual(mask,engine.render(body,pose,0,160).z.map(Number.isFinite));
+  }
+  const row=csv("gaia-fit-check.csv").find(([n,,h])=>n==="358" && h==="25.304");
+  close(beltFits[358].hours,+row[3]);
+  close(beltFits[358].axes[1],+row[4],.005);
+  close(beltFits[358].axes[2],+row[5],.005);
+  assert.ok(+row[8] < +row[9] && +row[10] === 5);
 });

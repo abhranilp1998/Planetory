@@ -97,3 +97,55 @@
     height: 44px;
   }
 }
+
+.enc-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.enc-options button {
+  font: inherit;
+  color: #c7d4e2;
+  font-size: 12px;
+  border: 1px solid #384654;
+  padding: 6px 11px;
+  border-radius: 18px;
+  background: #0e1621;
+  min-height: 34px;
+}
+.enc-options button:hover, .enc-options button[aria-pressed=true] {
+  color: #ffd796;
+  border-color: #dca357;
+  background: #30271c;
+}
+.enc-science {
+  color: #c4d3df;
+  font-size: 13px;
+  margin-top: 14px;
+  border-block: 1px solid #ffffff1a;
+  padding: 0 2px;
+}
+.enc-science summary {
+  cursor: pointer;
+  padding: 13px 0;
+  font-weight: 600;
+}
+.enc-science summary span {
+  font: 12px ui-monospace, monospace;
+  color: #faca86;
+  margin-left: 10px;
+}
+.enc-science strong {display:block; margin:10px 0 4px}
+.enc-science svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: repeating-linear-gradient(to bottom,#0a111d 0 24%,#162131 24% 25%);
+  border-radius: 8px;
+  margin: 9px 0;
+  cursor: crosshair;
+}
+.enc-science output {font:12px ui-monospace,monospace; color:#ffd797}
+.enc-science input {display:block; width:100%; margin:0; height:40px; accent-color:#f2bc72}
+.enc-science a {color:#ebbd7f}

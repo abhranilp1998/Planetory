@@ -101,6 +101,8 @@ export function rockNote(obj) {
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
+  if (obj.diameterOnly && beltFits[obj.number]?.study)
+    return "Diameter reference · The sphere shows the JPL effective diameter. Its round outline is a scale convention.";
   if (beltFits[obj.number]) return beltFits[obj.number].note;
   const fit = solution(key, obj);
   if (fit) {
@@ -248,7 +250,7 @@ export class Rocks {
     const cache = large
       ? (this.details ??= new Map())
       : (this.previews ??= new Map());
-    const id = key + "/" + obj.number;
+    const id = key + "/" + obj.number + "/" + !!obj.diameterOnly;
     let output = cache.get(id);
     if (output) cache.delete(id);
     else {
@@ -286,7 +288,7 @@ export class Rocks {
     const key = keyOf(obj);
     const grid = request(key, obj)?.value;
     const step = size < 96 ? 16 : size < 300 ? 32 : grid ? 64 : 48;
-    const id = [key, obj.number, !!grid, step].join("/");
+    const id = [key, obj.number, !!grid, step, !!obj.diameterOnly].join("/");
     this.cache ??= new Map();
     let shape = this.cache.get(id);
     if (shape) this.cache.delete(id);
@@ -457,7 +459,7 @@ export function spectralTint([,blue,cyan,green,orange,red], brightness) {
 }
 
 function mesh(obj, key, source, n) {
-  const fit = beltFits[obj.number];
+  const fit = obj.diameterOnly ? null : beltFits[obj.number];
   if (fit?.components) source = binarySurface(fit, n);
   const grid = source?.p ? source : topology(n);
   const { count, faces } = grid;
