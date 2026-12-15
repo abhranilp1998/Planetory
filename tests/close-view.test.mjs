@@ -137,7 +137,7 @@ test("The atmosphere target follows the screen ray, including rolled and wrapped
   );
   assert.equal(earthPoint(p, { x: 701, y: 400 }), null);
 });
-test("Only stellar and planetary close-ups use the extended camera range", () => {
+test("Stellar, planetary and remnant close-ups use the extended camera range", () => {
   for (const id of ["sun", "sirius", "vega"])
     assert.equal(zoomLimit(objects.get(id)), 16);
   for (const id of ["earth", "mars", "saturn"])

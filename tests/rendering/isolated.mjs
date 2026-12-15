@@ -31,6 +31,7 @@ try {
     "run",
     "compare",
     "lenses",
+    "remnants",
     "catalog",
     "layouts",
     "sections",

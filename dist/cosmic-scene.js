@@ -18,6 +18,7 @@ import {
   viewVector,
 } from "./orbit-camera.js";
 import { previewOrbits, paintOrbits } from "./model-preview.js";
+import { drawBlast } from "./blast.js";
 import { remnantAsset } from "./remnant-view.js";
 import { Volumes, hasVolume } from "./volumes.js";
 import {
@@ -806,10 +807,12 @@ export class CosmicScene {
       this.panY = mix(this.panY, this.goalY, blend);
       this.driftX = mix(this.driftX, this.pointerX, blend * 0.4);
       this.driftY = mix(this.driftY, this.pointerY, blend * 0.4);
+      this.sequence?.advance(t);
       this.draw(t);
       this.showApproach(
-        !this.flight && !this.inspecting && !this.touring && this.node.id,
+        !this.flight && !this.inspecting && !this.touring && !this.blast && this.node.id,
         this.zoom, this.globes?.earthView, this.approachPoint || this.focus,
+        hasVolume(this.node),
       );
       this.onDraw?.(t);
     }
@@ -1018,7 +1021,10 @@ export class CosmicScene {
         );
       else if (hasVolume(n)) {
         if (n.remnant) modelState = remnantAsset(n.id).state;
-        if (modelState==="ready") this.volumes.draw(c, n, x, y, this.width, this, clock);
+        if (modelState === "ready") {
+          if (this.blast) drawBlast(this,c,n,x,y,this.width);
+          else this.volumes.draw(c,n,x,y,this.width,this,clock);
+        }
       }
       else if (n.image)
         this.photos.paint(c, n, x, y, this.width, true, this.imageRoll);

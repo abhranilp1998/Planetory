@@ -130,6 +130,10 @@ export const supernovae = [
       detail,
     ],
     additionalSources: [
+      [
+        "Chandra · Supernovae and shock fronts",
+        "https://chandra.harvard.edu/xray_sources/supernovas.html",
+      ],
       extra,
       [
         "NASA · How stars explode",

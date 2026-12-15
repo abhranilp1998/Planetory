@@ -27,6 +27,7 @@ import { nightControls } from "./night-controls.js";
 import { direction } from "./horizon.js";
 import { clusterIds } from "./cluster-catalog.js";
 import { loadCluster } from "./cluster-view.js";
+import { installBlast } from "./blast.js";
 import { CosmicScene } from "./cosmic-scene.js";
 import {
   chartFor,
@@ -82,6 +83,7 @@ const scene = new CosmicScene(
   },
   showObject,
 );
+scene.sequence = installBlast(scene);
 scene.encounters = createEncounters(() => {
   endTour();
   if (current?.id !== "sol") go("sol");
@@ -465,6 +467,7 @@ function autoOrbit(enabled) {
 }
 scene.stopAuto = () => autoOrbit(false);
 function paintRoute(n) {
+  scene.sequence.configure(n);
   const previous = current;
   current = n;
   paintScale($("#sky-scale"), scaleFor(n), n.id);
@@ -572,12 +575,13 @@ function paintRoute(n) {
     icon(groupOf(n) ? "info" : "book") + "<span>" + infoLabel(n) + "</span>";
   $("#notes-open").title = "Information (I)";
   $("#notes-open").className =
-    action.hidden && !chart && groupOf(n) ? "primary-action" : "sub-action";
+    action.hidden && !chart && groupOf(n) && $("#event-view").hidden ? "primary-action" : "sub-action";
   const near = $("#neighbors");
   const moons = n.children.filter((id) => objects.get(id)?.satellite);
   const belt = n.id === "sol" || n.id === "asteroids";
-  near.hidden = !moons.length && !belt && !n.companionOf;
-  near.textContent = belt
+  const otherCrab = n.id === "crab-pulsar" ? "crab-nebula" : n.id === "crab-nebula" ? "crab-pulsar" : null;
+  near.hidden = !otherCrab && !moons.length && !belt && !n.companionOf;
+  near.textContent = otherCrab ? objects.get(otherCrab).name : belt
     ? "Main belt"
     : n.companionOf
       ? objects.get(n.companionOf).name
@@ -586,7 +590,8 @@ function paintRoute(n) {
         : "Moons · " + moons.length;
   near.onclick = () => {
     endTour();
-    if (belt) scene.encounters.browse();
+    if (otherCrab) go(otherCrab);
+    else if (belt) scene.encounters.browse();
     else if (n.companionOf) go(n.companionOf);
     else if (moons.length === 1) go(moons[0]);
     else showPanel("moons");
@@ -762,6 +767,7 @@ $("#guide-next").onclick = () => stepFeature(1);
 $("#guide-prev").onclick = () => stepFeature(-1);
 $("#guide-open").onclick = () => setFeature(feature < 0 ? 0 : -1);
 function inspect(enabled) {
+  if (enabled) scene.sequence.stop();
   if (enabled && !current?.image) return;
   if (scene.inspecting === enabled) return;
   app.classList.toggle("inspecting", enabled);
@@ -1356,7 +1362,8 @@ document.addEventListener("keydown", (e) => {
   )
     return;
   if (e.key === "Escape") {
-    if (scene.inspecting) inspect(false);
+    if (scene.blast) scene.sequence.stop(true);
+    else if (scene.inspecting) inspect(false);
     else endTour();
     return;
   }

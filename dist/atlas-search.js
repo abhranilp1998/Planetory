@@ -66,7 +66,7 @@ export function searchAtlas(query, filter = "All") {
   if (!q && filter === "All") return sectionRecords;
   const source = filter === "All"
     ? [...sectionRecords, ...results.filter(({ nameKey, filter }) => filter !== undefined || !destinationIds.has(nameKey))]
-    : results.filter((item) => item.filter === filter);
+    : results.filter((item) => item.filter === filter || (filter === "Telescope" && item.filter === "Supernovae"));
   const seen = new Set();
   return source.map((item) => [item, q ? rank(item, q) : 0])
     .filter(([, score]) => score < 6)

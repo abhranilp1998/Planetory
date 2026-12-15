@@ -42,6 +42,7 @@ export class Volumes {
     this.smallModels = new Map();
     this.nextPreview = 0;
     this.previewGrid = {};
+    this.previewFrames = new Map();
     this.previewLens = {};
   }
   load(id, supplied) {
@@ -69,8 +70,15 @@ export class Volumes {
     const id = node.id;
     const remote = node.remnant && remnantAsset(id, true);
     if (remote && !remote.value) return false;
-    const n = width > 145 ? 368 : 218;
     let thumb = this.thumbs.get(id);
+    // Keep the sharper tier after a resize or hover. Never write a 368px
+    // raster into a shared 218px ImageData (or vice versa).
+    const n = Math.max(thumb?.layer.width || 0, width > 145 ? 368 : 218);
+    if (thumb && thumb.layer.width < n) {
+      thumb.layer.width = thumb.layer.height = n;
+      thumb.key = null;
+      thumb.home = false;
+    }
     if (!pose && thumb?.home) {
       ctx.drawImage(thumb.layer, x - width / 2, y - width / 2, width, width);
       return true;
@@ -91,7 +99,9 @@ export class Volumes {
         this.thumbs.set(id, thumb);
         this.nextPreview = performance.now() + 9;
       }
-      const image = (this.previewImage ??= thumb.paint.createImageData(n, n));
+      if (!this.previewFrames.has(n))
+        this.previewFrames.set(n, thumb.paint.createImageData(n, n));
+      const image = this.previewFrames.get(n);
       if (hole(id)) lensPixels(id, m, n, image.data, 0, this.previewLens);
       else {
         // The Local Group rotates three small galaxies together on hover.

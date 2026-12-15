@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-ECpIWUmlayvqF/2UvQZeGQhmTnqDB5lhCzmHimD93JA='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-rEm98lSgHHzu+/+VZfK9FxnGvVLHX0A2xdmlSAa8KSg='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -29,7 +29,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./cosmos.css?v=sn-1" />
+    <link rel="stylesheet" href="./cosmos.css?v=blast-1" />
     <link rel="stylesheet" href="./object-info.css?v=atlas-32" />
     <link rel="stylesheet" href="./feedback.css?v=atlas-32" />
     <link rel="stylesheet" href="./explore.css?v=atlas-34" />
@@ -123,6 +123,14 @@
           <button id="sheet-next" aria-label="Next map page"><i data-icon="back"></i></button>
         </nav>
         <nav id="ancestry" aria-label="Location"></nav>
+        <section id="blast-panel" aria-label="Illustrated supernova sequence" hidden>
+          <button type="button" id="blast-play" aria-label="Pause sequence"></button>
+          <div>
+            <div class="blast-caption"><b id="blast-stage" aria-live="polite"></b><small>Illustration · time compressed</small></div>
+            <input id="blast-time" aria-label="Explosion stage" type="range" min="0" max="1000" value="0" />
+          </div>
+          <button type="button" id="blast-close" aria-label="Close sequence"><i data-icon="close"></i></button>
+        </section>
         <section id="subject" aria-labelledby="sky-title">
           <div class="object-type"><span></span><b id="sky-kind"></b></div>
           <details class="object-scale" id="sky-scale" hidden></details>
@@ -140,6 +148,7 @@
               ><i data-icon="scope"></i><span>Explore star systems</span></a
             >
             <button type="button" id="sky-atmosphere" class="sub-action" hidden>Atmosphere</button>
+            <button id="event-view" class="primary-action" type="button" hidden></button>
             <button id="notes-open" class="sub-action">
               <i data-icon="book"></i>Field notes
             </button>
@@ -310,10 +319,10 @@
         "imports": {
           "./atmospheres.js": "./atmospheres.js?v=atlas-36",
           "./solar-layers.js": "./solar-layers.js?v=approach-1",
-          "./close-view.js": "./close-view.js?v=approach-1",
+          "./close-view.js": "./close-view.js?v=blast-1",
           "./air-guide.js": "./air-guide.js?v=approach-1",
           "./atlas-destinations.js": "./atlas-destinations.js?v=sn-1",
-          "./supernovae.js": "./supernovae.js?v=sn-1", "./remnant-view.js": "./remnant-view.js?v=sn-1", "./atlas-search.js": "./atlas-search.js?v=sn-1",
+          "./supernovae.js": "./supernovae.js?v=blast-1", "./remnant-view.js": "./remnant-view.js?v=sn-1", "./atlas-search.js": "./atlas-search.js?v=blast-1",
           "./object-scale.js": "./object-scale.js?v=atlas-110r1",
           "./astronomy.js": "./astronomy.js?v=atlas-32",
           "./belt-data.js": "./belt-data.js?v=atlas-32",
@@ -324,7 +333,7 @@
           "./constellations.js": "./constellations.js?v=atlas-32",
           "./cosmic-catalog.js": "./cosmic-catalog.js?v=atlas-32",
           "./cosmic-objects.js": "./cosmic-objects.js?v=sn-1",
-          "./cosmic-scene.js": "./cosmic-scene.js?v=sn-1",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=blast-1",
           "./cosmic-sky.js": "./cosmic-sky.js?v=atlas-32",
           "./belt-visits.js": "./belt-visits.js?v=photo-1216b",
           "./belt-observations.js": "./belt-observations.js?v=rock-1216c",
@@ -332,7 +341,7 @@
           "./belt-fits.js": "./belt-fits.js?v=photo-1216b",
           "./damit-catalog.js": "./damit-catalog.js?v=belt-1215a",
           "./deep-projection.js": "./deep-projection.js?v=atlas-32",
-          "./discoveries.js": "./discoveries.js?v=atlas-32",
+          "./discoveries.js": "./discoveries.js?v=blast-1",
           "./encounter-view.js": "./encounter-view.js?v=inspect-1216a",
           "./explorer-sky.js": "./explorer-sky.js?v=atlas-110r1",
           "./feedback.js": "./feedback.js?v=atlas-32",
@@ -384,16 +393,17 @@
           "./stellar-disc.js": "./stellar-disc.js?v=stellar-2",
           "./stellar-geometry.js": "./stellar-geometry.js?v=stellar-2",
           "./transit.js": "./transit.js?v=atlas-32",
+          "./blast.js": "./blast.js?v=blast-1",
           "./lens-gl.js": "./lens-gl.js?v=lens-1",
           "./volume-lensing.js": "./volume-lensing.js?v=lens-1",
           "./volume-models.js": "./volume-models.js?v=atlas-32",
           "./volume-raster.js": "./volume-raster.js?v=sn-1",
-          "./volumes.js": "./volumes.js?v=sn-1"
+          "./volumes.js": "./volumes.js?v=blast-1"
         }
       }
     </script>
     <script type="module" src="./atlas-directory.js?v=atlas-110r1"></script>
     <script type="module" src="./navigation.js?v=atlas-32"></script>
-    <script type="module" src="./cosmos.js?v=sn-1"></script>
+    <script type="module" src="./cosmos.js?v=blast-1"></script>
   </body>
 </html>

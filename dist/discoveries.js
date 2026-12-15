@@ -219,7 +219,7 @@ export const blackHoles = [
   credit: "EHT Collaboration",
   sourceLabel: "ESO · Event Horizon Telescope",
   evidence:
-    "Reconstructed from April 2017 radio observations at 1.3 mm. Orange encodes brightness. The shadow is larger than the event horizon",
+    "Full image shows a radio reconstruction from April 2017 at 1.3 mm. Orange encodes brightness. In the model, the approaching gas brightens through Doppler beaming. Gravitational lensing brings the far side into view above and below the disk",
   facts: [
     ["Distance from Earth", n.distance],
     ["Mass", n.mass === 4 ? "≈4 million Suns" : "≈6.5 billion Suns"],
@@ -228,6 +228,8 @@ export const blackHoles = [
     ["Observed", "April 2017"],
     ["Image released", String(n.year)],
     ["Wavelength", "1.3 mm"],
+    ["For a non-spinning hole", "Shadow diameter ≈2.60 horizon diameters"],
+    ["Disk angle control", "Illustrative view ≈6° above the disk"],
   ],
   additionalSources: [
     [

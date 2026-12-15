@@ -36,7 +36,11 @@ test("All 25 extended targets have models and interpretation notes", () => {
       .filter(hasVolume)
       .map((n) => n.id)
       .sort(),
-    [...clouds, ...holes,...[...objects.values()].filter(n=>n.remnant).map(n=>n.id)].sort(),
+    [
+      ...clouds,
+      ...holes,
+      ...[...objects.values()].filter((n) => n.remnant).map((n) => n.id),
+    ].sort(),
   );
   for (const id of [...clouds, ...holes]) {
     const n = objects.get(id);
@@ -240,4 +244,38 @@ test("Off-center rectangular crops keep their ray coordinates and clear stale sh
     lensPixels(id, camera, width, out, 5, cache, { ...area, u: -1, v: 1 });
     assert.equal(out[3], 0);
   }
+});
+
+test("Chart previews retain the correct pixel stride across sizes and resizes", (t) => {
+  const writes = [];
+  const context = {
+    createImageData: (w, h) => ({
+      width: w,
+      data: new Uint8ClampedArray(w * h * 4),
+    }),
+    putImageData: (image) =>
+      writes.push([image.width, image.data.some((v) => v > 0)]),
+  };
+  const doc = globalThis.document;
+  t.after(() => {
+    if (doc) globalThis.document = doc;
+    else delete globalThis.document;
+  });
+  globalThis.document = {
+    createElement: () => ({ getContext: () => context }),
+  };
+  const v = new Volumes();
+  const preview = (id, width) => {
+    v.nextPreview = 0;
+    return v.preview({ drawImage() {} }, objects.get(id), 0, 0, width);
+  };
+  assert.ok(preview("sgr-a", 90));
+  assert.ok(preview("m87-star", 185));
+  assert.ok(preview("sgr-a", 185));
+  assert.ok(preview("sgr-a", 90));
+  assert.deepEqual(writes, [
+    [218, true],
+    [368, true],
+    [368, true],
+  ]);
 });

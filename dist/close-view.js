@@ -4,7 +4,7 @@ import { icon } from "./icons.js";
 // Keep map-to-object thresholds and observation photos independent of the
 // much closer views supported by the two surface renderers.
 export function zoomLimit(n) {
-  return n?.starType ? 16 : n?.body ? 12 : 6;
+  return n?.starType ? 16 : n?.body ? 12 : n?.remnant ? 8 : 6;
 }
 
 // Invert the same screen-space ray used by both globe renderers. Coordinates
@@ -45,6 +45,8 @@ function enterEarth(point) {
 }
 
 export function closeView(stage, guide) {
+  const photo = stage.querySelector("#inspect");
+  let observation = false;
   const panel = document.createElement("div");
   panel.className = "zoom-choice";
   panel.hidden = true;
@@ -73,21 +75,35 @@ export function closeView(stage, guide) {
     stage.focus({ preventScroll: true });
   };
   open.onclick = () => {
-    if (last === "earth") enterEarth(point);
+    if (observation) photo.click();
+    else if (last === "earth") enterEarth(point);
     else guide.click();
   };
-  return function update(id, zoom, view, anchor) {
-    if (id !== last || zoom < 5.5) dismissed = false;
+  return function update(id, zoom, view, anchor, archive = false) {
+    observation = !!(photo && archive);
+    const threshold = observation
+      ? id === "sgr-a" || id === "m87-star"
+        ? 2.75
+        : 4.5
+      : 6.2;
+    if (id !== last || zoom < threshold - 0.7) dismissed = false;
     last = id;
-    const hide = !id || dismissed || zoom < 6.2 || guide.hidden;
+    const hide =
+      !id ||
+      dismissed ||
+      zoom < threshold ||
+      (observation ? photo.hidden : guide.hidden);
     if (panel.hidden !== hide) panel.hidden = hide;
     if (hide) {
       if (!marker.hidden) marker.hidden = true;
       return;
     }
     point = id === "earth" ? earthPoint(view, anchor) : null;
-    const text =
-      id === "sun"
+    const text = observation
+      ? id === "sgr-a" || id === "m87-star"
+        ? "View EHT image"
+        : "View reference image"
+      : id === "sun"
         ? "Explore solar layers"
         : id === "earth"
           ? "Enter atmosphere"
@@ -96,7 +112,15 @@ export function closeView(stage, guide) {
             : "Explore atmosphere";
     if (label.textContent !== text) {
       label.textContent = text;
-      if (id === "earth") open.removeAttribute("aria-haspopup");
+      open.innerHTML = icon(observation ? "photo" : "layers");
+      open.append(label, hint);
+      dismiss.setAttribute(
+        "aria-label",
+        observation
+          ? "Dismiss image suggestion"
+          : "Dismiss atmosphere suggestion",
+      );
+      if (observation || id === "earth") open.removeAttribute("aria-haspopup");
       else open.setAttribute("aria-haspopup", "dialog");
     }
     const coord = (v, dir) =>
@@ -104,13 +128,15 @@ export function closeView(stage, guide) {
     const tip =
       zoom.toFixed(1) +
       "×" +
-      (point
-        ? " · " + coord(point[0], "NS") + "  " + coord(point[1], "EW")
-        : id === "sun"
-          ? " · Photosphere to corona"
-          : id === "earth"
-            ? " · Choose flight target"
-            : " · Field guide");
+      (observation
+        ? " · From the archive"
+        : point
+          ? " · " + coord(point[0], "NS") + "  " + coord(point[1], "EW")
+          : id === "sun"
+            ? " · Photosphere to corona"
+            : id === "earth"
+              ? " · Choose flight target"
+              : " · Field guide");
     if (hint.textContent !== tip) hint.textContent = tip;
     if (marker.hidden === !!point) marker.hidden = !point;
     if (point) {

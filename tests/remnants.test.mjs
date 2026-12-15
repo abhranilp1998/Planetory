@@ -89,3 +89,35 @@ test("Telescope and Supernovae targets have separate centers across mobile orien
     }
   }
 });
+
+import { phaseAt, sideViews } from "../dist/blast.js";
+import { orientation } from "../dist/volume-lensing.js";
+import { zoomLimit } from "../dist/close-view.js";
+
+test("The playback separates Type Ia and collapse and names the actual structure at each endpoint", () => {
+  const ends = new Set();
+  for (const id of objects.get("supernovae").children) {
+    assert.deepEqual(
+      [0, 0.25, 0.48, 0.7, 1].map((t) => phaseAt(id, t)[0]),
+      [1, 2, 3, 4, 5],
+    );
+    assert.match(
+      phaseAt(id, 0.25)[1],
+      id === "tycho" ? /Thermonuclear/ : /Core collapse/,
+    );
+    ends.add(phaseAt(id, 1)[2]);
+    if (id !== "veil") assert.equal(zoomLimit(objects.get(id)), 8);
+  }
+  assert.equal(ends.size, 5);
+});
+test("Disk presets look across the disk plane, six degrees above it", () => {
+  for (const [id, pose] of Object.entries(sideViews)) {
+    const m87 = id === "m87-star";
+    const { normal } = orientation(
+      volumeCamera(id, pose),
+      m87 ? 1.31 : -0.24,
+      ((m87 ? 17 : 49) * Math.PI) / 180,
+    );
+    assert.ok(Math.abs((Math.asin(normal[2]) * 180) / Math.PI - 6) < 0.1);
+  }
+});
