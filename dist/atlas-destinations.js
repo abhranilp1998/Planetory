@@ -13,6 +13,7 @@ export const chapters = [
     entries: [
       entry("Earth", explorer(), "home local region globe"),
       entry("Earth’s atmosphere", earthDescent, "Earth atmosphere · descent layers exosphere thermosphere mesosphere stratosphere troposphere ionosphere geolocation"),
+      entry("Earth surface", earthDescent + "#surface", "street level rooftops walk 3D terrain Kolkata location"),
       entry("Solar System", explorer("system/sol"), "sun solar orbits"),
       entry("Planets", deepSky("worlds"), "worlds"),
       entry("Moons", deepSky("moons"), "satellites"),
@@ -52,8 +53,8 @@ export const chapters = [
 
 const [near, stellar, far, observe] = chapters.map((chapter) => chapter.entries);
 export const scaleStops = [
-  ["Earth", [near[0], near[1], ...observe]],
-  ["Solar System", near.slice(2)],
+  ["Earth", [near[0], near[1], near[2], ...observe]],
+  ["Solar System", near.slice(3)],
   ["Nearby systems", [stellar[1], stellar[0]]],
   ["Milky Way", [far[1], stellar[2], far[4]]],
   ["Local Group", [far[2], entry("Andromeda", deepSky("andromeda")), far[3]]],
@@ -61,7 +62,7 @@ export const scaleStops = [
 ];
 
 export const collections = [
-  ["Solar System", "./assets/textures/earth-poster.webp", near.slice(2)],
+  ["Solar System", "./assets/textures/earth-poster.webp", near.slice(3)],
   ["Stars & systems", "./assets/deep-sky/galactic-center.jpg", stellar.slice(0, 2)],
   ["Star clusters", "./assets/deep-sky/tarantula.webp", [
     stellar[2], ...[
@@ -70,5 +71,5 @@ export const collections = [
   ]],
   ["Galaxies & black holes", "./assets/deep-sky/andromeda-thumb.webp", far.slice(1, 5)],
   ["Telescope & cosmology", "./assets/deep-sky/smacs-0723-thumb.webp", [far[0], ...far.slice(5)]],
-  ["Observe from Earth", "./assets/textures/stars.webp", [...observe, near[1]]],
+  ["Observe from Earth", "./assets/textures/stars.webp", [...observe, near[1], near[2]]],
 ];

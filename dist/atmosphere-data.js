@@ -37,10 +37,16 @@ export const flight = [
     landmark: "About 12 km · A typical global mean for the tropopause.",
   },
   {
-    id: "surface", name: "Surface", low: 0, high: 0, altitude: 0.8,
-    color: "#ffce97", tag: "Arrival above your target",
-    copy: "The reticle marks your target. The camera levels out for a north-up street map of the area.",
-    landmark: "The camera stops 800 m above a spherical Earth. Local terrain and building heights are omitted.",
+    id: "rooftops", name: "Rooftops", low: 0, high: 0, altitude: .15,
+    color: "#ffce97", tag: "Local relief",
+    copy: "The camera tilts toward the horizon as mapped streets and building footprints rise into view.",
+    landmark: "Ground elevation comes from a smoothed terrain grid. Heights and façades are approximate.",
+  },
+  {
+    id: "surface", name: "Street level", low: 0, high: 0, altitude: .0017,
+    color: "#ffce97", tag: "On the ground",
+    copy: "Look along a nearby street from eye level. Drag the scene to look around, or ascend to trace the street from above.",
+    landmark: "This 3D reconstruction uses mapped footprints and estimated heights. Façades and road markings are illustrative.",
   },
 ];
 
@@ -61,7 +67,7 @@ export function flightPose(latitude, longitude, altitude, overview, approach = t
   const radialAt = (y) => [Math.cos(y) * Math.sin(x), Math.sin(y), Math.cos(y) * Math.cos(x)];
   const target = radialAt(targetLat);
   const lean = approach ? Math.max(0, Math.min(1, Math.log(700 / altitude) / 4.4)) : 0;
-  // Bank toward the horizon during entry, then level out for the street map.
+  // Bank toward the horizon during entry, then align with the terrain mesh.
   const landing = Math.max(0, Math.min(1, Math.log(altitude/.8)/Math.log(6/.8)));
   const tilt = .035 * overview + .31 * Math.sin(Math.PI * lean * .77) * landing * landing * (3 - 2 * landing);
   const cos = Math.cos(tilt), sin = Math.sin(tilt);

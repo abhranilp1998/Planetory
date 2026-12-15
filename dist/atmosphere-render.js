@@ -1,6 +1,6 @@
 import { loadModelImage, textureStatus } from "./model-loading.js";
-import { flight, flightPose, earthRadiusKm, ionosphere } from "./atmosphere-data.js?v=38";
-import { viewExtent } from "./flight-map.js?v=38";
+import { flight, flightPose, earthRadiusKm, ionosphere } from "./atmosphere-data.js?v=39";
+import { viewExtent } from "./flight-map.js?v=39";
 
 const vertex = `
 attribute vec2 position;
@@ -13,7 +13,7 @@ varying vec2 screen;
 uniform sampler2D earth, clouds, regional, detail;
 uniform vec4 regionalUV, detailUV;
 uniform vec3 focus;
-uniform vec2 mapBlend, streets;
+uniform vec2 mapBlend;
 uniform vec3 origin, east, up, look, sun, layerColor;
 uniform vec2 aspect, shell, ionShell;
 uniform float hasMap, hasClouds, overview, ion, clock, diagram;
@@ -61,10 +61,10 @@ vec2 offsetAt(vec3 land) {
   float dy = abs(t)<.004 ? t : .5*log((1.+t)/(1.-t));
   return vec2(dx,-dy)/(2.*PI);
 }
-vec3 mapped(vec3 base, sampler2D tex, vec4 transform, vec2 delta, float weight, float street) {
+vec3 mapped(vec3 base, sampler2D tex, vec4 transform, vec2 delta, float weight) {
   vec2 pos = transform.xy + delta*transform.zw;
   vec2 margin = min(pos,1.-pos);
-  float fade = smoothstep(-.001,mix(.05,.0001,street),min(margin.x,margin.y));
+  float fade = smoothstep(-.001,.05,min(margin.x,margin.y));
   return mix(base, texture2D(tex,pos).rgb, weight * fade);
 }
 void main(){
@@ -99,13 +99,8 @@ void main(){
     float local = max(mapBlend.x,mapBlend.y);
     if(local > 0.) {
       vec2 delta = offsetAt(land);
-      // Resolve small street lettering on a tangent plane at touchdown.
-      // This avoids metre-scale floating-point jitter in the globe hit test.
-      float latitudeScale = max(.001,length(focus.xz));
-      vec2 planar = screen * aspect * vec2(1.,-1.) * (.8/6371.) / (2.*PI*latitudeScale);
-      delta = mix(delta, planar, smoothstep(.94,1.,dot(mapBlend,streets)));
-      surface = mapped(surface,regional,regionalUV,delta,mapBlend.x,streets.x);
-      surface = mapped(surface,detail,detailUV,delta,mapBlend.y,streets.y);
+      surface = mapped(surface,regional,regionalUV,delta,mapBlend.x);
+      surface = mapped(surface,detail,detailUV,delta,mapBlend.y);
     }
     rgb = surface * mix(.12+.98*sunlight,1.,local);
     vec2 cloud = crossing(origin,ray,1.00055);
@@ -181,7 +176,7 @@ export function atmosphereRenderer(canvas, ready) {
     const attribute = gl.getAttribLocation(program, "position");
     gl.enableVertexAttribArray(attribute);
     gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-    uniforms = Object.fromEntries("regional detail regionalUV detailUV mapBlend streets focus earth clouds origin east up look sun layerColor aspect shell ionShell diagram hasMap hasClouds overview ion clock".split(" ").map((name) => [name, gl.getUniformLocation(program, name)]));
+    uniforms = Object.fromEntries("regional detail regionalUV detailUV mapBlend focus earth clouds origin east up look sun layerColor aspect shell ionShell diagram hasMap hasClouds overview ion clock".split(" ").map((name) => [name, gl.getUniformLocation(program, name)]));
     uploaded = [];
     textures = [];
     for (const [index, name] of ["earth", "clouds", "regional", "detail"].entries()) {
@@ -253,7 +248,6 @@ export function atmosphereRenderer(canvas, ready) {
         gl.uniform4fv(k ? uniforms.detailUV : uniforms.regionalUV,overlay.transform);
       }
       gl.uniform2fv(uniforms.mapBlend,blend);
-      gl.uniform2f(uniforms.streets,+!!overlays[0]?.streets,+!!overlays[1]?.streets);
       gl.uniform1f(uniforms.hasMap, +!!uploaded[0]);
       gl.uniform1f(uniforms.hasClouds, +!!uploaded[1]);
       gl.uniform1f(uniforms.overview, overview);

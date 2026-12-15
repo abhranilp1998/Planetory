@@ -21,6 +21,7 @@ function* files(dir) {
 test("Pages receives only site files, with no hidden paths or links", () => {
   const html = [];
   for (const path of files(root)) {
+    if (["assets/kolkata/7136.pbf", "assets/kolkata/7137.pbf", "assets/kolkata/elevation.png", "assets/kolkata/heights.png"].includes(relative(root, path))) continue;
     assert.match(path, /\.(?:css|html|js|jpg|svg|txt|webp|woff2)$/);
     if (path.endsWith(".html")) html.push(relative(root, path));
   }
@@ -57,7 +58,7 @@ test("Each page enforces local code and styling, exact import maps and limited c
       "object-src 'none'",
       "style-src 'self'",
       file === "atmosphere.html"
-        ? "img-src 'self' https://tiles.maps.eox.at https://tile.openstreetmap.org"
+        ? "img-src 'self' https://tiles.maps.eox.at"
         : "img-src 'self'",
       "font-src 'self'",
     ]) {
@@ -67,7 +68,9 @@ test("Each page enforces local code and styling, exact import maps and limited c
       parts.includes(
         file === "cosmos.html"
           ? "connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json"
-          : "connect-src 'none'",
+          : file === "atmosphere.html"
+            ? "connect-src 'self' https://api.panoramax.xyz/api/search https://panoramax.openstreetmap.fr/derivates/ https://panoramax.ign.fr/derivates/ https://photon.komoot.io/api/ https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"
+            : "connect-src 'none'",
       ),
     );
     assert.doesNotMatch(policy, /unsafe-|\*/);

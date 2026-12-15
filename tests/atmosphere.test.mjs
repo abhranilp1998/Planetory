@@ -8,22 +8,22 @@ import { PLANETS } from "../dist/astronomy.js";
 
 const city = [22.57, 88.36];
 
-test("the landing preserves aspect ratio and adjusts street labels to screen size", () => {
+test("the landing preserves aspect ratio and keeps satellite imagery until the 3D handoff", () => {
   for (const aspect of [390/844, 360/290, 980/839, 829/953, 2.41]) {
     for (const { altitude } of flight) {
       const [x,y] = viewExtent(aspect,altitude);
       assert.ok(Math.abs(x/y-aspect) < 1e-10);
     }
   }
-  const narrow = tilePlan(city,.8,1.2,360);
-  const wide = tilePlan(city,.8,1.2,980);
-  assert.ok(narrow.zoom < wide.zoom);
-  assert.ok(narrow.tiles.length < wide.tiles.length);
-  assert.match(narrow.tiles[0].url,/^https:\/\/tile.openstreetmap.org\/15\/24426\/14274.png$/);
+  for(const altitude of [.15,.0017]) {
+    const approach=tilePlan(city,altitude,1.25);
+    assert.deepEqual(approach,tilePlan(city,1.2,1.25));
+    assert.ok(approach.tiles.every(t=>t.url.startsWith("https://tiles.maps.eox.at/")));
+  }
   assert.deepEqual(coordinates("22.571239", "88.356883", 5),[22.57124,88.35688]);
 });
 
-test("the world view is local, and satellite and street mosaics cover their targets across the dateline", () => {
+test("the world view is local, and satellite mosaics cover their targets across the dateline", () => {
   assert.equal(tilePlan(city,8800,1),null);
   assert.equal(tilePlan([90,0],.8,1),null);
   for (const pair of [city, [0,0],[0,180],[0,-180],[-50,179.999],[85,-179.99]]) {
@@ -31,11 +31,11 @@ test("the world view is local, and satellite and street mosaics cover their targ
       const p = tilePlan(pair, altitude, 1.25, 390);
       assert.ok(p.tiles.length <= 25);
       assert.equal(p.tiles.length,p.cols*p.rows);
-      assert.equal(p.streets,altitude === .8);
+      assert.ok(p.altitude>=1.2);
       assert.ok(p.transform.slice(0,2).every(v=> v >= 0 && v <= 1));
       for (const {url} of p.tiles) {
         const {host,pathname} = new URL(url);
-        assert.equal(host,p.streets ? "tile.openstreetmap.org" : "tiles.maps.eox.at");
+        assert.equal(host,"tiles.maps.eox.at");
         const addresses = pathname.split("/").slice(-2).map(v=>parseInt(v,10));
         assert.ok(addresses.every(v=>v>=0 && v<2**p.zoom));
       }

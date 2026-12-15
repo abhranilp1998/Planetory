@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://tiles.maps.eox.at https://tile.openstreetmap.org; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://tiles.maps.eox.at; font-src 'self'; connect-src 'self' https://api.panoramax.xyz/api/search https://panoramax.openstreetmap.fr/derivates/ https://panoramax.ign.fr/derivates/ https://photon.komoot.io/api/ https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Earth’s atmosphere · Orbital Atlas</title>
     <link rel="icon" href="./assets/mark.svg" />
     <link rel="stylesheet" href="./atlas-ui.css?v=atlas-34" />
-    <link rel="stylesheet" href="./atmosphere.css?v=atlas-38" />
+    <link rel="stylesheet" href="./atmosphere.css?v=atlas-42" />
   </head>
   <body class="atlas-page descent-page">
     <header class="atlas-mast">
@@ -22,21 +22,53 @@
     <main id="descent">
       <div class="descent-scene">
         <canvas id="descent-canvas" aria-label="Perspective model of Earth" tabindex="0"></canvas>
+        <canvas id="street-canvas" hidden aria-hidden="true"></canvas>
+        <button id="open-surface" class="atlas-button" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M3 8V3H8M12 3H17V8M17 12V17H12M8 17H3V12"/></svg>
+          Explore surface
+        </button>
+        <div id="surface-tools" hidden>
+          <div class="surface-top">
+            <button id="leave-surface" class="atlas-button">← Atmosphere</button>
+            <div><small id="surface-place"></small><strong id="surface-street"></strong></div>
+          </div>
+          <div class="walk-panel">
+            <canvas id="walk-map" width="300" height="300" aria-label="Local street plan facing north"></canvas>
+            <button class="atlas-button" id="walk-reset">Recenter</button>
+          </div>
+          <div class="surface-foot">
+            <span id="walk-status" role="status"></span>
+            <div id="walk-keys" role="group" aria-label="Walk around">
+              <button data-walk="0" aria-label="Walk forward" title="Forward (W)">↑</button>
+              <button data-walk="-1" aria-label="Step left" title="Left (A)">←</button>
+              <button data-walk="2" aria-label="Walk back" title="Back (S)">↓</button>
+              <button data-walk="1" aria-label="Step right" title="Right (D)">→</button>
+            </div>
+            <div class="surface-switch">
+              <button id="roof-stop">Rooftops</button><button id="ground-stop">Street</button>
+              <button id="see-photos" aria-haspopup="dialog">Street photos</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="street-bearing" title="Reset viewing direction" aria-label="Reset viewing direction" hidden>
+          <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1L15 17L10 14L5 17Z" fill="currentColor"/></svg>
+          <span></span>
+        </button>
         <p id="descent-render-status" class="descent-status" hidden role="status"></p>
         <button class="atlas-button descent-retry" id="descent-retry" hidden>Retry textures</button>
         <div id="map-notice" hidden>
           <span id="map-state" role="status"></span>
-          <button id="map-retry" class="atlas-button" hidden>Retry map</button>
+          <button id="map-retry" class="atlas-button" hidden>Retry</button>
         </div>
         <div class="map-credit">
           <span id="sat-credit" hidden><a href="https://cloudless.eox.at/">EOxCloudless</a> by <a href="https://eox.at/">EOX IT Services GmbH</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><br>Contains modified Copernicus Sentinel data 2016</span>
-          <a id="osm-credit" hidden href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+          <span id="osm-credit" hidden><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="./assets/kolkata/credits.txt" aria-label="Terrain credits">Terrain</a><a href="./assets/kolkata/credits.txt" id="height-credit" hidden> · Google Research</a></span>
         </div>
         <span id="surface-marker" aria-hidden="true" hidden></span>
         <div class="descent-altitude">
           <span class="descent-label" id="altitude-label">Camera altitude</span>
           <output id="descent-altitude">8,800 km</output>
-          <small>Above mean Earth radius</small>
+          <small id="height-reference">Above mean Earth radius</small>
           <small id="target-fix" hidden></small>
         </div>
       </div>
@@ -51,8 +83,15 @@
         </div>
         <details class="descent-location">
           <summary>Flight target <span id="target-name">Kolkata · sample</span></summary>
-          <p id="why-location">Use your browser’s location once to centre the flight and mark where you are. Or enter a target below.</p>
-          <p id="map-privacy">The atlas keeps coordinates in this tab. EOX and OpenStreetMap receive image requests that reveal the target area and your IP address.</p>
+          <form id="place-form" autocomplete="off">
+            <input id="place-query" type="search" aria-label="City or landmark" placeholder="City or landmark" maxlength="120" required aria-describedby="search-privacy"/>
+            <button class="atlas-button">Search</button>
+          </form>
+          <small id="search-privacy">Search sends your query to <a href="https://photon.komoot.io/">Photon</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></small>
+          <div role="status" id="place-status"></div>
+          <div id="place-results"></div>
+          <p id="why-location">Use your location once to centre the flight, or enter coordinates below.</p>
+          <p id="map-privacy">EOX receives satellite tile requests. Outside the Kolkata sample, OpenFreeMap and AWS also receive tile requests for streets and terrain. These reveal your approximate area and IP address.</p>
           <div class="descent-location-controls">
             <button class="atlas-button" id="use-location" aria-describedby="why-location map-privacy">Use my location</button>
             <button class="atlas-button" id="reset-location">Kolkata</button>
@@ -80,15 +119,45 @@
           <button class="atlas-button" id="ascend">↑ Ascend</button>
           <button class="atlas-button" id="descend">↓ Descend</button>
         </div>
+        <details class="descent-sources" id="scene-data" hidden>
+          <summary id="scene-label">Local data &amp; Street View</summary>
+          <p id="terrain-detail"></p>
+          <p id="height-detail"></p>
+          <label id="show-sources"><input id="height-sources" type="checkbox"/> Colour buildings by height source</label>
+          <p id="height-key" hidden><span>Map</span> · <span>Satellite estimate</span> · <span>5 m fallback</span></p>
+          <p id="research-detail" hidden>Height estimates use <a href="https://sites.research.google/gr/open-buildings/temporal/">Google Research Open Buildings 2.5D</a>, 2023 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Derived from modified Copernicus Sentinel-2 data.</p>
+          <button class="atlas-button" id="panorama" aria-describedby="panorama-note">Open Google Street View ↗</button>
+          <p id="panorama-note" hidden>Opens a new tab and sends the landing coordinates and direction to Google. The nearest panorama may differ or be unavailable.</p>
+        </details>
         <details class="descent-sources">
           <summary>Sources & model</summary>
-          <p>Elevation boundaries are indicative. Height varies with latitude, season, and solar activity. Layer view exaggerates spacing. Daylight and clouds illustrate the view. During descent, archived satellite images are reprojected onto the globe. The last stop shows street data. Neither view is live. Map detail depends on coverage and connectivity.</p>
+          <p>Elevation boundaries are indicative. Height varies with latitude, season, and solar activity. Layer view exaggerates spacing. Daylight and clouds illustrate the view. During descent, archived satellite images are reprojected onto the globe. The last two stops use a local 3D model. Its elevation grid is smoothed and may include trees or rooftops. The camera aims for an open road within 110 m, or stays at the target where possible. Street names, building outlines and height fields come from map tiles. Most map heights are for rendering and may be estimates. For the central Kolkata area, satellite estimates replace generic heights where enough pixels fall inside a footprint. Remaining unknowns use 5 m. Street detail is limited to about 85° north and south, and coverage varies by location. Colours, windows, road widths and markings are illustrative. This is neither live imagery nor a navigation aid.</p>
+          <p><a href="./assets/kolkata/credits.txt">Terrain, map sources and data licences</a> · <a href="./vendor/street-licenses.txt">Geometry libraries</a></p>
           <ul id="atmosphere-sources"></ul>
           <a href="./assets/textures/credits.html">Globe imagery credits</a>
         </details>
       </section>
     </main>
+    <dialog id="photo-dialog" aria-labelledby="photo-title">
+      <header><h2 id="photo-title">Street photos</h2><button id="close-photos" class="atlas-button">Back to 3D</button></header>
+      <div id="photo-choices">
+        <p>Choose a provider to share your viewing location. Images may be older or taken from a nearby street.</p>
+        <button class="atlas-button" id="find-photo">Search Panoramax</button>
+        <button class="atlas-button" id="google-photo">Google Street View ↗</button>
+        <p role="status" id="photo-result"></p>
+      </div>
+      <a id="photo-other" target="_blank" rel="noopener noreferrer" hidden>View on Panoramax ↗</a>
+      <div id="photo-view" hidden>
+        <canvas id="photo-sphere" tabindex="0" aria-label="Panorama · drag or use arrow keys to look around"></canvas>
+        <div id="photo-controls">
+          <button class="atlas-button" data-zoom="0.8" aria-label="Zoom photo out">−</button>
+          <output></output>
+          <button class="atlas-button" data-zoom="1.25" aria-label="Zoom photo in">+</button>
+        </div>
+        <footer><a id="photo-credit" target="_blank" rel="noopener noreferrer"></a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> · 360° projection</footer>
+      </div>
+    </dialog>
     <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
-    <script type="module" src="./atmosphere.js?v=atlas-38"></script>
+    <script type="module" src="./atmosphere.js?v=atlas-42"></script>
   </body>
 </html>

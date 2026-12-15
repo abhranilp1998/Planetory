@@ -25,9 +25,10 @@ for (const file of [
     "object-src 'none'",
     hash ? `script-src 'self' 'sha256-${hash}'` : hasLocalScript ? "script-src 'self'" : "script-src 'none'",
     "style-src 'self'",
-    "img-src 'self'" + (file === "atmosphere.html" ? " https://tiles.maps.eox.at https://tile.openstreetmap.org" : ""),
+    "img-src 'self'" + (file === "atmosphere.html" ? " https://tiles.maps.eox.at" : ""),
     "font-src 'self'",
-    "connect-src " + (file === "cosmos.html" ? SOLAR_WIND_FEED : "'none'"),
+    "connect-src " + (file === "cosmos.html" ? SOLAR_WIND_FEED :
+      file === "atmosphere.html" ? "'self' https://api.panoramax.xyz/api/search https://panoramax.openstreetmap.fr/derivates/ https://panoramax.ign.fr/derivates/ https://photon.komoot.io/api/ https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" : "'none'"),
   ];
   const clean = source.replace(
     /^ +<meta (?:http-equiv="Content-Security-Policy"|name="referrer") [^>]*>\n/gm,

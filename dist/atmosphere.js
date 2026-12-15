@@ -1,6 +1,8 @@
-import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=38";
-import { atmosphereRenderer } from "./atmosphere-render.js?v=38";
-import { tilePlan, mosaic } from "./flight-map.js?v=38";
+import { surfaceControls } from "./surface.js";
+import { installSearch, panorama } from "./flight-places.js";
+import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
+import { atmosphereRenderer } from "./atmosphere-render.js?v=39";
+import { tilePlan, mosaic, mercatorLimit } from "./flight-map.js?v=39";
 
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -60,10 +62,68 @@ function mapNotice(message, failed = false) {
   $("map-state").textContent = message;
   $("map-retry").hidden = !failed;
 }
+const groundCanvas = $("street-canvas");
+const compass = $("street-bearing");
+const isLocal = () => !shells && index >= flight.length-2;
+const onStreet = () => !!city && isLocal() && altitude <= .155;
+let city, stage, turn=0, pitch=0, heading=0;
+const surface=surfaceControls({
+  canvas, motion, resetDirection,
+  selectStop:id=>select(flight.findIndex(stop=>stop.id===id)),
+  redraw:()=>draw(performance.now()),
+});
+const clearSearch=installSearch(aim);
+$("height-sources").onchange=()=>{
+  $("height-key").hidden=!$("height-sources").checked;
+  draw(performance.now());
+};
+$("panorama").onclick=()=>{
+  if (onStreet()) window.open(panorama(target,city.site,heading,1.69-Math.PI/2+pitch),"_blank","noopener,noreferrer");
+};
+function describeScene({polygons,spacing,elevation,map,research,default:unknown}) {
+  $("terrain-detail").textContent="Mapzen terrain · "+spacing+" m grid spacing · "+elevation+" m approximate elevation at landing.";
+  $("height-detail").textContent=polygons
+    ? number.format(polygons)+" building polygons · "+[map && number.format(map)+" map heights",research && number.format(research)+" satellite estimates",unknown && number.format(unknown)+" nominal heights (5 m)"].filter(Boolean).join(" · ")
+    : "No mapped buildings here. This may reflect incomplete coverage.";
+  $("show-sources").hidden=!polygons;
+  $("research-detail").hidden=$("height-credit").hidden=!research;
+}
+function resetDirection() { turn=pitch=0; }
+compass.onclick=()=>{ resetDirection(); draw(performance.now()); };
+groundCanvas.addEventListener("webglcontextlost", event=>{
+  event.preventDefault();
+  surface.close();
+  city=stage=null;
+  if (isLocal()) {
+    mapNotice("3D scene interrupted",true);
+    showReading(false);
+    draw(performance.now());
+  }
+});
+groundCanvas.addEventListener("webglcontextrestored",()=>{ if (isLocal()) requestDetail(true); });
+
+async function prepareCity(controller) {
+  const deadline=setTimeout(()=>controller.abort(),15000);
+  try {
+    const [{loadCity,sceneSummary,walker},{cityRenderer}] = await Promise.all([
+      import("./street-data.js"), import("./street-render.js")
+    ]);
+    const data=await loadCity(target,controller.signal);
+    if(controller.signal.aborted || controller!==request) return;
+    stage ??= cityRenderer(groundCanvas);
+    stage.load(data);
+    city=data;
+    surface.load(city,walker(city));
+    describeScene(sceneSummary(city));
+  } finally {clearTimeout(deadline);}
+}
+
 function requestDetail(force = false) {
   if (!renderer || !scene.clientWidth) return;
-  const plan = shells ? null : tilePlan(target, altitudeOf(index), scene.clientWidth / (scene.clientHeight || 1), scene.clientWidth);
-  const key = plan?.key ?? "none";
+  const ground = isLocal();
+  const plan = shells ? null : tilePlan(target, altitudeOf(index), scene.clientWidth / (scene.clientHeight || 1));
+  // Keep the same mesh and satellite underlay across resizes and camera stops.
+  const key = ground ? "local/"+target.join("/") : plan?.key ?? "none";
   if (!force && mapKey === key) return pending;
   pending = null;
   mapKey = key;
@@ -73,57 +133,92 @@ function requestDetail(force = false) {
     mapNotice(!shells && index > 0 ? "Outside map coverage · world texture only" : "");
     return;
   }
-  const existing = overlays.find((map) => map?.key === key);
-  if (existing && !force) {
-    overlays = [overlays[1] === existing ? overlays[0] : overlays[1],existing];
-    fadeStart = -Infinity;
-    mapNotice("");
-    return;
+  const existing = overlays.find((map) => map?.key === plan.key);
+  const wantMap = !existing && (!ground || (altitude > 1.2 && !motion.matches));
+  const wantCity = ground && !city;
+  if (existing) {
+    overlays = [overlays[1]===existing ? overlays[0] : overlays[1],existing];
+    fadeStart=-Infinity;
   }
+  if (!wantMap && !wantCity) { mapNotice(""); return; }
   const controller = request = new AbortController();
-  mapNotice(plan.streets ? "Loading street map…" : "Loading satellite imagery…");
-  pending = mosaic(plan, controller).then((map) => {
-    if (!map || controller !== request) return;
-    // Keep the satellite backdrop when resizing a street view.
-    const before = map.streets && overlays[1]?.streets ? overlays[0] : overlays[1];
-    overlays = [before, map];
-    mapNotice("");
-    fadeStart = motion.matches || (map.streets && altitude === map.altitude) ? -Infinity : performance.now();
+  mapNotice(wantCity ? "Building terrain and streets…" : "Loading satellite imagery…");
+  const satellite = new AbortController();
+  controller.signal.addEventListener("abort",()=>satellite.abort(),{once:true});
+  const imagery = wantMap ? mosaic(plan,satellite).then(map=>{
+    if (controller!==request) return;
+    overlays=[overlays[1],map];
+    fadeStart=motion.matches ? -Infinity : performance.now();
     cancelAnimationFrame(fadeFrame);
     function fade(time) {
       if (!frame) draw(time);
-      if (time < fadeStart + 420) fadeFrame = requestAnimationFrame(fade);
+      if (time < fadeStart+420) fadeFrame=requestAnimationFrame(fade);
     }
-    fadeFrame = requestAnimationFrame(fade);
-  }).catch(() => {
-    if (controller === request && key === mapKey) mapNotice("Local detail unavailable · showing lower resolution", true);
-  }).finally(() => { if (controller === request) pending = null; });
+    fadeFrame=requestAnimationFrame(fade);
+  }) : null;
+  pending=Promise.allSettled([imagery,wantCity ? prepareCity(controller) : null]).then(([photo,mesh])=>{
+    if(controller!==request) return;
+    pending=null;
+    if(mesh.status==="rejected" || (ground && !city)) {
+      mapNotice("Local 3D unavailable · holding above the target",true);
+    } else if(photo.status==="rejected" && !ground) {
+      mapNotice("Local imagery unavailable · showing lower resolution",true);
+    } else mapNotice("");
+    if (ground) showReading(false);
+    if(!frame) draw(performance.now());
+  });
+  if (wantCity) showReading(false);
   return pending;
 }
-$("map-retry").onclick = () => requestDetail(true);
+$("map-retry").onclick = async () => {
+  const token=journey;
+  await requestDetail(true);
+  if (token===journey && city && isLocal()) travel(altitudeOf(index));
+};
 function draw(time) {
-  const camera = shells ? 18800 : altitude;
-  $("descent-altitude").textContent = format(camera);
+  const camera = shells ? 18800 : !city ? Math.max(1.2,altitude) : altitude;
   const atTarget = !!renderer && !shells && altitude < 701 &&
     Math.abs(latitude - target[0]) < .000001 && Math.abs(((longitude-target[1]+540)%360)-180)<.000001;
-  $("surface-marker").hidden = !atTarget;
-  $("target-fix").hidden = !atTarget || altitude > 1;
+  const local = city && atTarget && camera<1.1;
+  const transition=local ? Math.min(1,(1.1-camera)/.30) : 0;
+  const visibility=transition*transition*(3-2*transition);
+  $("descent-altitude").textContent = camera<1 ? number.format(camera*1000)+" m" : format(camera);
+  $("height-reference").textContent = local ? "Above local terrain" : "Above mean Earth radius";
+  $("surface-marker").hidden = !atTarget || camera<.78;
+  $("target-fix").hidden = !atTarget || camera>1;
   const fade = Math.min(1, Math.max(0, (time-fadeStart)/420));
-  // Blend from coarse to fine at the same geographic point in both
-  // directions. Street labels are only visible once the camera is level.
   const maps = overlays.filter(Boolean).sort((a,b) => b.altitude-a.altitude);
   const blend = [0,0];
   if (atTarget) maps.forEach((map,i) => {
-    const ratio = altitude / map.altitude;
-    const amount = map.streets ? (1.10-ratio)/.10 : (1.33-ratio)/.33;
+    const ratio = camera / map.altitude;
     const weight = map === overlays[1] ? fade : 1;
-    blend[i] = Math.max(0,Math.min(1,amount))*weight;
+    blend[i] = Math.max(0,Math.min(1,(1.33-ratio)/.33))*weight;
   });
   if (blend[1] >= .99999) blend[0] = 0;
-  for (const [id,street] of [["sat-credit",false],["osm-credit",true]]) {
-    $(id).hidden = !maps.some((map,i) => map?.streets === street && blend[i] > 0);
+  const photo=maps.find(m=>m.altitude===1.2);
+  $("sat-credit").hidden = !(visibility<1 && blend.some(v=>v>0) || local && photo && camera>.012);
+  $("osm-credit").hidden = !local;
+  groundCanvas.hidden=!local;
+  compass.hidden=!local || camera>.155;
+  $("scene-data").hidden=!onStreet();
+  $("panorama").disabled=camera>.0018;
+  if (onStreet()) {
+    $("panorama").hidden=$("panorama-note").hidden=flight[index].id!=="surface" || !!city.site.water;
+    $("scene-label").textContent=$("panorama").hidden ? "Local data" : "Local data & Street View";
   }
-  renderer?.draw({ latitude, longitude, altitude: camera, index, shells, ions, orbit: shells ? orbit : 0,
+  if (local) {
+    groundCanvas.style.opacity=String(visibility);
+    const yaw=stage.draw(camera*1000,turn,pitch,photo,target[0],$("height-sources").checked,surface.position);
+    heading=yaw;
+    const degrees=(Math.round(yaw*180/Math.PI)%360+360)%360;
+    compass.querySelector("svg").style.transform="rotate("+(-degrees)+"deg)";
+    compass.querySelector("span").textContent=["N","NE","E","SE","S","SW","W","NW"][Math.round(degrees/45)%8]+" "+degrees+"°";
+  }
+  surface.update(onStreet() && local && destination>=flight.length-2 ? {
+    target, heading, pitch:1.69-Math.PI/2+pitch, street:flight[index].id==="surface",
+    ground:camera<=.001701 && flight[index].id==="surface",
+  } : null);
+  if (visibility<1) renderer?.draw({ latitude, longitude, altitude: camera, index, shells, ions, orbit: shells ? orbit : 0,
     animate: !motion.matches, time, maps, blend, target });
 }
 function showReading(animate) {
@@ -137,6 +232,31 @@ function showReading(animate) {
   $("layer-range").textContent = here.high ? "≈ " + number.format(here.low) + "–" + format(here.high) : "Selected coordinates";
   $("layer-copy").textContent = here.copy;
   $("layer-landmark").textContent = here.landmark;
+  if (shells && index>=flight.length-2) {
+    $("layer-range").textContent="Inside the troposphere";
+    $("layer-copy").textContent="Switch off 3D layer view to return to the local terrain.";
+    $("layer-landmark").textContent="";
+  } else if (isLocal()) {
+    if (city) {
+      const {site}=city;
+      $("layer-range").textContent=here.id==="surface"
+        ? (site.name || (site.offRoad ? "At the target" : "Nearby road")) + (site.d>=1 ? " · "+Math.round(site.d)+" m from target" : "")
+        : "150 m above terrain";
+      if (here.id==="surface" && site.offRoad) $("layer-copy").textContent="No nearby road was found. Look around the terrain at the selected coordinates.";
+      if(here.id==="surface" && site.water) {
+        $("layer-range").textContent="Water surface";
+        $("layer-copy").textContent="The selected point is on mapped water. The camera stays here instead of moving to a nearby street.";
+      }
+      if (!city.blocks.length) $("layer-landmark").textContent="No building footprints available here. Showing the local terrain.";
+    } else {
+      $("layer-range").textContent=!renderer || Math.abs(target[0])>=mercatorLimit || (mapKey==="local/"+target.join("/") && !pending)
+        ? "Street scene unavailable" : "Preparing the local scene";
+      $("layer-copy").textContent=Math.abs(target[0])>=mercatorLimit
+        ? "This target is beyond the street tiles’ latitude limit of about 85°. Choose another location for a ground view."
+        : "The descent continues when local elevation and street data are available.";
+      $("layer-landmark").textContent="Coverage varies by location. You can also select the Kolkata sample under Flight target.";
+    }
+  }
   $("ascend").disabled = index === 0;
   $("descend").disabled = index === flight.length - 1;
   $("shells").setAttribute("aria-pressed", String(shells));
@@ -145,6 +265,7 @@ function showReading(animate) {
   $("descent-mode-note").textContent = destination !== index ? "Flying to " + flight[destination].name + " · Select a layer to stop there."
     : shells
     ? "Layer spacing exaggerated. Drag sideways to rotate, or scroll to highlight a layer."
+    : isLocal() && city ? "Drag to look around · Tap the compass to reset"
     : "Scroll or swipe the globe to descend.";
   if (animate && !motion.matches) {
     pausedAnimation?.cancel();
@@ -160,6 +281,14 @@ async function travel(goal, [goalLat, goalLon] = target) {
   frame = 0;
   await requestDetail();
   if (token !== journey) return;
+  if (isLocal() && !city) {
+    altitude=Math.max(altitude,1.2);
+    [latitude,longitude]=target;
+    index=destination;
+    showReading(false);
+    draw(performance.now());
+    return;
+  }
   if (motion.matches || !renderer || shells) {
     if (index !== destination) {
       index = destination;
@@ -171,12 +300,20 @@ async function travel(goal, [goalLat, goalLon] = target) {
     refresh();
     return;
   }
-  const duration = destination === index ? 900 : 475;
+  // On a direct street link there is no satellite underlay to crossfade.
+  // Enter on the terrain itself, avoiding a magnified global texture.
+  if (isLocal() && city && !overlays.some(Boolean) && altitude===1.2) altitude=.75;
+  if (goal===altitude && latitude===goalLat && longitude===goalLon) { draw(performance.now()); return; }
+  const nearGround=Math.min(goal,altitude)<.2;
+  const duration = nearGround ? (Math.min(goal,altitude)<.01 ? 2650 : 1880) : destination === index ? 900 : 475;
+  const fromTurn=Math.atan2(Math.sin(turn),Math.cos(turn)),fromPitch=pitch;
   const start = performance.now(), low = Math.log(altitude), high = Math.log(goal);
   const lat = latitude, lon = longitude, delta = ((goalLon - lon + 540) % 360) - 180;
   function tick(time) {
     const progress = Math.max(0, Math.min(1, (time - start) / (duration + Math.abs(low - high)*95)));
     const eased = progress*progress*(3-2*progress);
+    turn=fromTurn*(1-eased);
+    pitch=fromPitch*(1-eased);
     altitude = progress === 1 ? goal : Math.exp(low + (high-low)*eased);
     latitude = lat + (goalLat-lat)*eased;
     longitude = lon + delta*eased;
@@ -199,6 +336,8 @@ function advance() {
 }
 function select(next, stamp = true) {
   if (next < 0 || next >= flight.length || (next === index && destination === next && stamp)) return;
+  surface.cancel();
+  if(next<flight.length-2) surface.close();
   destination = next;
   if (stamp) history.replaceState(null, "", "#" + flight[next].id);
   if (motion.matches || !renderer || shells) index = next;
@@ -209,6 +348,7 @@ $("ascend").onclick = () => step(-1);
 $("descend").onclick = () => step(1);
 $("shells").onclick = () => {
   shells = !shells;
+  resetDirection();
   if (shells) {
     ++journey;
     cancelAnimationFrame(frame);
@@ -258,7 +398,7 @@ canvas.onpointerdown = (event) => {
     }
   }
   if (!event.isPrimary) return;
-  swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, orbit };
+  swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, orbit, turn, pitch };
   canvas.setPointerCapture(event.pointerId);
 };
 canvas.onpointercancel = (event) => { fingers.delete(event.pointerId); swipe = null; };
@@ -274,7 +414,14 @@ canvas.onpointermove = (event) => {
       return;
     }
   }
-  if (!shells || swipe?.id !== event.pointerId) return;
+  if (swipe?.id !== event.pointerId) return;
+  if (onStreet() && !frame) {
+    turn=swipe.turn-(event.clientX-swipe.x)*.005;
+    pitch=Math.max(-.63,Math.min(.92,swipe.pitch+(event.clientY-swipe.y)*.004));
+    draw(performance.now());
+    return;
+  }
+  if (!shells) return;
   const dx = event.clientX - swipe.x;
   if (Math.abs(dx) < Math.abs(event.clientY - swipe.y)) return;
   orbit = swipe.orbit - dx * .38;
@@ -286,9 +433,15 @@ canvas.onpointerup = (event) => {
   const delta = swipe.y - event.clientY;
   const x = Math.abs(swipe.x - event.clientX);
   swipe = null;
-  if (!pending && !frame && Math.abs(delta) >= 34 && Math.abs(delta) > x) step(delta);
+  if (!onStreet() && !pending && !frame && Math.abs(delta) >= 34 && Math.abs(delta) > x) step(delta);
 };
 canvas.onkeydown = (event) => {
+  if (onStreet() && !frame && ["ArrowLeft","ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    turn+=event.key==="ArrowLeft" ? -.18 : .18;
+    draw(performance.now());
+    return;
+  }
   if (shells && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
     event.preventDefault();
     orbit += event.key === "ArrowLeft" ? -12 : 12;
@@ -301,24 +454,34 @@ canvas.onkeydown = (event) => {
 };
 
 function aim(pair, label, accuracy) {
+  surface.close();
+  clearSearch();
+  $("scene-data").open=false;
+  $("height-sources").checked=false;
+  $("height-key").hidden=true;
   destination = index;
   history.replaceState(null, "", "#" + flight[index].id);
   request?.abort();
   overlays = [null, null];
+  city=null;
+  resetDirection();
+  if (altitude<1.2) altitude=1.2;
   mapKey = null;
   shells = false;
-  showReading(false);
   ++geolocationToken;
   $("use-location").disabled = false;
   $("target-lat").value = pair[0];
   $("target-lon").value = pair[1];
   const position = pair.map((value) => value.toFixed(4) + "°").join(", ");
-  $("target-fix").textContent = position;
+  $("place-query").value="";
+  $("target-fix").textContent = label==="Custom" || label.length>21 ? position : label;
   $("target-name").textContent = label + " · " + (accuracy ? "±" + Math.ceil(accuracy) + " m" : position);
-  $("target-status").textContent = "Target set. Descend through the layers or select Surface.";
+  $("target-status").textContent = "Target set. Descend through the layers or select Street level.";
   target = pair;
+  showReading(false);
   draw(performance.now());
   document.querySelector(".descent-location").open = false;
+  if (isLocal()) [latitude,longitude]=pair;
   travel(altitudeOf(index));
 }
 $("target-form").onsubmit = (event) => {
@@ -351,6 +514,7 @@ $("use-location").onclick = () => {
 window.addEventListener("hashchange", () => select(layerAt(), false));
 new ResizeObserver(() => { requestDetail(); refresh(); }).observe(scene);
 $("target-fix").textContent = "Kolkata · sample";
-requestDetail();
+if (isLocal()) altitude=1.2;
 showReading(false);
 refresh();
+travel(altitudeOf(index));

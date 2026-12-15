@@ -1,22 +1,13 @@
-// The two services have opposite row/column order. Only request the visible
-// street tiles at arrival. The globe and overview need no external images.
+// Only archived satellite imagery is draped over the globe. Terrain
+// and street geometry take over below the final satellite approach.
 export const mercatorLimit = 85.0511287798;
-export function tilePlan([lat, lon], altitude, aspect, width = 960) {
+export function tilePlan([lat, lon], altitude, aspect) {
   if (Math.abs(lat) >= mercatorLimit || altitude > 700) return null;
-  const streets = altitude <= 1;
+  altitude = Math.max(1.2, altitude);
   const phi = lat * Math.PI / 180;
   const circumference = 2 * Math.PI * 6371 * Math.cos(phi);
   const [fx, fy] = viewExtent(aspect, altitude);
-  // Size labels in CSS pixels. A desktop street map squeezed down onto
-  // a phone would give each glyph only a handful of pixels.
-  const targetDensity = streets
-    ? width / (2 * fx * 256 * 1.15)
-    : 2.05;
-  const desired = Math.log2(circumference / altitude * targetDensity);
-  const streetLimit = Math.floor(Math.log2(circumference / altitude * 1.96 / Math.max(fx, fy)));
-  const zoom = streets
-    ? Math.max(2, Math.min(17, Math.round(desired), streetLimit))
-    : Math.max(2, Math.min(14, Math.floor(desired)));
+  const zoom = Math.max(2, Math.min(14, Math.floor(Math.log2(circumference / altitude * 2.05))));
   const n = 2 ** zoom;
   const cx = n * (lon / 360 + .5);
   const cy = n * (.5 - Math.asinh(Math.tan(phi)) / (2 * Math.PI));
@@ -24,21 +15,20 @@ export function tilePlan([lat, lon], altitude, aspect, width = 960) {
   // Leave room for the oblique line of sight to the north of the target.
   const halfWidth = fx * altitude * tilesPerKm;
   const halfHeight = fy * altitude * tilesPerKm;
-  const dx = streets ? halfWidth : halfWidth * 1.27 + .25;
-  const dy = streets ? halfHeight : halfHeight * 1.42 + .25;
+  const dx = halfWidth * 1.27 + .25;
+  const dy = halfHeight * 1.42 + .25;
   const left = Math.floor(cx - dx), top = Math.max(0, Math.floor(cy - dy));
   const cols = Math.ceil(cx + dx) - left, rows = Math.min(n, Math.ceil(cy + dy)) - top;
   const tiles = [];
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < rows; j++) {
       const x = (left + i + n) % n, y = top + j;
-      const url = streets ? `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`
-        : `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${zoom}/${y}/${x}.jpg`;
+      const url = `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${zoom}/${y}/${x}.jpg`;
       tiles.push({ i, j, url, distance: Math.hypot(cx-left-i-.5, cy-top-j-.5) });
     }
   }
   return {
-    altitude, streets, zoom, cols, rows, tiles: tiles.sort((a,b) => a.distance - b.distance),
+    altitude, zoom, cols, rows, tiles: tiles.sort((a,b) => a.distance - b.distance),
     // Texture coordinate at the exact target, then scale in map units.
     transform: [(cx-left)/cols, (cy-top)/rows, n/cols, n/rows],
     key: [lat, lon, altitude, zoom, left, top, cols, rows].join("/"),

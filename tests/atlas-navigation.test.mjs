@@ -18,7 +18,7 @@ test("every directory row from Contents, scale and Collections resolves", () => 
     (id.startsWith("shower/") && METEOR_SHOWERS.some((shower) => shower.id === id.split("/")[1])) ||
     id === "system/sol";
   for (const { href } of rows) {
-    if (href === earthDescent) continue;
+    if (href === earthDescent || href === earthDescent + "#surface") continue;
     const [page, hash] = href.split("#");
     if (page === "./") assert.ok(checkExplorer(hash.slice(1)), href);
     else assert.ok(page === "./cosmos.html" && objects.has(hash.split("?")[0]), href);
@@ -28,7 +28,7 @@ test("every directory row from Contents, scale and Collections resolves", () => 
 test("section names and object aliases share search, with every belt target link", () => {
   for (const [query, href] of [
     ["M13", "./cosmos.html#m13"], ["NGC 6205", "./cosmos.html#m13"],
-    ["Titan", "./cosmos.html#titan"], ["Earth atmosphere", earthDescent],
+    ["Earth surface", earthDescent + "#surface"], ["Titan", "./cosmos.html#titan"], ["Earth atmosphere", earthDescent],
     ["Night Sky", "./cosmos.html#night-sky"], ["2 Pallas", "./cosmos.html#sol?belt=2"],
     ["Collections", "./contents.html#collections"],
   ]) assert.equal(searchAtlas(query)[0]?.href, href, query);
@@ -43,7 +43,9 @@ test("descent keeps geographic targeting and stages within consecutive layer bou
   assert.equal(coordinates(" ", "25"), null);
   assert.equal(coordinates(91, 25), null);
   assert.equal(coordinates(-10, 181), null);
-  flight.slice(0, -1).forEach((layer, index) => {
+  assert.deepEqual(flight.slice(-2).map(s=>s.id), ["rooftops","surface"]);
+  assert.equal(flight.filter(s=>s.high>0).length, 5);
+  flight.slice(0, -2).forEach((layer, index) => {
     assert.ok(layer.altitude >= layer.low && layer.altitude <= layer.high);
     assert.equal(layer.low, flight[index + 1].high);
   });
@@ -51,7 +53,8 @@ test("descent keeps geographic targeting and stages within consecutive layer bou
   assert.ok(Math.abs(center.origin[0] - (1 + 80 / earthRadiusKm)) < 1e-10);
   assert.ok(Math.abs(center.look[0] + 1) < 1e-10);
   assert.ok(Math.abs(center.target[2]) < 1e-10);
-  for (const { altitude } of flight) {
+  // At 800 m the local metre-based street camera takes over.
+  for (const altitude of [...flight.slice(0,-2).map(layer=>layer.altitude),1.2,.8]) {
     const { target, origin, look } = flightPose(35.69, 139.69, altitude, .5);
     const displacement = target.map((v, i) => v - origin[i]);
     const t = Math.hypot(...displacement);
