@@ -251,14 +251,17 @@ function travel(direction, target) {
       direction > 0 ? amount : Math.max(1 / amount, 1 / scene.goalZoom),
       undefined,
       undefined,
-      false,
+      direction > 0 && !scene.inspecting,
+      undefined,
+      0,
+      scene.hovered,
     );
     return;
   }
   const id =
     direction > 0
       ? target || preferred(current.id)
-      : origins.get(current.id) || current.parent;
+      : origins.get(current.id) || current.companionOf || current.parent;
   if (id && !scene.inspecting) go(id);
   else
     scene.changeZoom(direction > 0 ? 1.38 : 0.76, undefined, undefined, false);
@@ -457,10 +460,12 @@ scene.stopAuto = () => autoOrbit(false);
 function paintRoute(n) {
   const previous = current;
   current = n;
-  paintScale($("#sky-scale"), scaleFor(n));
+  paintScale($("#sky-scale"), scaleFor(n), n.id);
   setAirGuide($("#sky-atmosphere"), n);
   info.syncScene(previous?.id);
-  if (
+  if (previous?.starType && n.body && previous.parent === n.parent)
+    origins.set(n.id, previous.id);
+  else if (
     previous &&
     chartFor(previous.id) &&
     chartFor(previous.id).some(([id]) => id === n.id)
@@ -473,7 +478,9 @@ function paintRoute(n) {
     chartFor(origins.get(previous.id))?.some(([id]) => id === n.id)
   )
     origins.set(n.id, origins.get(previous.id));
-  else origins.delete(n.id);
+  // Returning from a moon or a planet keeps the route into its parent.
+  else if (previous?.parent !== n.id && origins.get(previous?.id) !== n.id)
+    origins.delete(n.id);
   const origin = origins.get(n.id);
   if (origin && pageCount(origin) > 1) {
     const index = chartFor(origin).findIndex(([id]) => id === n.id);

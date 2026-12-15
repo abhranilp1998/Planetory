@@ -28,7 +28,7 @@ function link(label, href, className) {
 function samePage(href) {
   const url = new URL(href, location.href);
   if (url.origin !== location.origin || url.pathname.replace(/index\.html$/, "") !== location.pathname.replace(/index\.html$/, "")) return false;
-  return url.hash === location.hash || (url.hash === "#/explorer" && !location.hash);
+  return url.search === location.search && url.hash === location.hash || (url.hash === "#/explorer" && !location.hash);
 }
 function rows(entries, group = "atlas-links") {
   const list = element("ul", group);

@@ -1,11 +1,7 @@
+import { eclipticDirection } from "./planet-frames.js";
 import { objects } from "./cosmic-objects.js";
-import { homePose } from "./orientation.js";
-import {
-  viewVector,
-  planetPose,
-  reorient,
-  systemPose,
-} from "./orbit-camera.js";
+
+import { viewVector, systemFromBody, systemPose } from "./orbit-camera.js";
 import { activeShowers } from "./astronomy.js";
 import { glow, randomSequence } from "./cosmic-sky.js";
 const radians = Math.PI / 180,
@@ -26,11 +22,7 @@ const equatorial = objects.get("star-chart").children.map((id) => {
   return {
     record,
     mag,
-    direction: {
-      x: Math.cos(d) * Math.cos(a),
-      y: Math.cos(d) * Math.sin(a),
-      z: Math.sin(d),
-    },
+    direction: eclipticDirection(a, d),
   };
 });
 const wrap = (x) => x - Math.floor(x);
@@ -38,12 +30,24 @@ export function drawStarField(scene, t, now) {
   const { ctx: c, w, h } = scene;
   // A distant, low-contrast background under the selectable HYG stars.
   // Keep one finder orientation through a switch between planet and system.
+  const initial = systemPose(scene.system);
   const pose =
     scene.target >= 0.53
-      ? planetPose("earth", scene.mapPose, systemPose(scene.system))
-      : reorient(homePose("earth"), scene, homePose(scene.body.id));
-  const sx = Math.sin(pose.yaw) * 0.056 + (scene.shift.x / w) * 0.08;
-  const sy = Math.sin(pose.lat) * 0.087 + (scene.shift.y / h) * 0.08;
+      ? scene.mapPose
+      : systemFromBody(
+          scene.body.id,
+          scene,
+          initial,
+          scene.moonEpoch ?? scene.simulation.now(),
+        );
+  // Continue from the outgoing map's actual magnification and pan.
+  const exit = scene.mapExit;
+  const blend = (a, b) => a + (b - a) * t;
+  const zoom = exit ? blend(scene.close, exit.scale) : scene.close;
+  const dx = exit ? blend(scene.shift.x, exit.shift.x) : scene.shift.x;
+  const dy = exit ? blend(scene.shift.y, exit.shift.y) : scene.shift.y;
+  const sx = Math.sin(pose.yaw) * 0.056 + (dx / w) * 0.08;
+  const sy = Math.sin(pose.lat) * 0.087 + (dy / h) * 0.08;
   const layer = (scene.skyLayer ??= scene.el.querySelector(".star-photo"));
   layer.style.transform =
     "translate(" +
@@ -51,7 +55,7 @@ export function drawStarField(scene, t, now) {
     "px," +
     sy * 64 +
     "px) scale(" +
-    (1.16 + scene.close * 0.05) +
+    (1.16 + zoom * 0.05) +
     ") rotate(" +
     -pose.roll * 0.04 +
     "rad)";
@@ -71,11 +75,12 @@ export function drawStarField(scene, t, now) {
   // magnified. Sky positions for a specific local time use the Night Sky.
   const color = "#b7daff";
   for (const star of equatorial) {
+    if (star.record.id === scene.body.id && scene.target < 0.53) continue;
     const v = viewVector(pose, star.direction);
     if (v.depth > -0.12) continue;
-    const size = Math.min(w, h) * 0.9 * Math.sqrt(scene.close);
-    const x = w * 0.5 + scene.shift.x * 0.32 + (v.x * size) / (1 - v.depth);
-    const y = h * 0.5 + scene.shift.y * 0.32 + (v.y * size) / (1 - v.depth);
+    const size = Math.min(w, h) * 0.9 * Math.sqrt(zoom);
+    const x = w * 0.5 + dx * 0.32 + (v.x * size) / (1 - v.depth);
+    const y = h * 0.5 + dy * 0.32 + (v.y * size) / (1 - v.depth);
     if (x < 10 || y < 12 || x > w - 10 || y > h - 10) continue;
     if ((w <= 540 && y > h * 0.55) || (w > 540 && x < w * 0.32)) continue;
     const r = Math.max(1.1, 2.1 - 0.25 * star.mag);

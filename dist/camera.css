@@ -232,14 +232,15 @@
 }
 @media (max-width: 540px) {
   .scene:not(.map-mode):not(.library-mode) .view-tools {
-    top: max(99px, 17%);
+    top: max(118px, 19%);
     right: 10px;
   }
   .scene:not(.map-mode) .view-tools button {
     min-height: 44px;
     min-width: 44px;
   }
-  .scene.map-mode .locator #view-crumb {
+  .scene .locator em,
+  .scene .locator #view-crumb {
     display: none;
   }
 }

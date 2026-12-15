@@ -256,6 +256,7 @@ function showReading(animate) {
   $("layer-copy").textContent = here.copy;
   $("layer-landmark").textContent = here.landmark;
   $("kolkata-guide").hidden=!isLocal();
+  $("kolkata-tour").hidden=isLocal();
   const preset=presetAt(target);
   tour.value=preset ? String(kolkata.indexOf(preset)) : "";
   tour.options[0].disabled=true;

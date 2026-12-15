@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { objects } from "../dist/cosmic-objects.js";
+import { CosmicScene } from "../dist/cosmic-scene.js";
+import { turn } from "../dist/orientation.js";
+import { viewVector } from "../dist/orbit-camera.js";
+
+// Exercise the real layout, route, camera and gesture logic without a GPU.
+function view(id, w = 390, h = 844) {
+  const scene = Object.assign(Object.create(CosmicScene.prototype), {
+    w,
+    h,
+    stage: { classList: { toggle() {} }, dataset: {}, style: {} },
+    canvas: {},
+    glCanvas: {},
+    clusters: {},
+    front: { canvas: {}, setTransform() {} },
+    subjectTarget: { setAttribute() {} },
+    points: new Map(),
+    previews: new Map(),
+    returnViews: new Map(),
+    reduced: { matches: true },
+    zoomState() {},
+    prepare() {},
+    buildPins() {},
+    draw() {
+      this.zoom = this.goalZoom;
+      this.panX = this.goalX;
+      this.panY = this.goalY;
+      this.x = this.focus.x + this.panX;
+      this.y = this.focus.y + this.panY;
+      this.width = this.focus.width * this.zoom;
+      this.updateOrbits();
+      for (const p of this.points.values()) {
+        p.px = this.x + (p.x - this.focus.x) * this.zoom;
+        p.py = this.y + (p.y - this.focus.y) * this.zoom;
+        p.size = p.width * this.zoom;
+        p.drawRadius = p.size / 2;
+      }
+    },
+    travel(sign, target) {
+      this.set(objects.get(sign > 0 ? target : this.node.parent));
+    },
+  });
+  scene.set(objects.get(id));
+  return scene;
+}
+
+function samePose(a, b) {
+  for (const axis of [
+    { x: 1, y: 0, z: 0 },
+    { x: 0, y: 0, z: 1 },
+  ]) {
+    const x = viewVector(a, axis),
+      y = viewVector(b, axis);
+    assert.ok(Math.hypot(x.x - y.x, x.y - y.y, x.depth - y.depth) < 0.001);
+  }
+}
+
+function enter(scene, child, pinch = false) {
+  const source = scene.node;
+  const { px: x, py: y } = scene.points.get(child);
+  for (let i = 0; i < 6 && source === scene.node; i++) {
+    scene.changeZoom(1.4, x, y, true, pinch ? { x, y } : undefined);
+    scene.draw();
+    if (i === 0) assert.equal(scene.node.id, source.id);
+  }
+  assert.equal(scene.node.id, child);
+}
+
+test("wheel enters Earth and a pinch continues to the Moon, then reverses without losing the camera", () => {
+  for (const dims of [
+    [390, 844],
+    [1366, 850],
+  ]) {
+    const scene = view("sol", ...dims);
+    enter(scene, "earth");
+    const moon = scene.points.get("moon");
+    enter(scene, "moon", true);
+    samePose(scene, moon.pose);
+    const pose = turn(scene, 0.28, -0.11);
+    Object.assign(scene, pose);
+    scene.changeZoom(0.5);
+    assert.equal(scene.node.id, "earth");
+    samePose(scene.points.get("moon").pose, pose);
+    scene.changeZoom(0.1);
+    assert.equal(scene.node.id, "sol");
+  }
+});
+
+test("zoom controls open the host star with the same system and orientation", () => {
+  for (const id of objects.get("solar-neighborhood").children) {
+    const scene = view(id);
+    const host = scene.node.starId;
+    const planets = scene.node.system.planets;
+    const before = new Map(scene.points);
+    for (let i = 0; i < 6 && scene.node.id === id; i++) {
+      scene.changeZoom(1.38);
+      scene.draw();
+    }
+    assert.equal(scene.node.id, host);
+    assert.equal(scene.orbits.length, planets.length);
+    samePose(scene, before.get(host).pose);
+    for (const planet of planets) {
+      const p = scene.points.get(planet.id),
+        old = before.get(planet.id);
+      samePose(p.pose, old.pose);
+      const a = Math.atan2(p.y - scene.focus.y, p.x - scene.focus.x);
+      const b = Math.atan2(old.y - scene.focus.y, old.x - scene.focus.x);
+      assert.ok(Math.cos(a - b) > 0.99999);
+    }
+  }
+});
+
+test("a displaced label can zoom to a planet while an empty or ambiguous spot only magnifies", () => {
+  const scene = view("sol");
+  scene.changeZoom(1.5, 10, 10, true, undefined, 0, "saturn");
+  scene.draw();
+  scene.changeZoom(3, 10, 10);
+  assert.equal(scene.node.id, "saturn");
+  scene.changeZoom(3, 10, 10);
+  scene.changeZoom(2, 10, 10);
+  assert.equal(scene.node.id, "saturn");
+  assert.equal(scene.goalZoom, 6);
+  scene.points = new Map(
+    ["titan", "rhea"].map((id, i) => [
+      id,
+      { px: 20 + i * 20, py: 40, drawRadius: 4, z: 1 },
+    ]),
+  );
+  assert.equal(scene.zoomTarget({ x: 30, y: 40 }), undefined);
+});
+
+test("polar charts and full-image inspection retain their independent zoom", () => {
+  for (const mode of ["inspecting", "polar"]) {
+    const scene = view("sol");
+    scene[mode] = true;
+    for (let i = 0; i < 6; i++) scene.changeZoom(1.6);
+    assert.equal(scene.node.id, "sol");
+    assert.equal(scene.goalZoom, 6);
+  }
+});

@@ -18,7 +18,7 @@ test("every directory row from Contents, scale and Collections resolves", () => 
     (id.startsWith("shower/") && METEOR_SHOWERS.some((shower) => shower.id === id.split("/")[1])) ||
     id === "system/sol";
   for (const { href } of rows) {
-    if (href === earthDescent || href === earthDescent + "#surface") continue;
+    if (href === earthDescent + "?kolkata=memorial#surface" || href === earthDescent || href === earthDescent + "#surface") continue;
     const [page, hash] = href.split("#");
     if (page === "./") assert.ok(checkExplorer(hash.slice(1)), href);
     else assert.ok(page === "./cosmos.html" && objects.has(hash.split("?")[0]), href);
@@ -27,6 +27,9 @@ test("every directory row from Contents, scale and Collections resolves", () => 
 
 test("section names and object aliases share search, with every belt target link", () => {
   for (const [query, href] of [
+    ["Victoria Memorial", earthDescent + "?kolkata=memorial#surface"],
+    ["Birla Planetarium", earthDescent + "?kolkata=planetarium#surface"],
+    ["St Paul's Cathedral", earthDescent + "?kolkata=cathedral#surface"],
     ["M13", "./cosmos.html#m13"], ["NGC 6205", "./cosmos.html#m13"],
     ["Earth surface", earthDescent + "#surface"], ["Titan", "./cosmos.html#titan"], ["Earth atmosphere", earthDescent],
     ["Night Sky", "./cosmos.html#night-sky"], ["2 Pallas", "./cosmos.html#sol?belt=2"],

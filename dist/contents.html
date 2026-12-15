@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-DKlT8EW22PLjfmD5b5N4T4LadUbde1UUyem3BAo4oww='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Contents · Orbital Atlas</title>
     <link rel="icon" href="./assets/mark.svg" />
@@ -26,6 +26,9 @@
       <div id="atlas-shelf" class="atlas-shelf"></div>
       <details id="atlas-scale"><summary>Browse by cosmic scale</summary></details>
     </main>
-    <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
+    <script type="importmap">
+      {"imports": {"./atlas-destinations.js": "./atlas-destinations.js?v=atlas-110r1", "./atlas-search.js": "./atlas-search.js?v=atlas-110r1"}}
+    </script>
+    <script type="module" src="./atlas-directory.js?v=atlas-110r1"></script>
   </body>
 </html>

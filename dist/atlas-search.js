@@ -3,6 +3,8 @@ import { PLANETS, METEOR_SHOWERS } from "./astronomy.js";
 import belt from "./belt-data.js";
 import { beltLink, chapters, deepSky, explorer, collectionsPage, contentsPage } from "./atlas-destinations.js";
 
+import { kolkata } from "./kolkata.js";
+
 const sections = [
   ...chapters.flatMap(({ title, entries }) => entries.map((entry) => ({ ...entry, group: title }))),
   { label: "Contents", href: contentsPage, group: "Atlas navigation" },
@@ -19,6 +21,10 @@ const categories = new Map(
 );
 const localIds = new Set(PLANETS.map(({ id }) => id));
 const targets = [
+  ...kolkata.map(({model,name}) => ({
+    label: name, group: "Kolkata · Earth surface",
+    href: "./atmosphere.html" + (model ? "?kolkata=" + model : "") + "#surface",
+  })),
   ...[...objects.values()].map((o) => ({
     label: labelFor(o),
     href: localIds.has(o.id) && o.id !== "earth" ? explorer("planet/" + o.id) : deepSky(o.id),

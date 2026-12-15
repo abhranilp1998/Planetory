@@ -83,7 +83,8 @@ export function stellarStyle(n) {
             ? 0.48
             : warm * 0.83,
     hot: 1 - warm,
-    speed:
+    // The Sun's sidereal rotation comes from the shared planetary clock.
+    speed: n.id === "sun" ? 0 :
       ratio < 1
         ? 0.19 + (1 - ratio) * 0.62
         : compact
@@ -171,7 +172,9 @@ void main(){
     float band=exp(-max(0.,d-1.)*65./max(.18,envelope))*envelope;
     float activity=.52+.48*noise(normal*55.+vec3(phase,t*.8,-t));
     vec3 chroma=mix(tint,vec3(1.,.27,.13),.62*(1.-traits.z));
-    gl_FragColor=vec4(mix(tint,chroma,band*activity),clamp(a+.47*band*activity,0.,1.));
+    float coverage=clamp(a+.47*band*activity,0.,1.);
+    vec3 limb=clamp(mix(tint,chroma,band*activity),0.,1.);
+    gl_FragColor=vec4(limb*coverage,coverage);
     return;
   }
   vec3 drift=vec3(t*.21,t*.15,-t*.23)*(.82-.52*traits.x)+vec3(phase,.5*phase,-phase);
@@ -224,7 +227,7 @@ export class StellarDisc {
     const gl = this.canvas.getContext("webgl", {
       alpha: true,
       depth: false,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       antialias: false,
     });
     if (!gl) return;

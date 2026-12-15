@@ -14,6 +14,7 @@ export const chapters = [
       entry("Earth", explorer(), "home local region globe"),
       entry("Earth’s atmosphere", earthDescent, "Earth atmosphere · descent layers exosphere thermosphere mesosphere stratosphere troposphere ionosphere geolocation"),
       entry("Earth surface", earthDescent + "#surface", "street level rooftops walk 3D terrain Kolkata location"),
+      entry("Kolkata architecture", earthDescent + "?kolkata=memorial#surface", "Kolkata tour"),
       entry("Solar System", explorer("system/sol"), "sun solar orbits"),
       entry("Planets", deepSky("worlds"), "worlds"),
       entry("Moons", deepSky("moons"), "satellites"),

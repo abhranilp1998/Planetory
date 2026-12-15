@@ -158,6 +158,16 @@ function notify(message) {
 function navigate(path) {
   if (location.hash !== "#" + path) location.hash = path;
 }
+function localView(id) {
+  if (byId.has(id)) return { kind: "local", ...byId.get(id) };
+  const record = objects.get(id);
+  if (record?.satellite || record?.starType) {
+    const system = record.satellite
+      ? localSystem
+      : systems.find((sys) => sys.id === record.parent) || localSystem;
+    return { kind: "local", system, body: record };
+  }
+}
 function route() {
   let path = location.hash.slice(1);
   if (!path || path === "/explorer" || path === "main")
@@ -172,13 +182,12 @@ function route() {
         kind: "map",
         system,
         body:
-          view.system === system
+          view.system === system && !view.body.satellite
             ? view.body
             : system.planets[2] || system.planets[0],
       };
   }
-  if (group === "local" && byId.has(id))
-    return { kind: "local", ...byId.get(id) };
+  if (group === "local" && localView(id)) return localView(id);
   if (group === "systems")
     return { kind: group, system: view.system, body: view.body };
   if (group === "phenomena")
@@ -190,8 +199,21 @@ function route() {
   }
   return { kind: "local", system: localSystem, body: PLANETS[2] };
 }
-function onZoom(amount) {
-  if (amount === 2) return visitSky("solar-neighborhood");
+function onZoom(amount, id) {
+  if (amount === 2) return visitSky(id || "solar-neighborhood");
+  if (id) {
+    const next = localView(id);
+    if (!next) return;
+    ++routeSerial;
+    for (const effect of motionEffects) effect.cancel();
+    motionEffects = [];
+    history.replaceState(null, "", "#/local/" + id);
+    view = next;
+    scene.setView(view.system, view.body, false, false);
+    renderUI(view);
+    animateIn($("#hero"));
+    return;
+  }
   if (view.kind === "shower" && amount === 0) return navigate("/explorer");
   const map = amount >= 0.53;
   if (map && view.kind !== "map") {
@@ -303,9 +325,18 @@ function setHero({
     icon(actionIcon) + "<span>" + action + "</span>";
 }
 function renderUI(v) {
-  setAirGuide($("#earth-atmosphere"), ["local", "profile"].includes(v.kind) ? objects.get(v.body.id) : null);
-  const subject = v.kind === "map" ? objects.get(v.system.id) : objects.get(v.body.id);
-  paintScale($("#hero-scale"), ["local", "profile", "map"].includes(v.kind) ? scaleFor(subject) : null);
+  setAirGuide(
+    $("#earth-atmosphere"),
+    ["local", "profile"].includes(v.kind) ? objects.get(v.body.id) : null,
+  );
+  const subject =
+    v.kind === "map" ? objects.get(v.system.id) : objects.get(v.body.id);
+  paintScale(
+    $("#hero-scale"),
+    ["local", "profile", "map"].includes(v.kind) ? scaleFor(subject) : null,
+    subject?.id,
+    simulation.now(),
+  );
   const { system, body, kind } = v,
     library = ["systems", "phenomena"].includes(kind);
   document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -385,7 +416,7 @@ function renderUI(v) {
       kicker: solar ? "Planetary system" : system.starType,
       sub: systemTag(system),
       copy: solar
-        ? "Between Mars and Jupiter, select any of 480 main-belt objects to inspect its orbit. Drag to turn the system."
+        ? "Zoom toward a planet or the Sun to fly closer. Explore 480 asteroids between Mars and Jupiter."
         : systemIntro(system),
       facts: [
         fact("Planets", system.planets.length),
@@ -419,6 +450,33 @@ function renderUI(v) {
       action: "Shower calendar",
       actionIcon: "comet",
     });
+  } else if (body.satellite || body.starType) {
+    const parent = objects.get(body.parent);
+    setHero({
+      name: body.name,
+      kicker: body.kind,
+      sub: body.satellite
+        ? "Orbiting " + parent.name
+        : parent?.system
+          ? parent.name + " · Host star"
+          : "Stellar neighbourhood",
+      copy: body.description,
+      facts: body.satellite
+        ? [
+            fact("Diameter", fmt(body.sizeKm) + " km"),
+            fact("Orbit period", fmt(body.period, 3) + " days"),
+          ]
+        : body.id === "sun"
+          ? [fact("Age", "≈4.6 billion yr"), fact("Axial tilt", "7.25°")]
+          : body.facts.slice(0, 2).map(([label, value]) => fact(label, value)),
+      action: body.satellite ? "Moon profile" : "Star profile",
+    });
+    secondary.innerHTML = icon("info") + "<span>More info</span>";
+    $("#hero-copy").removeAttribute("title");
+    if (body.satellite)
+      $("#map-link span").textContent = "Back to " + parent.name;
+    else if (body.parent !== system.id)
+      $("#map-link span").textContent = "Star chart";
   } else {
     const local = kind === "local",
       exo = !!body.letter;
@@ -614,6 +672,7 @@ $("#hero-action").addEventListener("click", () => {
   if (view.kind === "map") info.open(view.system.id);
   else if (view.kind === "profile") info.open(view.body.id);
   else if (view.kind === "shower") navigate("/phenomena");
+  else if (view.body.satellite || view.body.starType) visitSky(view.body.id);
   else navigate("/planet/" + view.body.id);
 });
 const openTrails = () => scene.encounters.meteors(scene.events);
@@ -642,13 +701,17 @@ $("#library").addEventListener("click", (e) => {
   const card = e.target.closest("[data-system-info]");
   if (card) info.open(card.dataset.systemInfo);
 });
-$("#map-link").addEventListener("click", () =>
+$("#map-link").addEventListener("click", () => {
+  if (view.body.starType && view.body.parent !== view.system.id)
+    return visitSky("star-chart");
   navigate(
-    view.kind === "map"
-      ? "/local/" + view.body.id
-      : "/system/" + view.system.id,
-  ),
-);
+    view.body.satellite
+      ? "/local/" + view.body.parent
+      : view.kind === "map"
+        ? "/local/" + view.body.id
+        : "/system/" + view.system.id,
+  );
+});
 $("#zoom-in").onclick = () => scene.zoom(-0.34);
 $("#zoom-out").onclick = () => scene.zoom(0.34);
 const angles = [

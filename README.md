@@ -2,9 +2,13 @@
 
 [Open Orbital Atlas](https://abhranilp1998.github.io/Planetory/) · [Explore Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#universe)
 
+[Kolkata architecture](https://abhranilp1998.github.io/Planetory/atmosphere.html?kolkata=memorial#surface) · [Solar System](https://abhranilp1998.github.io/Planetory/#/system/sol) · [Release notes](https://github.com/abhranilp1998/Planetory/releases/latest)
+
 Explore Earth and the Solar System, fly to nearby stars and galaxies, and compare objects using their measured properties. The atlas runs as a static website with native JavaScript modules. The complete app, including textures and fonts, lives in `dist/`.
 
 Open **Feedback** in either view to email Abhranil Paul, suggest a change or edit a catalog entry. The [contribution guide](CONTRIBUTING.md) covers issues, data corrections, pull requests and private security reports.
+
+Aim at a planet, moon or host star and keep scrolling or spreading two fingers to approach it. Reverse the gesture to move back out. Drag to turn the view. In Explorer, **Orbits** controls the path and axis guides. In Deep Sky, use **Labels**. Open **Scale & tilt** to read the angle in three dimensions.
 
 ## Run locally
 
@@ -78,7 +82,8 @@ Deep Sky displays [NOAA solar wind](https://www.spaceweather.gov/products/solar-
 
 The collection maps use curated, schematic positions. The eight Solar System planets use planetary maps and [JPL planetary radii](https://ssd.jpl.nasa.gov/planets/phys_par.html). The main rings of each giant lie in its equatorial plane. Ring contrast and narrow features are enhanced. The camera, lighting, rotation phase and apparent sizes are illustrative. Exoplanet reference spheres use catalog radii and estimated starlight. The thermal views of TRAPPIST-1 b and c convert brightness temperatures from [Gillon et al.](https://doi.org/10.1038/s41550-026-02806-9) into a smooth 15 μm radiance model. The day and night disk averages constrain that model. Its color scale is false color and the surfaces are unresolved.
 
-- The [moon camera](dist/orbit-camera.js) propagates planet-centered [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) orbital elements at JD 2461386.5 TDB with mean periods. The model compresses distances, omits perturbations and chooses an opening angle to frame Earth's Moon. Use **Night sky** for local observing directions.
+- The [orientation model](dist/planet-frames.js) uses poles and signed rotation rates from [JPL NAIF PCK 11](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc). Poles are fixed at the December 2026 reference epoch. The Sun uses a single mean rotation rate. Atmospheric glows, stellar activity and the opening meridian are illustrative. Gold indicates cartographic north. The blue guide is normal to the orbital plane, or to the ecliptic for the Sun. Foreshortening can hide either guide. Unconstrained star and exoplanet poles have no measured tilt label.
+- The [moon camera](dist/orbit-camera.js) propagates planet-centered [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) orbital elements at JD 2461386.5 TDB with mean periods. The model compresses distances, omits perturbations and frames Earth's Moon by choosing the initial viewing longitude. Use **Night sky** for local observing directions.
 - The [main belt sample](dist/belt-data.js) uses a [JPL SBDB query](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) and two-body propagation. Run `python3 scripts/belt-sample.py` to refresh it. Selection favors numbered objects with complete measurements. The [main asteroid belt](https://science.nasa.gov/solar-system/asteroids/facts/) lies between Mars and Jupiter. [Meteor](https://science.nasa.gov/solar-system/meteors-meteorites/facts/) trails represent atmospheric events. Individual streaks and times are simulated.
 - The [galaxy guides](dist/galaxy-guide.js) link image features to mission and observatory descriptions. Each guide follows the orientation and crop of that particular image.
 - The [small body catalog](dist/small-bodies.js) credits the individual missions. Measurements use [JPL satellite physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/), [orbital elements](https://ssd.jpl.nasa.gov/sats/elem/), NASA fact sheets and [JPL’s Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb.html). The original image records are linked in the app. The atlas uses web-sized copies and small previews.

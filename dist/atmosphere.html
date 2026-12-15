@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://tiles.maps.eox.at; font-src 'self'; connect-src 'self' https://api.panoramax.xyz/api/search https://panoramax.openstreetmap.fr/derivates/ https://panoramax.ign.fr/derivates/ https://photon.komoot.io/api/ https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-DKlT8EW22PLjfmD5b5N4T4LadUbde1UUyem3BAo4oww='; style-src 'self'; img-src 'self' https://tiles.maps.eox.at; font-src 'self'; connect-src 'self' https://api.panoramax.xyz/api/search https://panoramax.openstreetmap.fr/derivates/ https://panoramax.ign.fr/derivates/ https://photon.komoot.io/api/ https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Earth’s atmosphere · Orbital Atlas</title>
     <link rel="icon" href="./assets/mark.svg" />
     <link rel="stylesheet" href="./atlas-ui.css?v=atlas-34" />
-    <link rel="stylesheet" href="./atmosphere.css?v=atlas-44" />
+    <link rel="stylesheet" href="./atmosphere.css?v=atlas-110r1" />
   </head>
   <body class="atlas-page descent-page">
     <header class="atlas-mast">
@@ -79,6 +79,7 @@
           <div class="descent-controls">
             <button class="atlas-button" id="shells" aria-pressed="false">3D layer view</button>
             <button class="atlas-button" id="ionosphere" aria-pressed="false">Ionosphere</button>
+            <a class="atlas-button" id="kolkata-tour" href="./atmosphere.html?kolkata=memorial#surface">Kolkata tour ↘</a>
           </div>
         </div>
         <details class="descent-location">
@@ -162,7 +163,10 @@
         <footer><a id="photo-credit" target="_blank" rel="noopener noreferrer"></a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> · 360° projection</footer>
       </div>
     </dialog>
-    <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
-    <script type="module" src="./atmosphere.js?v=atlas-44"></script>
+    <script type="importmap">
+      {"imports": {"./atlas-destinations.js": "./atlas-destinations.js?v=atlas-110r1", "./atlas-search.js": "./atlas-search.js?v=atlas-110r1"}}
+    </script>
+    <script type="module" src="./atlas-directory.js?v=atlas-110r1"></script>
+    <script type="module" src="./atmosphere.js?v=atlas-110r1"></script>
   </body>
 </html>

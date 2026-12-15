@@ -6,15 +6,24 @@ import {
 } from "./model-loading.js";
 import { Globes, drawMiniature } from "./globes.js";
 import { objects } from "./cosmic-objects.js";
-import { drawSmall } from "./model-view.js";
-import { drawStellarMini } from "./stellar-disc.js";
+import {
+  drawSmall,
+  smallModel,
+  retrySmall,
+  smallDetailStatus,
+} from "./model-view.js";
+import { drawOrbitGuide } from "./orbit-guides.js";
+import { zoomTarget, approachGeometry } from "./explorer-zoom.js";
+import { splitOrbit } from "./deep-projection.js";
+import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
 import {
   satelliteTracks,
   systemCamera,
   systemPose,
-  planetPose,
-  reorient,
-  viewVector,
+  bodyPose,
+  systemFromBody,
+  hostFromMoon,
+  spinYaw,
 } from "./orbit-camera.js";
 import { hostStyle } from "./identities.js";
 import { createEncounters } from "./small-encounters.js";
@@ -31,7 +40,7 @@ const TAU = Math.PI * 2;
 const limit = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
-const sun = { id: "sun", name: "Sun", color: "#ffc879" };
+
 export const localSystem = { id: "sol", name: "Sol system", planets: PLANETS };
 
 export class Scene {
@@ -46,10 +55,10 @@ export class Scene {
     this.canvas = el.querySelector("#space");
     this.ctx = this.canvas.getContext("2d");
     this.globes = new Globes(el.querySelector("#worlds"));
-    this.modelNotice = modelNotice(el, () => this.globes.retry(this.body));
+    this.modelNotice = modelNotice(el, () => this.retryModel(false));
     this.textureNotice = textureNotice(
       el.querySelector("#hero"),
-      () => this.globes.retry(this.body, true),
+      () => this.retryModel(true),
       el,
     );
     this.tags = el.querySelector("#tags");
@@ -93,6 +102,10 @@ export class Scene {
     this.bind();
     requestAnimationFrame((now) => this.frame(now));
   }
+  retryModel(detail) {
+    if (smallModel(this.body)) retrySmall(this.body, detail);
+    else this.globes.retry(this.body.body || this.body, detail);
+  }
   size() {
     const box = this.el.getBoundingClientRect();
     this.toolBounds = null;
@@ -130,14 +143,69 @@ export class Scene {
     const different = system.id !== this.system.id;
     const changed = body.id !== this.body.id || different;
     const wasMap = this.target >= 0.53;
-    if (different) this.mapPose = systemPose(system);
+    const epoch = this.simulation.now();
+    const initial = systemPose(system);
+    const fieldStar = body.starType && body.parent !== system.id;
+    const fromMap = !different && wasMap && !isMap && !shower && !fieldStar;
+    const previous = this.body;
+    const previousEpoch = this.moonEpoch;
+    this.moonEpoch = body.satellite ? epoch : undefined;
+    this.flyIn = null;
+    this.mapExit = fromMap
+      ? { ...this.mapGeometry(), scale: this.close, shift: this.shift }
+      : null;
+    if (different) this.mapPose = initial;
     else if (!wasMap && isMap) this.alignSystem();
-    if (!different && wasMap && !isMap)
+    if (fromMap || (different && isMap)) {
+      Object.assign(this, bodyPose(body.id, this.mapPose, initial, epoch));
+    } else if (
+      changed &&
+      !isMap &&
+      !different &&
+      previous.id === body.parent &&
+      body.satellite
+    ) {
+      const track = this.tracks?.find((t) => t.id === body.id);
+      if (track) {
+        this.flyIn = {
+          ...track,
+          r: track.radius,
+          host: previous,
+          parentGeometry: this.localGeometry(),
+          pose: { yaw: this.yaw, lat: this.lat, roll: this.roll },
+        };
+        Object.assign(this, track.pose);
+      } else Object.assign(this, homePose(body.id));
+    } else if (
+      changed &&
+      previous.satellite &&
+      previous.parent === body.id &&
+      !isMap
+    ) {
+      const from = this.localGeometry();
       Object.assign(
         this,
-        planetPose(body.id, this.mapPose, systemPose(system)),
+        hostFromMoon(previous.id, this, previousEpoch ?? epoch),
       );
-    else if (changed) Object.assign(this, homePose(body.id));
+      this.flyIn = { reverse: true, ...from, moon: previous };
+    } else if (changed) {
+      const hit = this.centers?.find((h) => h.id === body.id);
+      if (hit && !isMap && (previous.starType || body.starType))
+        this.flyIn = { x: hit.x, y: hit.y, r: hit.r };
+      Object.assign(
+        this,
+        previous.starType && hit
+          ? bodyPose(
+              body.id,
+              systemFromBody(previous.id, this, initial, epoch),
+              initial,
+              epoch,
+            )
+          : homePose(body.id),
+      );
+    }
+    this.zoomIntent = null;
+    this.zoomLock = performance.now() + (this.reduced.matches ? 0 : 360);
     if (isMap && !wasMap) this.mapEnteredAt = performance.now();
     this.toolBounds = null;
     this.swing = null;
@@ -155,7 +223,7 @@ export class Scene {
     this.shower = shower;
     this.target = isMap ? 1 : 0;
     if (changed) {
-      this.entry = this.reduced.matches ? 1 : 0;
+      this.entry = this.reduced.matches || fromMap ? 1 : 0;
       this.meteors = [];
     }
     if (shower) {
@@ -164,10 +232,11 @@ export class Scene {
   }
 
   alignSystem() {
-    this.mapPose = reorient(
-      systemPose(this.system),
+    this.mapPose = systemFromBody(
+      this.body.id,
       this,
-      homePose(this.body.id),
+      systemPose(this.system),
+      this.simulation?.now(),
     );
   }
   centerLens() {
@@ -175,9 +244,17 @@ export class Scene {
     this.shift = { x: 0, y: 0 };
     this.pan = { x: 0, y: 0 };
   }
-  zoom(delta, anchor = null) {
+  zoom(delta, anchor = null, pointed = "") {
     if (this.inLibrary) return;
+    if (delta >= 0) this.zoomIntent = null;
     const map = this.target >= 0.53;
+    if (
+      anchor &&
+      performance.now() < this.zoomLock &&
+      (this.flyIn || this.mapExit) &&
+      delta < 0
+    )
+      return;
     if (this.targetClose <= 1.001 && delta > 0) {
       const now = performance.now();
       // Require a fresh gesture after a flight so wheel momentum cannot
@@ -204,9 +281,20 @@ export class Scene {
         this.onZoom(0);
         return;
       }
+      if (this.body.satellite) {
+        this.onZoom(0, this.body.parent);
+        return;
+      }
+      if (this.body.starType && this.body.parent !== this.system.id) {
+        this.onZoom(2, "star-chart");
+        return;
+      }
+      this.mapExit = null;
+      this.flyIn = null;
       this.swing = null;
       this.alignSystem();
       this.centerLens();
+      this.toolBounds = null;
       this.target = 1;
       this.mapEnteredAt = now;
       this.onZoom(1);
@@ -214,7 +302,35 @@ export class Scene {
     }
     this.pull = 0;
     const z = this.targetClose;
-    const next = limit(z * Math.exp(-delta * 1.06), 1, map ? 6 : 4.5);
+    const next = limit(z * Math.exp(-delta * 1.06), 1, 6);
+    if (delta < 0 && !this.shower && this.centers && (map || anchor)) {
+      const prior = this.zoomIntent;
+      const held =
+        prior &&
+        anchor &&
+        performance.now() - prior.time < 450 &&
+        Math.hypot(anchor.x - prior.x, anchor.y - prior.y) < 24;
+      const favorite = held
+        ? prior.id
+        : pointed || (!anchor && (this.highlightId || this.body.id));
+      const focus = zoomTarget(
+        this.centers,
+        anchor,
+        favorite,
+        map,
+        next,
+        this.body.id,
+      );
+      this.zoomIntent =
+        focus && anchor
+          ? { ...anchor, id: focus.id, time: performance.now() }
+          : null;
+      const gate = focus && anchor ? 1.68 : 2.5;
+      if ((focus && next >= gate) || (map && !anchor && next >= 5.95)) {
+        this.onZoom(0, focus?.id || this.body.id);
+        return;
+      }
+    }
     if (z === next) return;
     const center = map ? this.mapGeometry() : this.localGeometry();
     for (const k of ["x", "y"]) {
@@ -240,6 +356,7 @@ export class Scene {
   }
   reset(isMap) {
     this.target = isMap ? 1 : 0;
+    this.flyIn = this.mapExit = null;
     this.swing = null;
     Object.assign(this, homePose(this.body.id));
     this.mapPose = systemPose(this.system);
@@ -287,6 +404,7 @@ export class Scene {
         this.zoom(
           limit(e.deltaY * (e.deltaMode === 1 ? 0.025 : 0.0018), -0.32, 0.32),
           point(e),
+          this.pickObject(e.target, point(e)),
         );
       },
       { passive: false },
@@ -435,7 +553,7 @@ export class Scene {
           ) * this.close,
       };
     const r = mobile
-      ? Math.min(this.w * 0.28, this.h * 0.189)
+      ? Math.min(this.w * 0.235, this.h * 0.185)
       : compact
         ? Math.min(this.w * 0.226, this.h * 0.32)
         : Math.min(this.w * 0.197, this.h * 0.367);
@@ -447,7 +565,7 @@ export class Scene {
       : Math.min(1.52 * r, this.h * 0.46);
     return {
       x:
-        this.w * (mobile ? 0.5 : shortWide ? 0.663 : compact ? 0.63 : 0.602) +
+        this.w * (mobile ? 0.465 : shortWide ? 0.663 : compact ? 0.63 : 0.602) +
         this.shift.x,
       y:
         this.h *
@@ -462,7 +580,7 @@ export class Scene {
                 : 0.495) +
         this.shift.y,
       r:
-        (outer ? span / outer : r) *
+        (this.body.starType ? r * 0.64 : outer ? span / outer : r) *
         this.close *
         ({
           mars: 0.85,
@@ -489,6 +607,31 @@ export class Scene {
           : Math.min(this.w * (middle ? 0.38 : 0.345), this.h * 0.59)),
     };
   }
+  hostTracks({ x, y, r }, epoch) {
+    const initial = systemPose(this.system);
+    const camera = systemFromBody(this.body.id, this, initial, epoch);
+    const project = systemCamera(this.system, camera, {
+      x,
+      y,
+      r: r * 2.7,
+      inner: 0.5,
+    });
+    const positions = this.positions(epoch);
+    return this.system.planets.map((planet, i) => {
+      const pose = bodyPose(planet.id, camera, initial, epoch);
+      const at = (v) => project(v, planet.distanceAU);
+      return {
+        id: planet.id,
+        ...at(positions[i]),
+        pose,
+        radius: Math.max(
+          4,
+          r * (0.055 + 0.024 * Math.sqrt(planet.diameterKm / 12756)),
+        ),
+        path: this.orbits ? this.pathFor(planet, epoch).map(at) : [],
+      };
+    });
+  }
   drawLocal(geom, t, epoch, front) {
     if (this.shower || t > 0.98) {
       // Label collision checks also run on direct shower visits, when no
@@ -498,26 +641,30 @@ export class Scene {
     }
     const ctx = front ? this.front : this.ctx;
     const amp = 1 - t;
-    if (!front) this.tracks = satelliteTracks(this.body.id, this, geom, epoch);
+    if (!front) {
+      this.tracks =
+        this.body.starType && this.body.parent === this.system.id
+          ? this.hostTracks(geom, epoch)
+          : satelliteTracks(this.body.id, this, geom, epoch);
+      if (this.orbits)
+        for (const tr of this.tracks) tr.arcs = splitOrbit(tr.path);
+    }
     ctx.save();
     ctx.globalAlpha = amp;
     const { x, y, r } = geom;
-    if (this.orbits && !front) {
-      // A tangent to the planet's path through its local region.
-      const axis = viewVector(this, { x: 0.78, y: 0.55, z: 0.3 });
-      const dir = Math.atan2(axis.y, axis.x);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(dir);
-      ctx.strokeStyle = "rgba(230,185,125,.24)";
-      ctx.beginPath();
-      ctx.moveTo(-this.w * 2, r * 1.6);
-      ctx.quadraticCurveTo(0, -r * 1.6, this.w * 2, r * 1.6);
-      ctx.stroke();
-      ctx.restore();
-    }
+    if (this.orbits && !front)
+      drawOrbitGuide(
+        ctx,
+        this.body.id,
+        this,
+        x,
+        y,
+        r,
+        this.moonEpoch ?? epoch,
+        this.labels,
+      );
     for (const track of this.tracks) {
-      const { id, path, depth, radius } = track,
+      const { id, depth, radius } = track,
         body = objects.get(id);
       const highlight = this.highlightId === id;
       if (this.orbits) {
@@ -528,23 +675,38 @@ export class Scene {
             ? "#ffd49c88"
             : "#e8c49d50";
         ctx.beginPath();
-        for (let i = 0; i < path.length; i++) {
-          const q = path[i];
-          if (!i || q.depth >= 0 !== front) ctx.moveTo(q.x, q.y);
-          else ctx.lineTo(q.x, q.y);
+        for (const arc of track.arcs[front ? "front" : "back"]) {
+          ctx.moveTo(arc[0].x, arc[0].y);
+          for (let i = 1; i < arc.length; i++) ctx.lineTo(arc[i].x, arc[i].y);
         }
         ctx.stroke();
       }
       if (depth >= 0 !== front) continue;
       const dist = Math.hypot(track.x - x, track.y - y);
       const behind = !front && dist + radius < r;
+      if (this.flyIn?.reverse && this.flyIn.moon.id === id) continue;
       if (!behind) {
-        const pose = planetPose(id, this, homePose(this.body.id));
-        pose.yaw +=
-          (TAU * (epoch - this.startEpoch)) / (body.period * 86400000);
+        const pose = track.pose;
+        if (this.orbits)
+          drawOrbitGuide(
+            ctx,
+            id,
+            pose,
+            track.x,
+            track.y,
+            radius,
+            epoch,
+            false,
+            false,
+          );
         // Both passes use the corresponding camera. The foreground canvas
         // lets a textured satellite pass in front of the larger WebGL globe.
-        if (id === "moon")
+        if (!body.satellite)
+          drawMiniature(ctx, body.body, track.x, track.y, radius, {
+            ...pose,
+            yaw: pose.yaw + spinYaw(id, epoch - this.startEpoch),
+          });
+        else if (id === "moon")
           drawMiniature(ctx, body.body, track.x, track.y, radius, pose);
         else
           drawSmall(
@@ -568,7 +730,24 @@ export class Scene {
   inBounds(q, r = 0) {
     return q.x > -r && q.y > -r && q.x < this.w + r && q.y < this.h + r;
   }
+  measureTools() {
+    if (!this.toolBounds) {
+      const toolbar = this.el
+        .querySelector(".view-tools")
+        .getBoundingClientRect();
+      const scene = this.el.getBoundingClientRect();
+      this.toolBounds = {
+        x: toolbar.x - scene.x - 4,
+        y: toolbar.y - scene.y - 4,
+        w: toolbar.width + 8,
+        h: toolbar.height + 8,
+      };
+    }
+    return this.toolBounds;
+  }
   moonLabels(g) {
+    if (!this.tracks.length) return;
+    const rail = this.measureTools();
     const used = [];
     for (const m of this.tracks) {
       const body = objects.get(m.id),
@@ -584,16 +763,19 @@ export class Scene {
         x = g.x + (dx < 0 ? -g.r - width - 5 : g.r + 5);
       }
       const mobile = this.w <= 540;
-      const bottom = mobile ? this.h * 0.52 : this.h - 42;
       const minX = mobile ? 7 : Math.max(this.w * 0.34, 8);
       x = limit(x, minX, this.w - width - 9);
-      y = limit(y, 38, bottom);
-      // Leave the zoom rail uncovered even when a moon moves off screen.
-      if (
-        x + width > this.w - (mobile ? 60 : 85) &&
-        Math.abs(y - (mobile ? this.h * 0.17 : this.h * 0.5)) < 65
-      )
-        x = this.w - width - (mobile ? 62 : 87);
+      // Reserve the top controls and the left-hand copy on small screens.
+      const top = mobile && x + width > this.w - 118 && rail.y < 8 ? 102 : 54;
+      const bottom = mobile ? this.h * (x < 163 ? 0.405 : 0.49) : this.h - 42;
+      y = limit(y, top, bottom);
+      // The rail changes layout at short heights. Use its actual rectangle.
+      const underRail = (row) =>
+        x + width > rail.x &&
+        x < rail.x + rail.w &&
+        row + 12 > rail.y &&
+        row - 12 < rail.y + rail.h;
+      if (underRail(y)) x = Math.max(minX, rail.x - width - 3);
       // Find a nearby row clear of other labels and the visible moons.
       const initialY = y;
       for (let i = 0; i <= Math.ceil((bottom - 38) / 20) + 2; i++) {
@@ -603,7 +785,8 @@ export class Scene {
             : initialY + i * 21 <= bottom
               ? initialY + i * 21
               : initialY - (i - Math.floor((bottom - initialY) / 21)) * 21;
-        if (candidate < 34) break;
+        if (candidate < top) break;
+        if (underRail(candidate)) continue;
         if (
           used.some(
             (q) =>
@@ -660,6 +843,21 @@ export class Scene {
     );
     return this.cachedPositions;
   }
+  pathFor(p, now) {
+    const day = Math.floor(now / 86400000);
+    if (this.orbitCache.get(p.id)?.day !== day) {
+      const path =
+        this.system.id === "sol"
+          ? orbitPath(p.id, 120, now)
+          : Array.from({ length: 121 }, (_, k) => ({
+              x: Math.cos((k * TAU) / 120) * p.distanceAU,
+              y: Math.sin((k * TAU) / 120) * p.distanceAU,
+              z: 0,
+            }));
+      this.orbitCache.set(p.id, { day, path });
+    }
+    return this.orbitCache.get(p.id).path;
+  }
   drawMapLines(project, t, now) {
     if (t < 0.001 || !this.orbits) return;
     const ctx = this.ctx;
@@ -667,18 +865,6 @@ export class Scene {
     ctx.globalAlpha = t;
     ctx.lineWidth = 0.8;
     this.system.planets.forEach((p, i) => {
-      const day = Math.floor(now / 86400000);
-      if (this.orbitCache.get(p.id)?.day !== day) {
-        const path =
-          this.system.id === "sol"
-            ? orbitPath(p.id, 120, now)
-            : Array.from({ length: 121 }, (_, k) => ({
-                x: Math.cos((k * TAU) / 120) * p.distanceAU,
-                y: Math.sin((k * TAU) / 120) * p.distanceAU,
-                z: 0,
-              }));
-        this.orbitCache.set(p.id, { day, path });
-      }
       const highlighted = p.id === this.highlightId;
       ctx.lineWidth = highlighted ? 2 : 0.8;
       ctx.strokeStyle = highlighted
@@ -687,7 +873,7 @@ export class Scene {
           ? "#c89f6c99"
           : "#a7b0bd54";
       ctx.beginPath();
-      this.orbitCache.get(p.id).path.forEach((v, j) => {
+      this.pathFor(p, now).forEach((v, j) => {
         const q = project(v, p.distanceAU);
         if (j) ctx.lineTo(q.x, q.y);
         else ctx.moveTo(q.x, q.y);
@@ -743,19 +929,7 @@ export class Scene {
       w: 2 * sunRadius,
       h: 2 * sunRadius,
     });
-    if (!this.toolBounds) {
-      const toolbar = this.el
-        .querySelector(".view-tools")
-        .getBoundingClientRect();
-      const scene = this.el.getBoundingClientRect();
-      this.toolBounds = {
-        x: toolbar.x - scene.x - 4,
-        y: toolbar.y - scene.y - 4,
-        w: toolbar.width + 8,
-        h: toolbar.height + 8,
-      };
-    }
-    occupied.push(this.toolBounds);
+    occupied.push(this.measureTools());
     for (const { body, q, radius } of labels) {
       const width =
         Math.ceil(body.name.length * (this.w > 760 ? 8.5 : 7.3)) + 9;
@@ -885,7 +1059,8 @@ export class Scene {
     const dt = Math.min(90, now - this.prevFrame);
     this.prevFrame = now;
     const factor = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0073);
-    this.z = mix(this.z, this.target, factor);
+    const flight = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0048);
+    this.z = mix(this.z, this.target, flight);
     this.close = mix(this.close, this.targetClose, factor);
     for (const k of ["x", "y"])
       this.shift[k] = mix(this.shift[k], this.pan[k], factor);
@@ -908,11 +1083,15 @@ export class Scene {
     this.entry = Math.min(1, this.entry + dt / 850);
     const t = smooth(this.z),
       l = this.localGeometry(),
-      m = this.mapGeometry(),
+      m = this.mapExit && t > 0.001 ? this.mapExit : this.mapGeometry(),
       ctx = this.ctx,
       epoch = this.simulation.now();
-    l.r *= 0.93 + 0.07 * smooth(this.entry);
-    const entryOpacity = 0.2 + 0.8 * smooth(this.entry);
+    const phase = smooth(this.entry);
+    if (this.entry === 1) this.flyIn = null;
+    if (t <= 0.001) this.mapExit = null;
+    if (!this.flyIn) l.r *= 0.93 + 0.07 * phase;
+    const entryOpacity =
+      this.flyIn && !this.flyIn.reverse ? 1 : 0.2 + 0.8 * phase;
     this.used = new Set();
     ctx.clearRect(0, 0, this.w, this.h);
     this.globes.start(this.w, this.h, this.ratio);
@@ -928,15 +1107,50 @@ export class Scene {
     });
     const mapPositions = t > 0.001 ? this.positions(epoch) : null;
     const activeIndex = this.system.planets.indexOf(this.body);
-    const destination = mapPositions
-      ? project(mapPositions[activeIndex], this.body.distanceAU)
-      : l;
+    const mapScale = m.scale ?? this.close;
+    const host = objects.get(
+      this.system.id === "sol" ? "sun" : this.system.id + "-star",
+    );
+    const hostRadius = Math.max(
+      8,
+      Math.min(m.radius * 0.064, 28 * Math.sqrt(mapScale)) *
+        Math.pow(hostStyle(this.system).radius, 0.31),
+    );
     const radiusFor = (body) =>
-      (3.3 + Math.sqrt(body.diameterKm / 12756) * 2.14) *
-      Math.pow(this.close, 0.6);
-    const x = mix(l.x, destination.x, t),
-      y = mix(l.y, destination.y, t);
-    const r = l.r * Math.pow(radiusFor(this.body) / l.r, t);
+      body.starType
+        ? hostRadius
+        : (3.3 + Math.sqrt(body.diameterKm / 12756) * 2.14) *
+          Math.pow(mapScale, 0.6);
+    const destination =
+      mapPositions && activeIndex >= 0
+        ? project(mapPositions[activeIndex], this.body.distanceAU)
+        : m;
+    let { x, y, r } = approachGeometry(
+      l,
+      { ...destination, r: radiusFor(this.body) || l.r },
+      t,
+    );
+    if (this.flyIn && !this.flyIn.reverse) {
+      const from = this.flyIn;
+      ({ x, y, r } = approachGeometry(from, l, phase));
+      if (from.host) {
+        const parent = from.parentGeometry;
+        const ratio = r / from.r;
+        const pose = {
+          ...from.pose,
+          yaw: from.pose.yaw + spinYaw(from.host.id, epoch - this.startEpoch),
+        };
+        drawMiniature(
+          ctx,
+          from.host,
+          x + (parent.x - from.x) * ratio,
+          y + (parent.y - from.y) * ratio,
+          parent.r * ratio,
+          pose,
+          1 - phase,
+        );
+      }
+    }
     this.drawLocal({ x, y, r }, t, epoch, false);
     this.drawMapLines(project, t, epoch);
     const labels = [];
@@ -947,16 +1161,7 @@ export class Scene {
     );
     if (mapPositions) {
       if (this.system.id === "sol")
-        this.encounters.draw(ctx, epoch, project, t, this.close);
-      const host =
-        this.system.id === "sol"
-          ? sun
-          : { id: this.system.id + "-star", name: this.system.name };
-      const hostRadius = Math.max(
-        8,
-        Math.min(m.radius * 0.064, 28 * Math.sqrt(this.close)) *
-          Math.pow(hostStyle(this.system).radius, 0.31),
-      );
+        this.encounters.draw(ctx, epoch, project, t, mapScale);
       const initial = systemPose(this.system);
       const bodies = this.system.planets.map((body, i) => ({
         body,
@@ -972,22 +1177,34 @@ export class Scene {
       for (const { body, q, radius } of bodies) {
         if (!this.inBounds(q, radius * 2.4)) continue;
         const current = body.id === this.body.id;
-        if (body === host)
+        const pose = bodyPose(body.id, this.mapPose, initial, epoch);
+        if (this.orbits && t > 0.75 && (!current || t > 0.965))
+          drawOrbitGuide(
+            ctx,
+            body.id,
+            pose,
+            q.x,
+            q.y,
+            radius,
+            epoch,
+            false,
+            false,
+          );
+        if (body === host && (!current || t > 0.965))
           drawStellarMini(
             ctx,
             objects.get(host.id),
             q.x,
             q.y,
             hostRadius * t,
-            this.mapPose,
+            {
+              ...pose,
+              yaw: pose.yaw + spinYaw(body.id, epoch - this.startEpoch),
+            },
             this.skyTime / 1000,
           );
         else if (!current || t > 0.965) {
-          const pose = planetPose(body.id, this.mapPose, initial);
-          if (body.rotationHours)
-            pose.yaw +=
-              ((epoch - this.startEpoch) * TAU) /
-              (body.rotationHours * 3600000);
+          pose.yaw += spinYaw(body.id, epoch - this.startEpoch);
           drawMiniature(ctx, body, q.x, q.y, radius * (0.5 + t * 0.5), pose, t);
         }
         if (t > 0.75 && !this.inLibrary && this.inBounds(q)) {
@@ -998,23 +1215,51 @@ export class Scene {
       if (this.labels && t > 0.75 && !this.inLibrary)
         this.placeMapLabels(labels, m);
     }
-    const rotation = this.body.rotationHours
-      ? ((epoch - this.startEpoch) * TAU) / (this.body.rotationHours * 3600000)
-      : 0;
+    const rotation = spinYaw(
+      this.body.id,
+      epoch - (this.moonEpoch ?? this.startEpoch),
+    );
+    const subject = this.body.body || this.body;
     let modelState = "ready";
     if (t <= 0.965 && focusedVisible) {
-      modelState = this.globes.render(
-        ctx,
-        this.body,
-        x,
-        y,
-        r,
-        this.yaw + rotation,
-        this.lat,
-        entryOpacity,
-        this.roll,
-        t < 0.1,
-      );
+      if (this.body.starType) {
+        this.stellar ??= new StellarDisc();
+        this.stellar.draw(
+          ctx,
+          this.body,
+          x,
+          y,
+          r,
+          this.skyTime / 1000,
+          this.yaw + rotation,
+          this.lat,
+          this.roll,
+        );
+      } else if (smallModel(this.body)) {
+        modelState = drawSmall(
+          ctx,
+          this.body,
+          x,
+          y,
+          r,
+          { yaw: this.yaw + rotation, lat: this.lat, roll: this.roll },
+          this.skyTime / 1000,
+          true,
+        );
+      } else {
+        modelState = this.globes.render(
+          ctx,
+          subject,
+          x,
+          y,
+          r,
+          this.yaw + rotation,
+          this.lat,
+          entryOpacity,
+          this.roll,
+          t < 0.1,
+        );
+      }
       if (!this.inLibrary && modelState === "ready") {
         this.hit(this.body, x, y, r);
         if (this.labels && t < 0.42) {
@@ -1043,6 +1288,28 @@ export class Scene {
       }
     }
     this.drawLocal({ x, y, r }, t, epoch, true);
+    if (this.flyIn?.reverse) {
+      const moon = this.flyIn.moon;
+      const dst = this.tracks.find((tr) => tr.id === moon.id);
+      if (dst) {
+        const p = approachGeometry(
+          this.flyIn,
+          { ...dst, r: dst.radius },
+          phase,
+        );
+        if (smallModel(moon))
+          drawSmall(
+            this.front,
+            moon,
+            p.x,
+            p.y,
+            p.r,
+            dst.pose,
+            this.skyTime / 1000,
+          );
+        else drawMiniature(this.front, moon.body, p.x, p.y, p.r, dst.pose);
+      }
+    }
     const showStatus = !this.inLibrary && t <= 0.7;
     showModelNotice(
       this.modelNotice,
@@ -1054,7 +1321,11 @@ export class Scene {
     showModelNotice(
       this.textureNotice,
       showStatus && focusedVisible && modelState === "ready"
-        ? this.globes.detailStatus(this.body)
+        ? this.body.starType
+          ? "ready"
+          : smallModel(this.body)
+            ? smallDetailStatus(this.body)
+            : this.globes.detailStatus(subject)
         : "ready",
       "HD textures",
     );

@@ -1,3 +1,4 @@
+import { orbitalGuide } from "./orbit-camera.js";
 // The reference lengths are explicit so the comparisons have a reproducible basis.
 const AU = 149597870.7;
 const LY = 9460730472580.8;
@@ -74,13 +75,14 @@ const make = (tag, text) => {
   if (text) node.textContent = text;
   return node;
 };
-export function paintScale(root, measure) {
+export function paintScale(root, measure, id, epoch = Date.now()) {
   root.hidden = !measure;
   if (!measure) {
     root.open = false;
     return;
   }
-  const heading = make("summary", "Scale");
+  const guide = orbitalGuide(id,{yaw:0,lat:0,roll:0},epoch);
+  const heading = make("summary", guide ? "Scale & tilt" : "Scale");
   const body = make("div");
   body.className = "scale-caption";
   if (!measure.km && measure.angular) {
@@ -99,6 +101,13 @@ export function paintScale(root, measure) {
       make("small", "Using an 18 cm banana."),
     );
     if (measure.angular) body.append(make("small", measure.angular + " on the sky. The estimate refers to the observed emission ring."));
+  }
+  if (guide) {
+    const reference = id === "sun" ? "the ecliptic" : "the orbit";
+    body.append(
+      make("b", "Axial tilt ≈ " + guide.obliquity.toFixed(2) + "°"),
+      make("small", "Gold marks north on the rotation axis. Blue shows the perpendicular to " + reference + ". The angle is measured in 3D."),
+    );
   }
   root.replaceChildren(heading, body);
 }

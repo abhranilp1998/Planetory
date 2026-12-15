@@ -33,6 +33,12 @@ uniform vec2 radii;
 uniform vec3 tint, scatter;
 uniform float airDensity, falloff;
 const float PI = 3.14159265359;
+// The drawing buffer goes directly to the browser compositor. Always
+// attenuate RGB as well as alpha, including the almost transparent limb.
+vec4 composite(vec3 color, float coverage) {
+  float a=clamp(coverage*opacity,0.,1.);
+  return vec4(clamp(color,0.,1.)*a,a);
+}
 void main() {
   // Intersect a view ray with an oblate spheroid and its equatorial
   // plane. Both use exactly the same basis, even across an edge-on pass.
@@ -57,7 +63,7 @@ void main() {
     float shade=smoothstep(.96,1.04,dot(nearPt,nearPt)+shape*pow(abs(dot(nearPt,axis)),2.));
     vec3 lit=rings.rgb*(.22+.83*shade)*(.85+.15*abs(incidence));
     ringColor=vec4(lit,rings.a);
-    if(det<0.){gl_FragColor=vec4(lit,rings.a*opacity);return;}
+    if(det<0.){gl_FragColor=composite(lit,rings.a);return;}
   }
   float d=dot(p,p);
   if(det<0.){
@@ -66,7 +72,7 @@ void main() {
     float edge=sqrt(xy.x*xy.x + (1.+shape)*xy.y*xy.y/w)-1.;
     if(kind==4 && sqrt(d)-1.<.75){
       float starEdge=sqrt(d)-1.;
-      gl_FragColor=vec4(tint,.46*exp(-starEdge*5.)*(1.-smoothstep(.58,.75,starEdge))*opacity); return;
+      gl_FragColor=composite(tint,.46*exp(-starEdge*5.)*(1.-smoothstep(.58,.75,starEdge))); return;
     }
     if(airDensity<=0. || edge>.075)discard;
     float facing=dot(normalize(p),normalize(light.xy));
@@ -77,7 +83,8 @@ void main() {
     float depth=max(0.,edge)*falloff;
     float haze=airDensity*(.075+.925*day)*(.78*exp(-depth)+.22*exp(-depth*.53));
     haze*=1.-smoothstep(.048,.075,edge);
-    gl_FragColor=vec4(air,haze*opacity);return;
+    if(haze*opacity<.5/255.)discard;
+    gl_FragColor=composite(air,haze);return;
   }
   vec3 pos=vec3(p,z);
   vec3 n=normalize(pos+shape*dot(pos,axis)*axis);
@@ -115,7 +122,7 @@ void main() {
     }
     col=mix(col,ringColor.rgb,ringColor.a);
   }
-  gl_FragColor=vec4(col,opacity);
+  gl_FragColor=composite(col,1.);
 }`;
 const rgb = (hex) =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -148,7 +155,7 @@ export class Globes {
       const gl = this.canvas.getContext("webgl", {
         alpha: true,
         antialias: true,
-        premultipliedAlpha: false,
+        premultipliedAlpha: true,
         depth: false,
         powerPreference: "low-power",
       });
@@ -192,7 +199,7 @@ export class Globes {
         new Uint8Array([0, 0, 0, 255]),
       );
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      // Each ray returns straight-alpha color for the transparent canvas.
+      // Each ray already returns a premultiplied pixel for the compositor.
       gl.disable(gl.BLEND);
       this.gl = gl;
     } catch (error) {

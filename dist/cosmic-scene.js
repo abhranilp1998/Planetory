@@ -1,3 +1,4 @@
+import { drawOrbitGuide } from "./orbit-guides.js";
 import {
   figure,
   turn,
@@ -6,7 +7,10 @@ import {
   intersections,
 } from "./orientation.js";
 import {
-  planetPose,
+  bodyPose,
+  spinYaw,
+  systemFromBody,
+  hostFromMoon,
   satelliteTracks,
   systemCamera,
   systemPose,
@@ -196,12 +200,17 @@ export class CosmicScene {
     this.zoom = this.goalZoom = 1;
     this.imageRoll = 0;
     this.guide = null;
-    this.initialPose = this.node?.system
-      ? systemPose(this.node.system)
-      : homePose(this.node?.id);
+    const node = this.node;
+    this.hostSystem = node?.starType ? objects.get(node.parent)?.system : null;
+    const family = this.hostSystem || node?.system;
+    this.systemHome = family && systemPose(family);
+    this.initialPose = this.hostSystem
+      ? bodyPose(node.id, this.systemHome, this.systemHome)
+      : this.systemHome || homePose(node?.id);
     Object.assign(this, this.initialPose);
     this.orbitStamp = 0;
     this.wheelOut = 0;
+    this.zoomIntent = null;
     this.zoomState(1);
   }
   guideTo(u, v) {
@@ -260,15 +269,33 @@ export class CosmicScene {
   set(n) {
     const old = this.node,
       point = this.points.get(n.id);
+    // In a collection the label box is larger than the model within it.
+    const disk = (body, chart) =>
+      !chart
+        ? 1
+        : body.body
+          ? 0.71
+          : body.starType
+            ? 0.6
+            : smallModel(body)
+              ? 0.87
+              : 1;
     const prior = point && {
       x: point.px ?? point.x,
       y: point.py ?? point.y,
-      width: point.size ?? point.width,
+      width: (point.size ?? point.width) * disk(n, chartFor(old.id)),
     };
     const fromFocus = old && { x: this.x, y: this.y, width: this.width };
+    const leaving = old && { yaw: this.yaw, lat: this.lat, roll: this.roll };
+    const enteredByZoom = this.zoomArrival === n.id;
+    this.zoomArrival = null;
     if (old && point && !this.inspecting && !this.touring && !this.polar) {
       this.returnViews.set(old.id, {
         child: n.id,
+        // Save the target in viewport coordinates. A rotation in close-up
+        // changes its projected position when we return to the system.
+        u: prior.x / this.w,
+        v: prior.y / this.h,
         yaw: this.yaw,
         lat: this.lat,
         roll: this.roll,
@@ -324,13 +351,33 @@ export class CosmicScene {
       this.zoom = this.goalZoom = previous.zoom;
       this.zoomState(this.zoom, 6);
       this.returnViews.delete(n.id);
-    } else if (point?.pose && (n.body || n.starType || smallModel(n))) {
+    } else if (
+      point?.pose &&
+      (n.system || n.body || n.starType || smallModel(n))
+    ) {
       Object.assign(this, point.pose);
     }
+    // Close-up drags also move the parent coordinate system. Axial spin
+    // is applied only at draw time and never rotates the orbital frame.
+    if (old?.parent === n.id && !this.touring) {
+      if (n.system && (old.body || old.starType))
+        Object.assign(this, systemFromBody(old.id, leaving, this.initialPose));
+      else if (old.satellite && n.body)
+        Object.assign(this, hostFromMoon(old.id, leaving, this.moonEpoch));
+    } else if (
+      old?.body &&
+      this.hostSystem?.id === old.parent &&
+      !this.touring
+    ) {
+      const system = systemFromBody(old.id, leaving, this.systemHome);
+      Object.assign(this, bodyPose(n.id, system, this.systemHome));
+    }
+    this.moonEpoch = Date.now();
     this.orbits = null;
     this.sample = null;
     this.previews.clear();
     this.orbitScene = !!(
+      this.hostSystem ||
       n.system ||
       n.companion ||
       (n.body && n.children.some((id) => objects.get(id)?.satellite))
@@ -365,6 +412,36 @@ export class CosmicScene {
     this.stage.dataset.chart = String(!!chartFor(n.id));
     this.stage.dataset.model = String(!!n.scaleFactor);
     this.layout();
+    if (
+      previous &&
+      previous.child === old?.id &&
+      !this.touring &&
+      this.orbitScene
+    ) {
+      const child = this.points.get(old.id);
+      if (child && this.zoom > 1) {
+        this.goalX =
+          previous.u * this.w -
+          this.focus.x -
+          (child.x - this.focus.x) * this.zoom;
+        this.goalY =
+          previous.v * this.h -
+          this.focus.y -
+          (child.y - this.focus.y) * this.zoom;
+        this.constrainPan();
+        this.panX = this.goalX;
+        this.panY = this.goalY;
+      }
+    }
+    // Never shrink an already magnified moon when crossing to its own view.
+    if (enteredByZoom && prior && (n.body || n.starType || smallModel(n))) {
+      this.zoom = this.goalZoom = clamp(
+        (1.1 * prior.width) / this.focus.width,
+        1,
+        4,
+      );
+      this.zoomState(this.zoom, 6);
+    }
     this.buildPins();
     this.flight = null;
     if (animate) {
@@ -382,11 +459,13 @@ export class CosmicScene {
       const dest = {
         x: this.focus.x + this.panX + offset.x,
         y: this.focus.y + this.panY + offset.y,
-        width: (back?.width || this.focus.width) * this.zoom,
+        width:
+          (back ? back.width * disk(old, chartFor(n.id)) : this.focus.width) *
+          this.zoom,
       };
       const ratio =
         prior || back
-          ? clamp(origin.width / dest.width, 0.055, 7.5)
+          ? clamp(origin.width / dest.width, 0.012, 36)
           : out
             ? 2.3
             : old?.scaleFactor && n.scaleFactor
@@ -396,11 +475,13 @@ export class CosmicScene {
         start: performance.now(),
         duration: !old
           ? 1300
-          : old.scaleFactor && n.scaleFactor
-            ? 460
-            : this.touring
-              ? 1850
-              : 1120,
+          : enteredByZoom
+            ? 760
+            : old.scaleFactor && n.scaleFactor
+              ? 460
+              : this.touring
+                ? 1850
+                : 1120,
         origin,
         dest,
         ratio,
@@ -577,7 +658,8 @@ export class CosmicScene {
           neptune: 3.05,
         }[n.id];
         if (outer) this.focus.width = (span * 0.949) / outer;
-        this.focus.extent = span * 0.51;
+        if (this.hostSystem) this.focus.width = span * 0.34;
+        this.focus.extent = span * (this.hostSystem ? 0.46 : 0.51);
         this.updateOrbits();
       }
     } else if (n.scaleFactor) {
@@ -625,23 +707,33 @@ export class CosmicScene {
       }
       return;
     }
-    let tracks;
-    if (n.system) {
+    let tracks,
+      camera = this;
+    const family = this.hostSystem || n.system;
+    if (family) {
       if (!this.sample || now - this.sample.stamp >= 1000) {
-        this.sample = { stamp: now, tracks: sampleOrbits(n.system, now) };
+        this.sample = { stamp: now, tracks: sampleOrbits(family, now) };
       }
-      tracks = projectOrbits(n.system, this, geometry, this.sample.tracks);
-      this.points.set(n.starId, {
-        x,
-        y,
-        z: 0,
-        pose: { yaw: this.yaw, lat: this.lat, roll: this.roll },
-        width:
-          clamp(width * 0.058, 20, 44) *
-          (0.74 + 0.26 * Math.sqrt(n.system.radius || 1)),
-      });
+      // Keep the same phase, eccentricity, inclination and node, but open
+      // the inner display radius to accommodate the enlarged stellar disk.
+      if (this.hostSystem) {
+        camera = systemFromBody(n.id, this, this.systemHome);
+        geometry.inner = 0.5;
+        geometry.r = this.focus.extent;
+      }
+      tracks = projectOrbits(family, camera, geometry, this.sample.tracks);
+      if (n.system)
+        this.points.set(n.starId, {
+          x,
+          y,
+          z: 0,
+          pose: bodyPose(n.starId, this, this.initialPose),
+          width:
+            clamp(width * 0.058, 20, 44) *
+            (0.74 + 0.26 * Math.sqrt(n.system.radius || 1)),
+        });
     } else tracks = satelliteTracks(n.id, this, geometry, now);
-    this.orbits = tracks.map(({ id, x, y, depth, path, radius }) => {
+    this.orbits = tracks.map(({ id, x, y, depth, path, radius, pose }) => {
       const body = objects.get(id)?.body;
       const size = radius
         ? radius * 2
@@ -656,7 +748,7 @@ export class CosmicScene {
         y,
         z: depth,
         width: size,
-        pose: body || radius ? planetPose(id, this, this.initialPose) : null,
+        pose: pose ?? bodyPose(id, camera, this.systemHome),
       });
       return { id, ...splitOrbit(path) };
     });
@@ -734,6 +826,10 @@ export class CosmicScene {
       if (p >= 1) {
         this.flight = null;
         this.stage.classList.remove("flying");
+        // A continued wheel or pinch gesture can finish during the flight.
+        // Ease the remaining input into the new view without skipping it.
+        if (f.zoomTail && f.zoomTail !== 1)
+          this.changeZoom(f.zoomTail, undefined, undefined, false);
       }
     }
     const move = this.reduced.matches ? 0 : 1;
@@ -858,6 +954,17 @@ export class CosmicScene {
     c.globalAlpha = cam.alpha;
     const labels = [];
     let modelState = "ready";
+    const guides = this.stage.dataset.labels !== "off";
+    if (!this.orbitScene && guides && (n.body || n.satellite || n.starType))
+      drawOrbitGuide(
+        c,
+        n.id,
+        this,
+        x,
+        y,
+        this.width / 2,
+        n.satellite ? this.moonEpoch : Date.now(),
+      );
     if (this.orbitScene)
       modelState = this.drawOrbitScene(c, zoom, labels, cam.alpha);
     else {
@@ -868,7 +975,16 @@ export class CosmicScene {
       else if (n.cluster)
         modelState = this.clusters.draw(c, n, x, y, this.width, this, true);
       else if (smallModel(n))
-        modelState = drawSmall(c, n, x, y, this.width * 0.5, this, clock, true);
+        modelState = drawSmall(
+          c,
+          n,
+          x,
+          y,
+          this.width * 0.5,
+          this.surfacePose(n, this),
+          clock,
+          true,
+        );
       else if (hasVolume(n))
         this.volumes.draw(c, n, x, y, this.width, this, clock);
       else if (n.image)
@@ -980,9 +1096,18 @@ export class CosmicScene {
       pose.yaw += Math.sin(elapsed * 0.58) * 0.86;
       pose.lat += 0.24 * Math.sin(elapsed * 0.91);
     } else if (this.previewHover === obj.id) this.previewHover = null;
+    if (!chapter && (target.body || target.starType || smallModel(target)))
+      this.points.get(target.id).pose = pose;
     if (target.body) {
       const r = size * (chapter ? 0.306 : 0.355);
-      drawMiniature(c, target.body, x, y, r, pose);
+      drawMiniature(
+        c,
+        target.body,
+        x,
+        y,
+        r,
+        target.satellite ? pose : this.surfacePose(target, pose),
+      );
     } else if (target.cluster) {
       this.clusters.draw(c, target, x, y, size * 0.76, pose);
     } else if (smallModel(target)) {
@@ -1136,28 +1261,22 @@ export class CosmicScene {
       }
       c.restore();
     }
-    if (!this.star?.draw(c, n, x, y, r, t, this.yaw, this.lat))
-      drawStellarMini(
-        c,
-        n,
-        x,
-        y,
-        r,
-        { yaw: this.yaw, lat: this.lat, roll: 0 },
-        t,
-      );
+    const { yaw } = this.surfacePose(n, this);
+    if (!this.star?.draw(c, n, x, y, r, t, yaw, this.lat))
+      drawStellarMini(c, n, x, y, r, { yaw, lat: this.lat, roll: 0 }, t);
     c.restore();
     if (dusty) this.debris(c, n, x, y, r, true);
   }
+  surfacePose(node, pose) {
+    // A satellite track already includes tidal orientation at entry.
+    const epoch = node.satellite ? this.moonEpoch : this.rotationEpoch;
+    if (this.reduced.matches) return pose;
+    const elapsed = Date.now() - epoch;
+    const delta = spinYaw(node.id, elapsed);
+    return { yaw: pose.yaw + delta, lat: pose.lat, roll: pose.roll };
+  }
   renderPlanet(c, alpha) {
     if (this.globes) {
-      const period = this.node.satellite
-        ? this.node.period * 24
-        : this.node.body.rotationHours;
-      const spin =
-        period && !this.reduced.matches
-          ? (TAU * (Date.now() - this.rotationEpoch)) / (period * 3600000)
-          : 0;
       this.globes.start(this.w, this.h, this.dpr);
       return this.globes.render(
         c,
@@ -1165,7 +1284,7 @@ export class CosmicScene {
         this.x,
         this.y,
         this.width / 2,
-        this.yaw + spin,
+        this.surfacePose(this.node, this).yaw,
         this.lat,
         alpha,
         this.roll,
@@ -1191,6 +1310,8 @@ export class CosmicScene {
           0.4 * Math.sin(elapsed * 0.91),
         ),
       );
+    const point = this.points.get(system.id);
+    if (point) point.pose = sample.pose;
     paintOrbits(c, sample, x, y, size, size, t);
   }
 
@@ -1235,6 +1356,19 @@ export class CosmicScene {
     }
     const center = n.system ? this.points.get(n.starId) : null;
     const r = center ? center.width * zoom * 0.5 : width * 0.5;
+    const guides = this.stage.dataset.labels !== "off";
+    if (guides)
+      drawOrbitGuide(
+        c,
+        center ? n.starId : n.id,
+        center?.pose || this,
+        x,
+        y,
+        r,
+        Date.now(),
+        !center,
+        !center,
+      );
     const ordered = [...this.points].sort((a, b) => a[1].z - b[1].z);
     for (const [id, p] of ordered) {
       p.px = x + (p.x - focus.x) * zoom;
@@ -1256,7 +1390,27 @@ export class CosmicScene {
     const drawSide = (ctx, front) => {
       for (const [id, p] of ordered) {
         if (p === center || p.z >= 0 !== front) continue;
+        const margin = p.drawRadius * Math.max(2.5, figure(id).outer);
+        if (
+          p.px < -margin ||
+          p.py < -margin ||
+          p.px > this.w + margin ||
+          p.py > this.h + margin
+        )
+          continue;
         const obj = objects.get(id);
+        if (guides && p.pose)
+          drawOrbitGuide(
+            ctx,
+            id,
+            p.pose,
+            p.px,
+            p.py,
+            p.drawRadius,
+            Date.now(),
+            false,
+            false,
+          );
         if (n.companion) {
           glow(ctx, p.px, p.py, p.size * 1.8, obj.color, 0.78, 0.29);
           drawStellarMini(ctx, obj, p.px, p.py, p.drawRadius, this, this.clock);
@@ -1277,7 +1431,7 @@ export class CosmicScene {
             p.px,
             p.py,
             p.drawRadius,
-            p.pose || this,
+            obj.satellite ? p.pose : this.surfacePose(obj, p.pose),
           );
       }
     };
@@ -1285,7 +1439,16 @@ export class CosmicScene {
     let state = "ready";
     if (n.body) state = this.renderPlanet(c, alpha);
     else if (n.starType) this.drawStar(c, n, x, y, r, this.clock);
-    else drawStellarMini(c, objects.get(n.starId), x, y, r, this, this.clock);
+    else
+      drawStellarMini(
+        c,
+        objects.get(n.starId),
+        x,
+        y,
+        r,
+        this.surfacePose(objects.get(n.starId), center.pose),
+        this.clock,
+      );
     this.drawPaths(fore, zoom, "front");
     drawSide(fore, true);
     if (this.overlay) fore.globalAlpha = 1;
@@ -1602,8 +1765,33 @@ export class CosmicScene {
     this.goalX = clamp(this.goalX, ...bound(this.w, fit.x));
     this.goalY = clamp(this.goalY, ...bound(this.h, fit.y));
   }
-  changeZoom(factor, px, py, cross = true, to, angle = 0) {
-    if ((this.flight && cross) || !this.node || !(factor > 0)) return;
+  // Use rendered geometry, not the nearest catalog name. Never send a
+  // wheel gesture over empty space or a conjunction to an arbitrary body.
+  zoomTarget(from, pin) {
+    if (this.inspecting || this.polar || this.touring) return;
+    if (pin && this.points.has(pin)) return pin;
+    if (this.orbitScene) {
+      const hits = nearbyOrbiters(this.points, from.x, from.y, 14);
+      if (hits.length === 1) return hits[0];
+    } else if (chartFor(this.node.id)) {
+      const id = this.nearest(from.x, from.y);
+      const p = this.points.get(id);
+      if (
+        p &&
+        Math.hypot(p.px - from.x, p.py - from.y) <= Math.max(14, p.size * 0.38)
+      )
+        return id;
+    }
+  }
+  changeZoom(factor, px, py, cross = true, to, angle = 0, pin) {
+    if (!this.node || !(factor > 0) || this.zoomArrival) return;
+    if (this.flight && cross) {
+      // Keep a small tail of the same gesture for the destination. A single
+      // flick must not skip right through the planet into one of its moons.
+      const f = this.flight;
+      f.zoomTail = clamp((f.zoomTail || 1) * factor, 0.5, 1.7);
+      return;
+    }
     this.guide = null;
     const focus = this.inspecting
       ? { x: this.w / 2, y: this.h / 2 }
@@ -1611,8 +1799,45 @@ export class CosmicScene {
     const from = { x: px ?? focus.x, y: py ?? focus.y };
     const before = this.goalZoom;
     const limit = 6;
-    this.goalZoom = clamp(before * factor, 1, limit);
-    this.zoomState(this.goalZoom, limit);
+    const next = clamp(before * factor, 1, limit);
+    if (cross && factor > 1) {
+      const now = performance.now();
+      const lock = this.zoomIntent;
+      // A callout can be many pixels from its disk. Follow the same point
+      // as the callout moves away, until the pointer moves to a new place.
+      const held =
+        lock &&
+        now - lock.time < 600 &&
+        Math.hypot(from.x - lock.x, from.y - lock.y) < 12;
+      const id = this.zoomTarget(from, held ? lock.id : pin);
+      const point = this.points.get(id);
+      if (point && Number.isFinite(point.px)) {
+        this.zoomIntent = { id, ...from, time: now };
+        // Snap near misses to the disk, while preserving a precise point
+        // on the surface during an anchored zoom or a two-finger twist.
+        if (
+          !to &&
+          !pin &&
+          !held &&
+          Math.hypot(from.x - point.px, from.y - point.py) >
+            (point.drawRadius ?? point.size / 2)
+        ) {
+          from.x = point.px;
+          from.y = point.py;
+        }
+        if (before < 1.8 && next >= 1.8) this.prepare(objects.get(id), true);
+        // Small targets need more magnification than large host stars.
+        // Cross on sustained intent, before the previous hard 6× stop.
+        const threshold = clamp(90 / point.width, 2.35, 4.2);
+        if (before > 1 && next >= threshold) {
+          this.zoomArrival = id;
+          this.travel(1, id);
+          return;
+        }
+      } else this.zoomIntent = null;
+    } else this.zoomIntent = null;
+    this.goalZoom = next;
+    this.zoomState(next, limit);
     const turnBy =
       (this.rotatable || this.node.image) && !this.inspecting ? angle : 0;
     const p = anchorPan(
@@ -1635,19 +1860,18 @@ export class CosmicScene {
       this.panY = this.goalY;
       this.zoom = this.goalZoom;
     }
-    // Enter a destination only on activation. A wheel notch over a densely
-    // labelled region should magnify it, never jump to a different object.
     if (
       cross &&
       factor < 1 &&
-      before <= 1 &&
+      next === 1 &&
       !this.inspecting &&
       !this.polar &&
       this.node.parent
     ) {
       const now = performance.now();
       this.wheelOut =
-        (now - this.lastWheel < 270 ? this.wheelOut : 0) - Math.log(factor);
+        (now - this.lastWheel < 270 ? this.wheelOut : 0) -
+        Math.log(before * factor);
       this.lastWheel = now;
       if (this.wheelOut > 0.22) {
         this.wheelOut = 0;
@@ -1677,15 +1901,21 @@ export class CosmicScene {
     stage.addEventListener(
       "wheel",
       (e) => {
-        if (onUI(e)) return;
+        const pin = e.target.closest(".map-pin");
+        if (!pin && onUI(e)) return;
         e.preventDefault();
-        if (this.flight) return;
         this.interrupt();
         const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.h : 1;
         this.changeZoom(
           Math.exp(-clamp(e.deltaY * unit, -250, 250) * 0.0022),
           e.clientX,
           e.clientY,
+          true,
+          undefined,
+          0,
+          e.target.closest(".pin-label, .pin-quick")
+            ? pin?.dataset.id
+            : undefined,
         );
       },
       { passive: false },
@@ -1744,7 +1974,7 @@ export class CosmicScene {
             after.span / before.span,
             before.x,
             before.y,
-            false,
+            true,
             after,
             Math.atan2(Math.sin(twist), Math.cos(twist)),
           );
@@ -1754,6 +1984,7 @@ export class CosmicScene {
       if (!dragged && Math.hypot(next.x - start.x, next.y - start.y) < 5)
         return;
       if (!dragged) stage.setPointerCapture(e.pointerId);
+      this.zoomIntent = null;
       fingers.set(e.pointerId, next);
       this.dragging = dragged = true;
       const dx = next.x - prev.x,

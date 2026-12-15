@@ -86,6 +86,8 @@
   html:has(.descent-page) { scroll-padding-top: 0; }
 }
 
+#kolkata-tour { font-size:13px; color:var(--atlas-gold); display:inline-flex; align-items:center; min-height:44px; text-decoration:none; }
+#kolkata-tour[hidden] { display:none; }
 .descent-location { margin-top: 12px; }
 .descent-location summary { min-height: 22px; }
 .descent-location summary:hover, .descent-stops button:hover { color: var(--atlas-gold); }

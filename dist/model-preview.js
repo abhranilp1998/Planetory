@@ -4,7 +4,7 @@
 import { objects } from "./cosmic-objects.js";
 import { systemArt, hostStyle } from "./identities.js";
 import { homePose, turn, figure } from "./orientation.js";
-import { planetPose, systemPose } from "./orbit-camera.js";
+import { bodyPose, systemPose } from "./orbit-camera.js";
 import { drawMiniature, readyPlanetPreview } from "./globes.js";
 import { drawSmall, prepareSmall, smallModel } from "./model-view.js";
 import { drawStellarMini } from "./stellar-disc.js";
@@ -55,7 +55,7 @@ export function paintOrbits(ctx, sample, x, y, width, height, t = 0) {
         x,
         y,
         bound(scale * (0.046 + 0.026 * Math.sqrt(style.radius)), 3, 22),
-        pose,
+        bodyPose(host.id, pose, initial),
         t,
       );
       continue;
@@ -71,7 +71,7 @@ export function paintOrbits(ctx, sample, x, y, width, height, t = 0) {
         1.35,
         10,
       ),
-      planetPose(p.id, pose, initial),
+      bodyPose(p.id, pose, initial),
     );
   }
   ctx.restore();
