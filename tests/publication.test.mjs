@@ -21,7 +21,7 @@ function* files(dir) {
 test("Pages receives only site files, with no hidden paths or links", () => {
   const html = [];
   for (const path of files(root)) {
-    if (["assets/kolkata/7136.pbf", "assets/kolkata/7137.pbf", "assets/kolkata/elevation.png", "assets/kolkata/heights.png"].includes(relative(root, path))) continue;
+    if (["assets/kolkata/12212.pbf", "assets/kolkata/12213.pbf", "assets/kolkata/3052.png", "assets/kolkata/7136.pbf", "assets/kolkata/7137.pbf", "assets/kolkata/elevation.png", "assets/kolkata/heights.png"].includes(relative(root, path))) continue;
     assert.match(path, /\.(?:css|html|js|jpg|svg|txt|webp|woff2)$/);
     if (path.endsWith(".html")) html.push(relative(root, path));
   }

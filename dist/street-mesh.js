@@ -1,4 +1,5 @@
 import { viewExtent } from "./flight-map.js?v=39";
+import { buildLandmark, bowFront, garden } from "./kolkata-mesh.js";
 import { earcut } from "./vendor/street-codecs.js";
 
 // Triangles use east, elevation, south, then material coordinates,
@@ -26,13 +27,14 @@ export function streetMesh(city) {
     emit(c);
     emit(d);
   }
+  const sunSide = city.focus ? -1 : 1;
   const h = elevation(site.x, site.z);
   const y = (x, z) => elevation(x, z) - h;
   const ground = (x, z) => {
     // Orient the ambient and directional shading to the elevation grid.
     const dx = (y(x + 12, z) - y(x - 12, z)) / 24,
       dz = (y(x, z + 12) - y(x, z - 12)) / 24;
-    const light = Math.max(0, (0.84 - 0.48 * dx - 0.56 * dz) / Math.hypot(1, dx, dz));
+    const light = Math.max(0, (0.84 - sunSide*(0.48 * dx + 0.56 * dz)) / Math.hypot(1, dx, dz));
     return [x, y(x, z), z, x, z, 0, Math.min(1, light), 0];
   };
   // More samples near the eye keep the road at the local ground elevation.
@@ -57,7 +59,11 @@ export function streetMesh(city) {
     previous = line;
   }
   const firstWall = used / 8;
-  for (const { rings, h: height, base, key, source } of city.blocks) {
+  for (const { rings, h: height, base, key, source, landmark } of city.blocks) {
+    if (landmark) {
+      buildLandmark(emit, landmark, y(landmark.x,landmark.z),sunSide);
+      continue;
+    }
     const points = rings.flat(),
       holes = [];
     let size = 0;
@@ -89,7 +95,7 @@ export function streetMesh(city) {
         if (len < 0.01) continue;
         const nx = dz / len,
           nz = -dx / len;
-        const light = Math.max(0, nx * 0.65 + nz * 0.76);
+        const light = Math.max(0, sunSide*(nx * 0.65 + nz * 0.76));
         const cols = Math.max(1, Math.round(len / (2.65 + key * 0.56)));
         const levels = Math.max(1, Math.round((top - base) / 3.28));
         function strip(low, high, inset = 0, overhang = 0, type = 1) {
@@ -109,14 +115,17 @@ export function streetMesh(city) {
             D = vertex(a, 0, high, overhang);
           quad(A, B, C, D);
         }
-        strip(base ? floor : Math.min(y(...a), y(...b), floor) - 1, roof);
+        strip(base ? floor : Math.min(y(...a), y(...b), floor) - 1, roof, 0, 0, city.bowbazar && near ? 8 : 1);
+        if(city.bowbazar && !base && len>2.4 && Math.hypot((a[0]+b[0])/2-site.x,(a[1]+b[1])/2-site.z)<64){
+          bowFront(emit,a,b,len,floor,roof,levels,cols,code);
+        }
         if (near) {
           for (let k = 1; k <= levels; k++) {
             const v = floor + ((roof - floor) * k) / levels;
             const balcony = k < levels && key > 0.32 && key < 0.75 && len > 4;
             const d = k === levels ? 0.32 : balcony ? 0.87 : 0.15;
             if (balcony) strip(v - 0.07, v + 0.84, d, d, 5);
-            if (k === 1 && len > 3 && !base && key < 0.52) {
+            if (!city.bowbazar && k === 1 && len > 3 && !base && key < 0.52) {
               // Canvas canopy with a deep valance over the street frontage.
               strip(v - 0.87, v - 0.48, 1.1, 0, 6);
               strip(v - 1.05, v - 0.87, 1.1, 1.1, 6);
@@ -128,6 +137,7 @@ export function streetMesh(city) {
         }
       }
   }
+  if(city.focus) garden(emit,city,y);
   return { vertices: buffer.subarray(0, used), firstWall };
 }
 
@@ -188,14 +198,15 @@ const ease = (value) => {
 export function streetPose(site, height, aspect, turn = 0, pitch = 0) {
   const approach = ease(Math.log(800 / height) / Math.log(800 / 24));
   const settle = ease(Math.log(155 / height) / Math.log(155 / 2));
-  const yaw = site.yaw * approach + turn;
-  const tilt = 1.07 * approach + 0.62 * settle + pitch;
+  const focus=site.landmark;
+  const yaw = site.yaw * (focus ? ease(approach*2) : approach) + turn;
+  const tilt = (focus ? (Math.PI/2 + Math.atan2(focus.aim-height,focus.distance))*ease(approach*2) : 1.07 * approach + 0.62 * settle) + pitch;
   const east = [Math.cos(yaw), 0, Math.sin(yaw)];
   const forward = [Math.sin(yaw), 0, -Math.cos(yaw)];
   const up = forward.map((v, i) => (i === 1 ? Math.sin(tilt) : v * Math.cos(tilt)));
   const look = forward.map((v, i) => (i === 1 ? -Math.cos(tilt) : v * Math.sin(tilt)));
   const [, globe] = viewExtent(aspect, height / 1000);
-  const street = 0.74 / Math.max(0.86, aspect * 0.69);
+  const street = focus ? Math.max(.41, Math.min(1.82, focus.width*.89/focus.distance/aspect)) : 0.74 / Math.max(0.86, aspect * 0.69);
   const scalar = globe + (street - globe) * approach;
   return {
     eye: [site.x * approach, height, site.z * approach],

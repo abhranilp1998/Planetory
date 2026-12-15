@@ -40,3 +40,49 @@ The atlas crops and reprojects a 1.68 km square onto a local Mercator grid.
 The 4 m cells are aggregated from building height and presence model outputs.
 Footprint estimates are medians of eligible cells inside the outer ring and
 outside courtyards. The data are model predictions, not surveyed heights.
+
+Kolkata architecture tour
+Additional original OpenFreeMap tiles under the same ODbL terms above
+12212.pbf  https://tiles.openfreemap.org/planet/20261122_124456_pt/14/12212/7138.pbf
+12213.pbf  https://tiles.openfreemap.org/planet/20261122_124456_pt/14/12213/7138.pbf
+Mapzen terrain (USGS SRTM and GMTED2010)
+3052.png  https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/3052/1784.png
+
+Building locations, orientations and eight tree positions derived from
+© OpenStreetMap contributors, ODbL 1.0. Extracts used for reference
+https://api.openstreetmap.org/api/0.6/map.json?bbox=88.339,22.541,88.350,22.549
+https://api.openstreetmap.org/api/0.6/map.json?bbox=88.354,22.565,88.366,22.575
+Trees (nodes) 7829433217, 7829443446–7829443450, 13755190859, 13755190876.
+Other planting, tree heights and canopies are decorative. The model
+levels the coarse terrain beneath the three buildings and blends the
+correction into the surrounding terrain over 18 m.
+
+Victoria Memorial (approx. 103 × 69 m, model height 56 m)
+https://www.openstreetmap.org/way/36165294
+https://en.wikipedia.org/wiki/Victoria_Memorial,_Kolkata
+https://commons.wikimedia.org/wiki/File:Victoria_Memorial_situated_in_Kolkata.jpg
+https://commons.wikimedia.org/wiki/File:Victoria_Memorial_Hall,_Kolkata.jpg
+
+St Paul’s Cathedral (current tower modelled at an estimated 39 m)
+https://www.openstreetmap.org/way/112025097
+https://en.wikipedia.org/wiki/St._Paul%27s_Cathedral,_Kolkata
+https://commons.wikimedia.org/wiki/File:St_Paul%27s_Cathedral.jpg
+https://commons.wikimedia.org/wiki/File:St._Paul%27s_Cathedral_in_Kolkata.jpg
+
+M. P. Birla Planetarium (exterior height estimated at 21.7 m,
+23 m is the diameter of the interior projection dome)
+https://www.openstreetmap.org/way/112025100
+https://mpbirlaplanetarium.org/
+https://mpbirlaplanetarium.org/about-us/
+https://commons.wikimedia.org/wiki/File:Birla_Planetarium,_Kolkata.jpg
+https://commons.wikimedia.org/wiki/File:M.P._Birla_Planetarium,_Kolkata.jpg
+
+Bowbazar street references
+https://commons.wikimedia.org/wiki/File:Kolkata_Bowbazar_3.jpg
+https://commons.wikimedia.org/wiki/File:Bowbazar_Shiv_Mandir_in_College_St,_Kolkata.jpg
+
+Original procedural reconstructions by Orbital Atlas. The photos were
+consulted as visual references only. No photo pixels are included. Roof
+profiles, architectural details, colours and lettering are interpretations.
+Bowbazar shop signs illustrate business categories. They do not identify
+the actual tenants of individual buildings.

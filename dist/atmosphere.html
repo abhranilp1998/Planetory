@@ -8,7 +8,7 @@
     <title>Earth’s atmosphere · Orbital Atlas</title>
     <link rel="icon" href="./assets/mark.svg" />
     <link rel="stylesheet" href="./atlas-ui.css?v=atlas-34" />
-    <link rel="stylesheet" href="./atmosphere.css?v=atlas-42" />
+    <link rel="stylesheet" href="./atmosphere.css?v=atlas-44" />
   </head>
   <body class="atlas-page descent-page">
     <header class="atlas-mast">
@@ -91,7 +91,7 @@
           <div role="status" id="place-status"></div>
           <div id="place-results"></div>
           <p id="why-location">Use your location once to centre the flight, or enter coordinates below.</p>
-          <p id="map-privacy">EOX receives satellite tile requests. Outside the Kolkata sample, OpenFreeMap and AWS also receive tile requests for streets and terrain. These reveal your approximate area and IP address.</p>
+          <p id="map-privacy">EOX receives satellite tile requests. Outside the Kolkata presets, OpenFreeMap and AWS also receive tile requests for streets and terrain. These reveal your approximate area and IP address.</p>
           <div class="descent-location-controls">
             <button class="atlas-button" id="use-location" aria-describedby="why-location map-privacy">Use my location</button>
             <button class="atlas-button" id="reset-location">Kolkata</button>
@@ -103,6 +103,11 @@
           </form>
           <p id="target-status" role="status"></p>
         </details>
+        <div id="kolkata-guide" hidden>
+          <label for="kolkata-stop">Kolkata · Architecture</label>
+          <select id="kolkata-stop"></select>
+          <a id="kolkata-source" target="_blank" rel="noopener noreferrer">Reference ↗</a>
+        </div>
         <div class="descent-body">
           <nav class="descent-stops" aria-label="Atmosphere layers"></nav>
           <div class="descent-article" id="descent-facts" aria-live="polite" aria-atomic="true">
@@ -124,14 +129,14 @@
           <p id="terrain-detail"></p>
           <p id="height-detail"></p>
           <label id="show-sources"><input id="height-sources" type="checkbox"/> Colour buildings by height source</label>
-          <p id="height-key" hidden><span>Map</span> · <span>Satellite estimate</span> · <span>5 m fallback</span></p>
+          <p id="height-key" hidden><span>Map</span> · <span>Satellite estimate</span> · <span>5 m fallback</span><span id="landmark-key" hidden> · Landmark model</span></p>
           <p id="research-detail" hidden>Height estimates use <a href="https://sites.research.google/gr/open-buildings/temporal/">Google Research Open Buildings 2.5D</a>, 2023 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Derived from modified Copernicus Sentinel-2 data.</p>
           <button class="atlas-button" id="panorama" aria-describedby="panorama-note">Open Google Street View ↗</button>
           <p id="panorama-note" hidden>Opens a new tab and sends the landing coordinates and direction to Google. The nearest panorama may differ or be unavailable.</p>
         </details>
         <details class="descent-sources">
           <summary>Sources & model</summary>
-          <p>Elevation boundaries are indicative. Height varies with latitude, season, and solar activity. Layer view exaggerates spacing. Daylight and clouds illustrate the view. During descent, archived satellite images are reprojected onto the globe. The last two stops use a local 3D model. Its elevation grid is smoothed and may include trees or rooftops. The camera aims for an open road within 110 m, or stays at the target where possible. Street names, building outlines and height fields come from map tiles. Most map heights are for rendering and may be estimates. For the central Kolkata area, satellite estimates replace generic heights where enough pixels fall inside a footprint. Remaining unknowns use 5 m. Street detail is limited to about 85° north and south, and coverage varies by location. Colours, windows, road widths and markings are illustrative. This is neither live imagery nor a navigation aid.</p>
+          <p>Elevation boundaries are indicative. Height varies with latitude, season, and solar activity. Layer view exaggerates spacing. Daylight and clouds illustrate the view. During descent, archived satellite images are reprojected onto the globe. The last two stops use a local 3D model. Its elevation grid is smoothed and may include trees or rooftops. The camera aims for an open road within 110 m, or stays at the target where possible. Street names, building outlines and height fields come from map tiles. Most map heights are for rendering and may be estimates. For the central Kolkata area, satellite estimates replace generic heights where enough pixels fall inside a footprint. Remaining unknowns use 5 m. Street detail is limited to about 85° north and south, and coverage varies by location. Kolkata landmarks use mapped footprints and architectural references. Towers, ornament, windows, road widths and markings are illustrative. Bowbazar colours and shopfronts are neighbourhood interpretations. This is neither live imagery nor a navigation aid.</p>
           <p><a href="./assets/kolkata/credits.txt">Terrain, map sources and data licences</a> · <a href="./vendor/street-licenses.txt">Geometry libraries</a></p>
           <ul id="atmosphere-sources"></ul>
           <a href="./assets/textures/credits.html">Globe imagery credits</a>
@@ -158,6 +163,6 @@
       </div>
     </dialog>
     <script type="module" src="./atlas-directory.js?v=atlas-32"></script>
-    <script type="module" src="./atmosphere.js?v=atlas-43"></script>
+    <script type="module" src="./atmosphere.js?v=atlas-44"></script>
   </body>
 </html>

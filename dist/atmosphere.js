@@ -1,3 +1,4 @@
+import { kolkata, presetAt } from "./kolkata.js";
 import { surfaceControls } from "./surface.js?v=43";
 import { installSearch, panorama } from "./flight-places.js";
 import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
@@ -9,15 +10,16 @@ const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = $("descent-canvas");
 const scene = canvas.parentElement;
 const article = $("descent-facts");
-const sample = [22.57, 88.36];
+const sample = kolkata[0].point;
+const start = kolkata.find(p=>p.model===new URL(location.href).searchParams.get("kolkata"));
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const format = (value) => number.format(value) + " km";
 const altitudeOf = (index) => flight[index].altitude;
 const layerAt = () => Math.max(0, flight.findIndex(({ id }) => "#" + id === location.hash));
 let index = layerAt();
 let shells = false, ions = false;
-let [latitude, longitude] = sample;
-let target = sample;
+let target = start?.point ?? sample;
+let [latitude, longitude] = target;
 let orbit = 0;
 let altitude = altitudeOf(index);
 let frame = 0;
@@ -78,15 +80,32 @@ $("height-sources").onchange=()=>{
   draw(performance.now());
 };
 $("panorama").onclick=()=>{
-  if (onStreet()) window.open(panorama(target,city.site,heading,1.69-Math.PI/2+pitch),"_blank","noopener,noreferrer");
+  if (onStreet()) window.open(panorama(target,city.site,heading,streetPitch()),"_blank","noopener,noreferrer");
 };
-function describeScene({polygons,spacing,elevation,map,research,default:unknown}) {
+const tour = $("kolkata-stop");
+tour.add(new Option("Visit a landmark…", ""));
+for (const [i,place] of kolkata.entries()) tour.add(new Option(place.name,String(i)));
+tour.onchange = () => {
+  if (!tour.value) return;
+  const place=kolkata[Number(tour.value)];
+  aim(place.point,place.name,undefined,true);
+};
+function describeScene({polygons,spacing,elevation,map,research,default:unknown,landmark}) {
+  $("landmark-key").hidden=!landmark;
   $("terrain-detail").textContent="Mapzen terrain · "+spacing+" m grid spacing · "+elevation+" m approximate elevation at landing.";
   $("height-detail").textContent=polygons
-    ? number.format(polygons)+" building polygons · "+[map && number.format(map)+" map heights",research && number.format(research)+" satellite estimates",unknown && number.format(unknown)+" nominal heights (5 m)"].filter(Boolean).join(" · ")
+    ? number.format(polygons)+" building polygons · "+[landmark && landmark+" landmark models",map && number.format(map)+" map heights",research && number.format(research)+" satellite estimates",unknown && number.format(unknown)+" nominal heights (5 m)"].filter(Boolean).join(" · ")
     : "No mapped buildings here. This may reflect incomplete coverage.";
   $("show-sources").hidden=!polygons;
   $("research-detail").hidden=$("height-credit").hidden=!research;
+}
+function landmarkRange() {
+  const {x,z} = surface.position ?? city.site;
+  return Math.round(Math.hypot(city.focus.x-x, city.focus.z-z))+" m to building centre";
+}
+function streetPitch(){
+  const focus=city?.site.landmark;
+  return (focus ? Math.atan2(focus.aim-1.7,focus.distance) : 1.69-Math.PI/2)+pitch;
 }
 function resetDirection() { turn=pitch=0; }
 compass.onclick=()=>{ resetDirection(); draw(performance.now()); };
@@ -106,7 +125,7 @@ async function prepareCity(controller) {
   const deadline=setTimeout(()=>controller.abort(),15000);
   try {
     const [{loadCity,sceneSummary,walker},{cityRenderer}] = await Promise.all([
-      import("./street-data.js"), import("./street-render.js")
+      import("./street-data.js?v=44"), import("./street-render.js?v=44")
     ]);
     const data=await loadCity(target,controller.signal);
     if(controller.signal.aborted || controller!==request) return;
@@ -210,12 +229,16 @@ function draw(time) {
     groundCanvas.style.opacity=String(visibility);
     const yaw=stage.draw(camera*1000,turn,pitch,photo,target[0],$("height-sources").checked,surface.position);
     heading=yaw;
+    if (city.focus && onStreet() && flight[index].id==="surface") {
+      const range=landmarkRange();
+      if ($("layer-range").textContent!==range) $("layer-range").textContent=range;
+    }
     const degrees=(Math.round(yaw*180/Math.PI)%360+360)%360;
     compass.querySelector("svg").style.transform="rotate("+(-degrees)+"deg)";
     compass.querySelector("span").textContent=["N","NE","E","SE","S","SW","W","NW"][Math.round(degrees/45)%8]+" "+degrees+"°";
   }
   surface.update(onStreet() && local && destination>=flight.length-2 ? {
-    target, heading, pitch:1.69-Math.PI/2+pitch, street:flight[index].id==="surface",
+    target, heading, pitch:streetPitch(), street:flight[index].id==="surface",
     ground:camera<=.001701 && flight[index].id==="surface",
   } : null);
   if (visibility<1) renderer?.draw({ latitude, longitude, altitude: camera, index, shells, ions, orbit: shells ? orbit : 0,
@@ -232,6 +255,12 @@ function showReading(animate) {
   $("layer-range").textContent = here.high ? "≈ " + number.format(here.low) + "–" + format(here.high) : "Selected coordinates";
   $("layer-copy").textContent = here.copy;
   $("layer-landmark").textContent = here.landmark;
+  $("kolkata-guide").hidden=!isLocal();
+  const preset=presetAt(target);
+  tour.value=preset ? String(kolkata.indexOf(preset)) : "";
+  tour.options[0].disabled=true;
+  $("kolkata-source").hidden=!preset;
+  if(preset)$("kolkata-source").href=preset.reference;
   if (shells && index>=flight.length-2) {
     $("layer-range").textContent="Inside the troposphere";
     $("layer-copy").textContent="Switch off 3D layer view to return to the local terrain.";
@@ -246,6 +275,13 @@ function showReading(animate) {
       if(here.id==="surface" && site.water) {
         $("layer-range").textContent="Water surface";
         $("layer-copy").textContent="The selected point is on mapped water. The camera stays here instead of moving to a nearby street.";
+      }
+      if (city.focus || preset===kolkata[0]) {
+        $("layer-tag").textContent="Kolkata · "+here.name;
+        $("layer-title").textContent=preset.name;
+        $("layer-range").textContent=here.id==="surface" ? (city.focus ? landmarkRange() : site.name) : "150 m above terrain";
+        $("layer-copy").textContent=preset.copy;
+        $("layer-landmark").textContent=preset.note;
       }
       if (!city.blocks.length) $("layer-landmark").textContent="No building footprints available here. Showing the local terrain.";
     } else {
@@ -453,14 +489,20 @@ canvas.onkeydown = (event) => {
   if (!event.repeat || (!pending && !frame)) step(event.key.endsWith("Down") ? 1 : -1);
 };
 
-function aim(pair, label, accuracy) {
+function aim(pair, label, accuracy, sharePreset = false) {
   surface.close();
   clearSearch();
   $("scene-data").open=false;
   $("height-sources").checked=false;
   $("height-key").hidden=true;
   destination = index;
-  history.replaceState(null, "", "#" + flight[index].id);
+  // Share only named public presets. Custom and device coordinates stay in memory.
+  const url=new URL(location.href);
+  const model=sharePreset && presetAt(pair)?.model;
+  if(model)url.searchParams.set("kolkata",model);
+  else url.searchParams.delete("kolkata");
+  url.hash=flight[index].id;
+  history.replaceState(null,"",url);
   request?.abort();
   overlays = [null, null];
   city=null;
@@ -513,7 +555,12 @@ $("use-location").onclick = () => {
 };
 window.addEventListener("hashchange", () => select(layerAt(), false));
 new ResizeObserver(() => { requestDetail(); refresh(); }).observe(scene);
-$("target-fix").textContent = "Kolkata · sample";
+$("target-fix").textContent = start?.name ?? "Kolkata · sample";
+if(start){
+  $("target-name").textContent=start.name+" · Kolkata";
+  $("target-lat").value=target[0];
+  $("target-lon").value=target[1];
+}
 if (isLocal()) altitude=1.2;
 showReading(false);
 refresh();

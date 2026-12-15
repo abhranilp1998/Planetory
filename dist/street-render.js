@@ -1,4 +1,4 @@
-import { streetMesh, streetPose, paving } from "./street-mesh.js";
+import { streetMesh, streetPose, paving } from "./street-mesh.js?v=44";
 
 const vertex = `
 attribute vec3 pos;
@@ -7,6 +7,7 @@ attribute vec3 style;
 uniform vec3 eye, east, up, look;
 uniform vec2 extent;
 uniform bool shade;
+uniform float sunSide;
 varying vec3 world, material, lightUV;
 varying vec2 local;
 void main(){
@@ -14,7 +15,7 @@ void main(){
   material=style;
   local=uv;
   // Project along the incoming light onto a ground-aligned shadow atlas.
-  vec2 sunPoint=pos.xz-pos.y*vec2(.91,1.06);
+  vec2 sunPoint=pos.xz-pos.y*vec2(.91,1.06)*sunSide;
   lightUV=vec3(.5+sunPoint/380.,.72-pos.y/360.);
   if(shade) {
     gl_Position=vec4(lightUV*2.-1.,1.);
@@ -31,7 +32,7 @@ const fragment = `
 precision highp float;
 varying vec3 world, material, lightUV;
 varying vec2 local;
-uniform sampler2D district, block, shadowMap, satellite;
+uniform sampler2D district, block, shadowMap, satellite, signage;
 uniform vec4 photoUV;
 uniform vec3 eye;
 uniform bool shade;
@@ -134,9 +135,51 @@ void main(){
     vec3 photo=texture2D(satellite,photoUV.xy+uv*photoUV.zw).rgb;
     c=mix(c,photo,imagery*mix(.06,.87,macro));
     facing=material.y;
+  }else if(material.x>9.5){
+    float variegation=hash(floor(world.xz*6.3+world.y*9.));
+    c=vec3(local,key)*(.73+.46*variegation);
+    if(variegation<.045)discard;
+  }else if(material.x>8.5 && (!heightSources || material.z>=6.)){
+    c=texture2D(signage,local).rgb;
+    if(heightSources)c=vec3(.82,.61,.98);
+  }else if(material.x>6.5 && material.x<7.5 && material.z>=6.){
+    // Individually modelled landmark stonework, separate from height estimates.
+    c=vec3(local,key);
+    float grain=hash(floor(world.xz*13.+world.y*23.));
+    float row=floor(world.y*2.);
+    vec2 seam=fract(vec2((world.x+world.z)*.82+row*.5,world.y*2.));
+    c*=.966+.05*grain;
+    if(c.r>.56)c*=.93+.07*smoothstep(.0,.035,min(seam.x,seam.y));
+    if(heightSources)c=vec3(.82,.61,.98);
   }else if(heightSources){
     c=material.z>3.5 ? vec3(.98,.66,.28) : material.z>1.5 ? vec3(.43,.74,1.) : vec3(.32,.91,.73);
     if(material.x>2.5) c*=.72;
+  }else if(material.x>7.5){
+    c=facade(key,dist);
+    vec2 f=fract(local);
+    float shop=hash(vec2(key,floor(local.x)));
+    float rain=hash(floor(vec2((world.x+world.z)*6.,key)));
+    c*=.93+.08*hash(floor(world.xy*12.+world.z*8.));
+    c*=1.-.24*rain*smoothstep(.39,.95,f.y);
+    if(floor(local.y)==0.){
+      if(f.y>.75 && f.y<.91 && abs(f.x-.5)<.48){
+        c=mix(vec3(.09,.24,.26),vec3(.59,.18,.09),step(.44,shop));
+        if(f.y<.77||f.y>.89)c=vec3(.86,.69,.36);
+      }
+      if(f.y<.73 && f.y>.02 && abs(f.x-.5)<.4){
+        c=shop<.36 ? vec3(.32,.36,.35)*(.8+.2*sin(f.y*148.)) :
+          mix(vec3(.09,.1,.115),vec3(.42,.29,.16),f.y*shop);
+        if(shop>=.36){
+          if(abs(f.x-.5)<.014||f.y>.69)c=vec3(.62,.48,.28);
+          if(abs(f.x-.5)>.13 && f.y<.52)c+=vec3(.46,.31,.12)*step(.83,fract(f.y*8.))*hash(floor(f*vec2(20.,8.)));
+        }
+      }
+    }else if(abs(f.x-.5)<.2&&f.y>.25&&f.y<.72&&shop<.64){
+      c=vec3(.105,.235,.196)*(.63+.37*step(.3,fract(f.y*28.)));
+      if(abs(f.x-.5)<.014)c*=.42;
+    }
+  }else if(material.x>6.5){
+    c=vec3(local,key);
   }else if(material.x<1.5){
     c=facade(key,dist);
   }else if(material.x<2.5){
@@ -158,6 +201,7 @@ void main(){
   float haze=1.-exp(-max(0.,dist-eye.y-12.)*.0031);
   haze*=1.-smoothstep(90.,750.,eye.y);
   haze=max(haze,smoothstep(390.,780.,dist)*(1.-smoothstep(160.,470.,eye.y)));
+  if(material.x>6.5 && material.z>=6.)haze*=.22;
   c=mix(c,vec3(.85,.85,.80),haze);
   gl_FragColor=vec4(c,1.);
 }`;
@@ -169,6 +213,7 @@ const skyFragment = `
 precision highp float;
 varying vec2 screen;
 uniform vec3 east,up,look;
+uniform float sunSide;
 uniform vec2 extent;
 float hash(vec2 p){return fract(sin(dot(p,vec2(27.3,79.1)))*4917.12);}
 float noise(vec2 p){
@@ -182,7 +227,7 @@ void main(){
   vec2 q=v.xz/(t+.04)*1.8;
   float cloud=.55*noise(q)+.25*noise(q*2.2)+.14*noise(q*4.5)+.06*noise(q*9.);
   color=mix(color,vec3(.97,.96,.93),smoothstep(.55,.84,cloud)*smoothstep(0.,.45,t)*.87);
-  float sun=max(dot(v,normalize(vec3(.91,1.,1.06))),0.);
+  float sun=max(dot(v,normalize(vec3(.91*sunSide,1.,1.06*sunSide))),0.);
   color+=vec3(1.,.79,.53)*(.36*pow(sun,18.)+.45*pow(sun,320.));
   gl_FragColor=vec4(color,1.);
 }`;
@@ -207,11 +252,33 @@ function shader(gl, vert, frag) {
   return {
     p,
     ...Object.fromEntries(
-      "eye east up look extent shade district block shadowMap satellite photoUV imagery texel heightSources"
+      "eye east up look extent shade district block shadowMap satellite photoUV imagery texel heightSources sunSide signage"
         .split(" ")
         .map((k) => [k, gl.getUniformLocation(p, k)]),
     ),
   };
+}
+
+// Render labels locally. Only the planetarium carries a proper building name.
+// Bowbazar uses category names instead of assigning businesses to addresses.
+function lettering() {
+  const sheet=document.createElement("canvas");
+  sheet.width=1024;sheet.height=512;
+  const ctx=sheet.getContext("2d");
+  const labels=["M. P. Birla Planetarium","জুয়েলার্স","SWEETS","বইঘর","PHARMACY","মিষ্টান্ন","OPTICALS","বস্ত্রালয়"];
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  labels.forEach((label,i)=>{
+    ctx.fillStyle=["#e3d9bf","#882615","#163f45","#2f4150"][i===0?0:1+(i%3)];
+    ctx.fillRect(0,i*64,1024,64);
+    ctx.save();
+    ctx.translate(512,i*64+32);
+    ctx.scale(i===0?1.64:2.45,1);
+    ctx.font=i===0?"bold 49px Georgia,serif":"bold 40px system-ui,sans-serif";
+    ctx.fillStyle=i===0?"#18202a":"#ffe8ae";
+    ctx.fillText(label,0,0,i===0?587:365);
+    ctx.restore();
+  });
+  return sheet;
 }
 
 export function cityRenderer(canvas) {
@@ -235,7 +302,7 @@ export function cityRenderer(canvas) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadow);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
   const textures = [];
-  for (const [i, name] of ["district", "block", "shadowMap", "satellite"].entries()) {
+  for (const [i, name] of ["district", "block", "shadowMap", "satellite", "signage"].entries()) {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.uniform1i(city[name], i);
     const tex = (textures[i] = gl.createTexture());
@@ -274,7 +341,7 @@ export function cityRenderer(canvas) {
   function upload(index, image) {
     gl.activeTexture(gl.TEXTURE0 + index);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    if (index < 2) {
+    if (index < 2 || index === 4) {
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
@@ -290,7 +357,12 @@ export function cityRenderer(canvas) {
       ground = (x, z) => data.elevation(x, z) - origin;
       const geometry = streetMesh(data);
       count = geometry.vertices.length / 8;
+      const sunSide=data.focus ? -1 : 1;
+      gl.useProgram(sky.p);
+      gl.uniform1f(sky.sunSide,sunSide);
       useMesh();
+      gl.uniform1f(city.sunSide,sunSide);
+      if(data.focus||data.bowbazar||data.blocks.some(b=>b.landmark))upload(4,lettering());
       gl.bufferData(gl.ARRAY_BUFFER, geometry.vertices, gl.STATIC_DRAW);
       upload(0, paving(data, 2200, size));
       upload(1, paving(data, 256, size));

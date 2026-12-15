@@ -2,6 +2,8 @@
 // The small sample uses the same code path as a coordinate selected by a visitor.
 import { VectorTile, Pbf, classifyRings } from "./vendor/street-codecs.js";
 
+import { presetAt, locateKolkata, frameLandmark } from "./kolkata.js";
+
 const vectors = "https://tiles.openfreemap.org";
 const heights = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 const local = ([lat, lon]) => lat === 22.57 && lon === 88.36;
@@ -227,7 +229,7 @@ export function applyHeights(city, target, pixels) {
 
 export function sceneSummary(city) {
   const counts = { map: 0, research: 0, default: 0 };
-  for (const block of city.blocks) counts[block.source]++;
+  for (const block of city.blocks) counts[block.source] = (counts[block.source] ?? 0) + 1;
   return {
     ...counts,
     polygons: city.blocks.length,
@@ -338,16 +340,17 @@ export async function loadCity(target, signal) {
   const city = dataset(target),
     center = grid(target, 14),
     terrain = grid(target, 12);
+  const bundled = presetAt(target);
   const pixels = new Map();
   const elevation = tilesFor(terrain, 1450).map(async (tile) => {
-    const url = local(target)
-      ? "./assets/kolkata/elevation.png"
+    const url = bundled
+      ? (tile.col === 3052 ? "./assets/kolkata/3052.png" : "./assets/kolkata/elevation.png")
       : heights + "/12/" + tile.col + "/" + tile.row + ".png";
     pixels.set(tile.i + "/" + tile.j, await pixelsFrom(url, signal));
   });
   async function roads() {
     let template;
-    if (!local(target)) {
+    if (!bundled) {
       const index = await get(vectors + "/planet", signal);
       const json = await index.json();
       template = json.tiles[0];
@@ -356,8 +359,8 @@ export async function loadCity(target, signal) {
     }
     await Promise.all(
       tilesFor(center, city.radius).map(async (tile) => {
-        const url = local(target)
-          ? "./assets/kolkata/" + tile.row + ".pbf"
+        const url = bundled
+          ? "./assets/kolkata/" + (local(target) ? tile.row : tile.col) + ".pbf"
           : template
               .replace("{z}", 14)
               .replace("{x}", tile.col)
@@ -381,7 +384,9 @@ export async function loadCity(target, signal) {
   if (research) applyHeights(city, target, research);
   city.spacing = terrain.size / 256;
   city.elevation = elevationGrid(terrain, pixels);
+  locateKolkata(city,target,grid);
   city.site = landingSite(city);
+  frameLandmark(city);
   if (!city.site) throw Error("No clear landing point");
   if (city.site.water) {
     // Bathymetric samples describe the bed, not the water surface.
