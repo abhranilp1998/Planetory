@@ -533,7 +533,7 @@ function asteroidDetails(body, ms, locate) {
     facts([
       ["Effective diameter", km(diameter)],
       [
-        "Rotation period",
+        "JPL rotation period",
         rotation.toLocaleString("en-US", { maximumFractionDigits: 3 }) + " h",
       ],
       ["Orbital period", Math.round(period).toLocaleString("en-US") + " days"],

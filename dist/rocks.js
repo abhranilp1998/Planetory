@@ -99,8 +99,14 @@ export function rockNote(obj) {
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
-  if (solution(key, obj))
-    return "Published DAMIT shape reconstructed from observations. Neutral shading shows the mesh. The opening angle is for inspection.";
+  const fit = solution(key, obj);
+  if (fit) {
+    const alternatives = fit[3]?.length ? " Other pole solutions exist." : "";
+    const spin = obj.rotation && Math.abs(fit[1] / obj.rotation - 1) > .01
+      ? " Model spin " + fit[1] + " h differs from the JPL catalog period." : "";
+    return "DAMIT shape reconstructed from observations. Shading and viewing angle are illustrative." +
+      alternatives + spin;
+  }
   if (Object.hasOwn(studies, key))
     return (
       "Ellipsoid using the published dimensions of " +
@@ -122,6 +128,10 @@ export function rockSources(obj) {
         label,
         damitBase + "references/view/" + id,
       ]),
+      ...(model[3] || []).map(id => [
+        "Alternative " + id, damitBase + "asteroid_models/view/" + id,
+      ]),
+      ["Ďurech et al. (2010)", "https://doi.org/10.1051/0004-6361/200912693"],
       ["DAMIT · CC BY 4.0", damitBase + "pages/about_damit"],
     ];
   return [

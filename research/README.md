@@ -8,3 +8,9 @@
 - Also checked the [NASA PDS shape directory](https://sbn.psi.edu/pds/shape-models/files/), the [JPL radar model index](https://echo.jpl.nasa.gov/asteroids/shapes/shapes.html) and NASA PDS [Thomas](https://sbn.psi.edu/pds/resource/oshape.html) and [Stooke](https://sbn.psi.edu/pds/resource/doi/stkshape_1.0.html) collections. Their Gaspra entries distinguish the Galileo flyby products from lightcurve solutions.
 
 Run `python3 scripts/asteroid_audit.py /path/to/empty-cache` from the root to recheck the cohort. The script saves raw archive responses outside the site, records SHA-256 fingerprints and refreshes the CSV. Use a fresh directory for a new retrieval. A changed SBDB record requires review before the audit will complete. The site never requests the research catalogs from a visitor's browser.
+
+## DAMIT selection
+
+[All 98 files](damit-solutions.csv) include the source URL, SHA-256 digest, pole coordinates, period, input and packed vertex counts, and whether the site displays that solution. Run `python3 scripts/damit-pack.py /path/to/cache --audit` after the audit. Each candidate must pass topology validation after quantization and welding. The site loads one file per selected object. The other solutions remain linked from the inspector.
+
+The closest JPL period breaks most ties. For Gaspra we prefer the pole near 20° ecliptic longitude, consistent with the [Galileo encounter guide](https://planetarydata.jpl.nasa.gov/img/data/individual_investigation/go_nims_encounter_guide/document/go_1104-ganimsgd.pdf). Equal ranks use the lowest model ID for reproducibility. This selection does not resolve mirror-pole ambiguity. Gaspra uses DAMIT 771, not a Galileo plate file. Aline's longer solution agrees with JPL. For Eucharis and Germania, the selected DAMIT periods differ from JPL by more than 1%. The inspector distinguishes the model period from the catalog value.

@@ -8,7 +8,8 @@ import { belt } from "../dist/small-encounters.js";
 
 const catalog = [...satellites, ...asteroids];
 const selected = catalog.filter(isRock);
-const dimensions = new Map([["gaspra", [18.2, 10.5, 8.9]]]);
+import { damitCatalog } from "../dist/damit-catalog.js";
+import { readFileSync } from "node:fs";
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 function silhouette(frame) {
   const alpha = new Uint8Array(frame.z.length);
@@ -114,24 +115,46 @@ test("Seven real shape products load locally and preserve distinct silhouettes a
   assert.equal(unique.size, names.length);
 });
 
-test("Reconstructed mission targets retain all three published proportions and disclose the approximation", () => {
-  for (const [id, axes] of dimensions) {
-    const engine = new Rocks();
-    engine.render({ id }, homePose(id), 0, 320);
-    const model = engine.cache.values().next().value;
-    const measured = axes.map((_, i) => {
-      const values = model.p.filter((_, k) => k % 3 === i);
-      return Math.max(...values) - Math.min(...values);
-    });
-    for (let i = 0; i < 3; i++) {
-      assert.ok(
-        Math.abs(measured[i] / measured[0] - axes[i] / axes[0]) < 1e-6,
-        id,
-      );
+test("New DAMIT meshes match the audited numbers, triangulations, citations and shape files", async () => {
+  const rows = readFileSync(new URL("../research/damit-solutions.csv", import.meta.url),"utf8")
+    .trim().split("\n").slice(1).map(line => line.split(","));
+  const selected = rows.filter(r => r[3] === "selected");
+  assert.equal(selected.length,64);
+  assert.equal(rows.length,98);
+  const shapes = new Set();
+  for (const [num, name, model, , hours, , , , count, url, hash] of selected) {
+    const body = belt.find(o => o.number === +num);
+    assert.equal(body.name, name);
+    const [id,spin,,alt=[]] = damitCatalog[num];
+    assert.equal(id,+model);
+    assert.equal(spin,+hours);
+    assert.deepEqual(alt, rows.filter(r=>r[0]===num&&r[3]==="alternative").map(r=>+r[2]));
+    const text=readFileSync(new URL("../dist/assets/rocks/damit-"+num+".js",import.meta.url),"utf8");
+    assert.ok(text.includes(url+" ("+hash+")"),name);
+    const engine=new Rocks();
+    assert.equal(await engine.prepare(body),"ready");
+    const pose=homePose(name.toLowerCase());
+    const before=silhouette(engine.render(body,pose,0,128));
+    const after=silhouette(engine.render(body,turn(pose,.8,-.6),0,128));
+    assert.notEqual(before,after,name);
+    const mesh=[...engine.cache.values()][0];
+    assert.equal(mesh.count,+count);
+    const edges=new Set();
+    for(let k=0;k<mesh.faces.length;k+=3){
+      for(let j=0;j<3;j++){
+        const a=mesh.faces[k+j],b=mesh.faces[k+(j+1)%3];
+        assert.notEqual(a,b,name);
+        edges.add(a*65536+b);
+      }
     }
-    assert.match(rockNote({ id }), /Ellipsoid/);
-    assert.ok(rockNote({ id }).includes(axes.join(" × ")));
+    assert.equal(edges.size,mesh.faces.length,name);
+    for(const edge of edges)assert.ok(edges.has((edge%65536)*65536+Math.floor(edge/65536)),name);
+    shapes.add(digest(mesh.p));
   }
+  assert.equal(shapes.size,selected.length);
+  assert.equal(damitCatalog[266][0],16388);
+  assert.match(rockNote({id:"gaspra"}),/DAMIT/);
+  assert.match(rockNote(belt.find(o=>o.number===241)),/differs/);
 });
 
 test("All 480 asteroids use a reachable archive mesh or a labeled size reference", async () => {
@@ -169,7 +192,7 @@ test("All 480 asteroids use a reachable archive mesh or a labeled size reference
     if ([2, 3, 16, 243, 253].includes(body.number))
       assert.notEqual(outline, silhouette(changed), body.name);
   }
-  assert.deepEqual(sources, { spacecraft: 3, damit: 390, reference: 87 });
+  assert.deepEqual(sources, { spacecraft: 3, damit: 454, reference: 23 });
   assert.ok(engine.cache.size <= 12);
 });
 
