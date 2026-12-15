@@ -1,3 +1,4 @@
+import { rasterWindow } from "./raster-window.js";
 import { atmosphereOf } from "./atmospheres.js";
 import { exoplanetView } from "./materials.js";
 import { figure } from "./orientation.js";
@@ -5,7 +6,7 @@ import { figure } from "./orientation.js";
 const TAU = 2 * Math.PI;
 const textures = new WeakMap();
 
-function bitmap(image) {
+function bitmap(image, limit = 1024) {
   if (image instanceof HTMLCanvasElement) {
     if (!textures.has(image))
       textures.set(
@@ -15,9 +16,10 @@ function bitmap(image) {
     return textures.get(image);
   }
   if (!image.complete || !image.naturalWidth) return null;
-  if (textures.has(image)) return textures.get(image);
+  if (textures.get(image)?.width >= Math.min(limit, image.naturalWidth))
+    return textures.get(image);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.min(1024, image.naturalWidth);
+  canvas.width = Math.min(limit, image.naturalWidth);
   canvas.height = Math.max(
     1,
     Math.round((canvas.width * image.naturalHeight) / image.naturalWidth),
@@ -38,12 +40,36 @@ function texel(map, u, v) {
   const col = bound(Math.floor(u * map.width), 0, map.width - 1);
   return (row * map.width + col) * 4;
 }
+// Use texture filtering instead of nearest-neighbor magnification.
+function sample(map, u, v, color) {
+  const x = u * map.width - 0.5,
+    y = bound(v * map.height - 0.5, 0, map.height - 1);
+  const col = Math.floor(x),
+    row = Math.floor(y),
+    fx = x - col,
+    fy = y - row;
+  const a = 4 * (row * map.width + (col < 0 ? map.width - 1 : col));
+  const b = a + (col < 0 || col === map.width - 1 ? 1 - map.width : 1) * 4;
+  const stride = row === map.height - 1 ? 0 : 4 * map.width;
+  for (let k = 0; k < color.length; k++) {
+    color[k] =
+      (map.data[a + k] * (1 - fx) + map.data[b + k] * fx) * (1 - fy) +
+      (map.data[a + k + stride] * (1 - fx) + map.data[b + k + stride] * fx) *
+        fy;
+  }
+}
 export class SoftwareGlobe {
   draw(context, body, geometry, maps, miniature = false) {
     const [x, y, r, lon, lat, opacity, roll = 0] = geometry;
-    const surface = bitmap(maps[0]);
+    const close = !miniature && r > 305;
+    const surface = bitmap(maps[0], close ? 3072 : 1024);
+    const detail = maps[4],
+      rgb = [0, 0, 0],
+      land = [0, 0, 0],
+      cover = [0],
+      lights = [0, 0, 0];
     if (!surface) return false;
-    const clouds = maps[1] && bitmap(maps[1]),
+    const clouds = maps[1] && bitmap(maps[1], close ? 2048 : 1024),
       night = maps[2] && bitmap(maps[2]),
       ring = maps[3] && bitmap(maps[3]);
     const thermal = body.letter && !!exoplanetView(body).source;
@@ -51,16 +77,54 @@ export class SoftwareGlobe {
       { outer, inner, q } = figure(body.id);
     const air = atmosphereOf(body.id);
     const density = air?.strength ?? 0;
-    const scatter = isEarth ? [41,99,194] : air?.rgb;
-    const falloff = density && Math.min(air.falloff, Math.max(26, r*.66));
+    const scatter = isEarth ? [41, 99, 194] : air?.rgb;
+    const falloff = density && Math.min(air.falloff, Math.max(26, r * 0.66));
     const extent = outer ? outer + 0.03 : density ? 1.075 : 1.02;
     const size = miniature
       ? Math.min(360, Math.max(16, Math.ceil(r * extent * 0.38) * 8))
       : Math.min(600, Math.max(160, Math.ceil((r * extent) / 16) * 32));
-    const quantize = miniature ? Math.max(16, Math.min(200, size * 0.55)) : 240;
+    // Reproject a smaller window during a gesture, then refine at rest.
+    let crop = null;
+    if (close) {
+      const now = performance.now(),
+        last = this.pose;
+      if (
+        last &&
+        (Math.abs(r - last.r) + Math.abs(x - last.x) + Math.abs(y - last.y) >
+          1 ||
+          r *
+            (Math.abs(lon - last.lon) +
+              Math.abs(lat - last.lat) +
+              Math.abs(roll - last.roll)) >
+            2)
+      )
+        this.movingUntil = now + 150;
+      this.pose = { x, y, r, lon, lat, roll };
+      crop = rasterWindow(
+        context,
+        x,
+        y,
+        r * extent,
+        r * extent,
+        now < this.movingUntil ? 220000 : 1000000,
+        1.5,
+      );
+    }
+    if (close && !crop) return true;
+    const width = crop?.width ?? size,
+      height = crop?.height ?? size;
+    const quantize = miniature
+      ? Math.max(16, Math.min(200, size * 0.55))
+      : Math.max(240, r * 1.4);
     const key = [
       body.id,
       size,
+      width,
+      height,
+      crop &&
+        [crop.u, crop.v, crop.du, crop.dv].map((v) => Math.round(v * r * 3)),
+      detail?.revision,
+      Math.round((detail?.strength ?? 0) * 100),
       Math.round(lon * quantize),
       Math.round(lat * quantize),
       Math.round(roll * quantize),
@@ -72,9 +136,10 @@ export class SoftwareGlobe {
       this.lastSurface = surface;
       this.key = key;
       this.canvas ||= document.createElement("canvas");
-      this.canvas.width = this.canvas.height = size;
+      if (this.canvas.width !== width) this.canvas.width = width;
+      if (this.canvas.height !== height) this.canvas.height = height;
       const target = this.canvas.getContext("2d"),
-        out = target.createImageData(size, size);
+        out = target.createImageData(width, height);
       const data = out.data,
         sinLat = Math.sin(lat),
         cosLat = Math.cos(lat),
@@ -87,11 +152,15 @@ export class SoftwareGlobe {
         ly = 0.57 / 0.978,
         lz = 0.41 / 0.978,
         incidence = cosLat * (ly * cosRing - lx * sinRing) + sinLat * lz;
-      for (let j = 0; j < size; j++) {
-        const py = (1 - ((j + 0.5) * 2) / size) * extent;
-        for (let i = 0; i < size; i++) {
-          const px = (((i + 0.5) * 2) / size - 1) * extent,
-            dst = (j * size + i) * 4;
+      const u0 = crop?.u ?? -1,
+        v0 = crop?.v ?? 1;
+      const du = (crop?.du ?? 2) / width,
+        dv = (crop?.dv ?? 2) / height;
+      for (let j = 0; j < height; j++) {
+        const py = (v0 - (j + 0.5) * dv) * extent;
+        for (let i = 0; i < width; i++) {
+          const px = (u0 + (i + 0.5) * du) * extent,
+            dst = (j * width + i) * 4;
           const rx = cosRing * px + sinRing * py,
             ry = cosRing * py - sinRing * px,
             det = w * (1 - rx * rx) - (1 + q) * ry * ry,
@@ -107,16 +176,32 @@ export class SoftwareGlobe {
             let u =
               0.5 + (Math.atan2(rx, cosLat * z - sinLat * ry) + lon) / TAU;
             u -= Math.floor(u);
+            if (close) {
+              sample(surface, u, v, rgb);
+              if (clouds) sample(clouds, u, v, cover);
+              if (night) sample(night, u, v, lights);
+            }
+            const weight = detail ? detail.sample(u, v, land) : 0;
             const p = texel(surface, u, v),
-              c = clouds ? 0.94 * smoothstep(0.055, 0.93, clouds.data[texel(clouds, u, v)] / 255) : 0;
+              c = clouds
+                ? 0.94 *
+                  smoothstep(
+                    0.055,
+                    0.93,
+                    ((close ? cover[0] : clouds.data[texel(clouds, u, v)]) *
+                      (1 - (detail?.strength ?? 0) * 0.82)) /
+                      255,
+                  )
+                : 0;
             const polar = cosLat * ry + sinLat * z;
             const light =
               (lx * px + ly * py + lz * z + q * polar * incidence) /
               Math.sqrt(1 + q * (1 + q) * polar * polar);
             let shade = thermal
               ? 1
-              : isEarth ? 0.034 + 1.13 * Math.pow(Math.max(0, light), 0.53)
-              : 0.047 + 1.18 * Math.pow(Math.max(0, light), 0.58);
+              : isEarth
+                ? 0.034 + 1.13 * Math.pow(Math.max(0, light), 0.53)
+                : 0.047 + 1.18 * Math.pow(Math.max(0, light), 0.58);
             if (ring && Math.abs(incidence) > 0.002 && light > 0) {
               const t = -polar / incidence,
                 r = Math.hypot(px + t * lx, py + t * ly, z + t * lz);
@@ -131,12 +216,19 @@ export class SoftwareGlobe {
             }
             const n = night ? texel(night, u, v) : 0,
               limb = isEarth
-                ? Math.pow(bound(1 - z, 0, 1), 3.6) * (0.035 + 0.68 * smoothstep(-0.18, 0.65, light))
-                : density * Math.pow(bound(1 - z, 0, 1), 4) * (.07 + .86 * bound((light+.2)/.95,0,1));
+                ? Math.pow(bound(1 - z, 0, 1), 3.6) *
+                  (0.035 + 0.68 * smoothstep(-0.18, 0.65, light))
+                : density *
+                  Math.pow(bound(1 - z, 0, 1), 4) *
+                  (0.07 + 0.86 * bound((light + 0.2) / 0.95, 0, 1));
             for (let k = 0; k < 3; k++) {
-              const base = surface.data[p + k];
+              const base = close
+                ? rgb[k] * (1 - weight) + land[k] * weight
+                : surface.data[p + k];
               const city = night
-                ? night.data[n + k] * (1 - smoothstep(-.27, .18, light)) * .6
+                ? (close ? lights[k] : night.data[n + k]) *
+                  (1 - smoothstep(-0.27, 0.18, light)) *
+                  0.6
                 : 0;
               data[dst + k] =
                 (base * (1 - c) + 247 * c) * shade +
@@ -146,13 +238,19 @@ export class SoftwareGlobe {
             data[dst + 3] = 255;
           }
           if (!inside && density) {
-            const edge = Math.sqrt(rx * rx + (1 + q) * ry * ry / w) - 1;
-            const incidence = (px * lx + py * ly) / Math.hypot(px, py) / Math.hypot(lx, ly);
-            const day = bound((incidence + .42) / 1.16, 0, 1);
-            for (let k = 0; k < 3; k++) data[dst+k] = air.rgb[k] * (.8+.2*day);
-            const depth = Math.max(0,edge)*falloff;
-            data[dst+3] = 255 * density * (.075+.925*day) *
-              (.78*Math.exp(-depth)+.22*Math.exp(-depth*.53)) * bound((.075-edge)/.027,0,1);
+            const edge = Math.sqrt(rx * rx + ((1 + q) * ry * ry) / w) - 1;
+            const incidence =
+              (px * lx + py * ly) / Math.hypot(px, py) / Math.hypot(lx, ly);
+            const day = bound((incidence + 0.42) / 1.16, 0, 1);
+            for (let k = 0; k < 3; k++)
+              data[dst + k] = air.rgb[k] * (0.8 + 0.2 * day);
+            const depth = Math.max(0, edge) * falloff;
+            data[dst + 3] =
+              255 *
+              density *
+              (0.075 + 0.925 * day) *
+              (0.78 * Math.exp(-depth) + 0.22 * Math.exp(-depth * 0.53)) *
+              bound((0.075 - edge) / 0.027, 0, 1);
           }
           if (ring) {
             const rr = Math.hypot(rx, ry / open),
@@ -184,10 +282,10 @@ export class SoftwareGlobe {
     context.globalAlpha = opacity;
     context.drawImage(
       this.canvas,
-      x - r * extent,
-      y - r * extent,
-      r * extent * 2,
-      r * extent * 2,
+      crop?.left ?? x - r * extent,
+      crop?.top ?? y - r * extent,
+      crop?.w ?? r * extent * 2,
+      crop?.h ?? r * extent * 2,
     );
     context.restore();
     return true;

@@ -77,6 +77,10 @@ Chrome and Firefox run with WebGL enabled and disabled. WebKit’s fallback test
 
 GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. After editing an import map, run `node scripts/update-policy.mjs` to refresh its SHA-256 hash before running the tests.
 
+## Earth close-ups
+
+The globe streams visible parts of NASA’s [Blue Marble with topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/) at close range. The July 2004 composite covers the world at 21,600 × 10,800 pixels. The simulated cloud layer fades to show the terrain. The original map stays visible during loading or recovery. To regenerate the tiles, install Sharp 0.34.5 and run `node scripts/earth-tiles.mjs /path/to/world.topo.200407.3x21600x10800.jpg` with the global 2 km JPEG.
+
 ## Earth flight and atmosphere guides
 
 Choose **Atmosphere** on Earth and swipe, pinch, scroll, use the arrow keys or select a layer. The [flight](https://abhranilp1998.github.io/Planetory/atmosphere.html) starts over Kolkata. **Flight target** lets you enter coordinates or explicitly request your browser location once. The page keeps coordinates in memory and out of URLs. Tile requests reveal the map area and IP address to the respective providers and may be cached by your browser. This is separate from Night Sky.

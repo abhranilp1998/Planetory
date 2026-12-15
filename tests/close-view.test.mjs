@@ -1,0 +1,81 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { visibleTiles, EarthDetail } from "../dist/earth-detail.js";
+import { rasterWindow } from "../dist/raster-window.js";
+
+test("The global mosaic has a complete 24 x 12 set with sampling gutters", () => {
+  for (let i = 0; i < 288; i++) {
+    const path =
+      "../dist/assets/textures/blue-marble/" +
+      Math.floor(i / 24) +
+      "-" +
+      (i % 24) +
+      ".webp";
+    const file = readFileSync(new URL(path, import.meta.url));
+    assert.equal(file.toString("ascii", 8, 16), "WEBPVP8 ");
+    assert.equal(file.readUInt16LE(26) & 16383, 902, path);
+    assert.equal(file.readUInt16LE(28) & 16383, 902, path);
+  }
+});
+const pose = {
+  w: 1200,
+  h: 800,
+  x: 600,
+  y: 400,
+  r: 5000,
+  lat: 0,
+  lon: 0,
+  roll: 0,
+  q: 0.00674,
+};
+test("Visible blue marble cells wrap longitude, follow rotation and stop at the poles", () => {
+  const ids = (v) => visibleTiles({ ...pose, ...v }, 16);
+  assert.deepEqual(ids({}).sort(), [131, 132, 155, 156]);
+  assert.deepEqual(ids({ lon: Math.PI }).sort(), [120, 143, 144, 167]);
+  assert.deepEqual(ids({ lon: Math.PI }), ids({ lon: -Math.PI }));
+  for (const sign of [-1, 1]) {
+    const pole = ids({ lat: (sign * Math.PI) / 2, roll: 0.4 });
+    assert.ok(pole.length && pole.length <= 16);
+    assert.ok(
+      pole.every(
+        (i) => i >= 0 && i < 288 && Math.floor(i / 24) === (sign > 0 ? 0 : 11),
+      ),
+    );
+  }
+  assert.ok(ids({ r: 1000, x: 0, y: 0 }).length <= 16);
+  assert.deepEqual(ids({ x: 8000 }), []);
+});
+test("Earth requests stay bounded during a drag and cannot evict pending tiles", () => {
+  const old = globalThis.Image;
+  const requests = [];
+  try {
+    globalThis.Image = class {
+      set src(url) {
+        requests.push(url);
+        this.onerror();
+      }
+    };
+    const cache = new EarthDetail(null, 400);
+    for (let i = 0; i < 40; i++) cache.update({ ...pose, lon: i }, i * 110);
+    assert.equal(requests.length, 3);
+    assert.equal(cache.slots.size, 3);
+    cache.dispose();
+    assert.equal(cache.slots.size, 0);
+  } finally {
+    globalThis.Image = old;
+  }
+});
+test("Zoom renders only the visible window and keeps cropped coordinates in the original projection", () => {
+  const c = {
+    canvas: { width: 800, height: 600 },
+    getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }),
+  };
+  const crop = rasterWindow(c, 100, 80, 3000, 2600, 1200000);
+  assert.equal(crop.width, 800);
+  assert.equal(crop.height, 600);
+  assert.equal(crop.u * 3000, -100);
+  assert.equal(crop.v * 2600, 80);
+  assert.ok(Math.abs(crop.dv * 2600 - 300) < 1e-5);
+  assert.equal(rasterWindow(c, 1700, 800, 100, 100, 500000), null);
+});

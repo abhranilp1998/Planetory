@@ -1,3 +1,4 @@
+import { EarthDetail, earthShader } from "./earth-detail.js";
 import { atmosphereOf } from "./atmospheres.js";
 import {
   loadModelImage,
@@ -26,6 +27,7 @@ const fragment = `
 precision highp float;
 varying vec2 point;
 uniform sampler2D surface, clouds, night, ring;
+${earthShader}
 uniform float longitude, latitude, time, opacity, hasClouds, hasNight, hasRing;
 uniform int kind;
 uniform float roll, shape;
@@ -95,6 +97,7 @@ void main() {
   float sun=dot(n,light), diffuse=max(0.,sun);
   float limb=pow(max(0.,1.-n.z),3.6);
   if(kind==1){
+    if(detail.y>0.) map=terrainColor(map,uv);
     float cloud=texture2D(clouds,vec2(fract(uv.x+time),uv.y)).r*hasClouds;
     cloud=smoothstep(.055,.93,cloud);
     col=mix(map,vec3(.94,.96,.99),cloud*.94);
@@ -147,6 +150,7 @@ export class Globes {
     });
     canvas.addEventListener("webglcontextrestored", () => {
       this.maps.clear();
+      this.detail = null;
       this.initialize();
     });
   }
@@ -178,11 +182,11 @@ export class Globes {
       gl.enableVertexAttribArray(p);
       gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
       this.u = {};
-      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii scatter airDensity falloff".split(
+      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii scatter airDensity falloff terrain cells detail".split(
         " ",
       ))
         this.u[key] = gl.getUniformLocation(program, key);
-      ["surface", "clouds", "night", "ring"].forEach((k, i) =>
+      ["surface", "clouds", "night", "ring", "terrain", "cells"].forEach((k, i) =>
         gl.uniform1i(this.u[k], i),
       );
       this.blank = gl.createTexture();
@@ -239,6 +243,12 @@ export class Globes {
     return tex;
   }
   start(w, h, ratio) {
+    // Discard offscreen image data after leaving the close view.
+    if (this.detail && (this.detail.gl !== this.gl || performance.now()-this.detailTime>5000)) {
+      this.detail.dispose();
+      this.detail=null;
+    }
+    this.detailActive = false;
     this.w = w;
     this.h = h;
     const gl = this.gl;
@@ -280,7 +290,7 @@ export class Globes {
   detailAssets({ id }) {
     const full = this.images.get(id);
     return id === "earth"
-      ? [full, this.images.get("earth-clouds"), this.images.get("earth-night")]
+      ? [full, this.images.get("earth-clouds"), this.images.get("earth-night"), ...(this.detailActive ? this.detail.assets : [])]
       : [full];
   }
   detailStatus(body) {
@@ -325,6 +335,14 @@ export class Globes {
       return "unavailable";
     if (!surface || (rings && !rings.image)) return "loading";
     const { outer, inner, q } = figure(id);
+    let detail = null;
+    if (id === "earth" && forceLarge && full.image && r>Math.max(340, Math.min(590,this.w*.68))) {
+      const now = performance.now();
+      this.detailTime = now;
+      this.detailActive = true;
+      detail = this.detail ??= new EarthDetail(gl, this.w);
+      detail.update({w:this.w,h:this.h,x,y,r,lon,lat,roll,q},now);
+    }
     const tex = gl && full.image ? this.texture(id) : null;
     if (!tex) {
       // Use the same body's already-decoded map through the software
@@ -339,6 +357,7 @@ export class Globes {
           id === "earth" && this.asset("earth-clouds").image,
           id === "earth" && this.asset("earth-night").image,
           rings?.image,
+          detail,
         ],
       );
       return "ready";
@@ -361,6 +380,8 @@ export class Globes {
       kind === 1 && this.texture("earth-clouds"),
       kind === 1 && this.texture("earth-night"),
       outer && this.texture(id + "-ring"),
+      detail?.atlas,
+      detail?.lookup,
     ];
     textures.forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -371,7 +392,9 @@ export class Globes {
     gl.uniform1f(u.airDensity, air?.strength ?? 0);
     // Keep small globes legible without a hard outline on close approaches.
     gl.uniform1f(u.falloff, Math.min(air?.falloff ?? 0, Math.max(26, r*.66)));
-    gl.uniform1f(u.hasClouds, +!!textures[1]);
+    gl.uniform2f(u.detail, detail?.side || 1, detail?.atlas ? detail.strength : 0);
+    // Fade out the much coarser illustrative cloud layer over the detailed map.
+    gl.uniform1f(u.hasClouds, textures[1] ? 1 - (detail?.strength ?? 0)*.82 : 0);
     gl.uniform1f(u.hasNight, +!!textures[2]);
     gl.uniform1f(u.hasRing, +!!textures[3]);
     gl.uniform2f(u.center, (x / this.w) * 2 - 1, 1 - (y / this.h) * 2);
