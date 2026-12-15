@@ -30,7 +30,7 @@ const close = (a, b) =>
 const size = 120;
 const frame = () => new Uint8ClampedArray(size * size * 4);
 
-test("All 25 extended targets have models and interpretation notes", () => {
+test("All extended targets have models and interpretation notes", () => {
   assert.deepEqual(
     [...objects.values()]
       .filter(hasVolume)

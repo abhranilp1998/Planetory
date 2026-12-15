@@ -1776,6 +1776,11 @@ dialog dd {
 .blast-caption b {font-size:13px;line-height:1.3}
 .blast-caption small {font-size:10px;color:#c9d3df}
 #blast-time {display:block;width:100%;margin:1px 0 0;accent-color:#f7ca86;height:21px;cursor:pointer;touch-action:none}
+#blast-time:focus-visible {outline-offset:0;border-radius:6px}
+/* Leave the limb of the remnant visible above the canvas on wide displays. */
+@media (min-width:960px) and (min-height:690px) and (min-aspect-ratio:114/100) {
+ #blast-panel {left:var(--edge);transform:none;width:min(36vw,462px)}
+}
 @media(max-width:600px){
  #blast-panel{gap:6px;top:calc(var(--mast) + 45px)}
  .blast-caption b{font-size:12px}

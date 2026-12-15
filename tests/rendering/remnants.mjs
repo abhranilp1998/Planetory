@@ -1,3 +1,5 @@
+import { objects } from "../../dist/cosmic-objects.js";
+import { hasVolume } from "../../dist/volumes.js";
 import { PNG } from "pngjs";
 import { launch, configure } from "./browsers.mjs";
 import { serve } from "./server.mjs";
@@ -74,6 +76,23 @@ try {
             ".model-notice:not([hidden]),#sky-stage.flying",
           ),
       );
+    async function compareArchive(holes) {
+      for (let j = 0; j < (holes ? 4 : 5); j++) await click("closer");
+      const suggestion = page.locator(".zoom-choice");
+      await suggestion
+        .getByRole("button", {
+          name: holes ? /View EHT image/ : /View reference image/,
+        })
+        .click();
+      await page.locator("#restore").waitFor();
+      await loaded();
+      await click("restore");
+      await suggestion
+        .getByRole("button", { name: "Dismiss image suggestion" })
+        .click();
+      await suggestion.waitFor({ state: "hidden" });
+      await click("center");
+    }
     try {
       let failed = false;
       if (!live && engine === "chrome" && !cpu)
@@ -125,6 +144,18 @@ try {
             document.querySelector("#blast-stage").innerText.includes("1 / 5"),
           );
           const slider = page.locator("#blast-time");
+          if (width >= 960) {
+            const panel = await page.locator("#blast-panel").boundingBox();
+            const text = await page.locator("#subject").boundingBox();
+            assert.ok(
+              panel.x + panel.width <= text.x + text.width + 1,
+              "replay extends over the model",
+            );
+            assert.ok(
+              panel.y + panel.height < text.y,
+              "replay covers the title",
+            );
+          }
           for (const value of [255, 511, 697, 1000]) {
             await slider.evaluate((el, t) => {
               el.value = t;
@@ -157,21 +188,7 @@ try {
           assert.ok(changed > 0.01, id + " disk did not turn: " + changed);
           await click("event-view");
         }
-        for (let j = 0; j < (holes ? 4 : 5); j++) await click("closer");
-        const suggestion = page.locator(".zoom-choice");
-        await suggestion
-          .getByRole("button", {
-            name: holes ? /View EHT image/ : /View reference image/,
-          })
-          .click();
-        await page.locator("#restore").waitFor();
-        await loaded();
-        await click("restore");
-        await suggestion
-          .getByRole("button", { name: "Dismiss image suggestion" })
-          .click();
-        await suggestion.waitFor({ state: "hidden" });
-        await click("center");
+        await compareArchive(holes);
         await click("closer");
         const focus = await page.locator("#focus-object").boundingBox();
         const x = Math.min(width - 40, focus.x + focus.width / 2),
@@ -193,8 +210,21 @@ try {
         assert.deepEqual(errors, []);
         console.log(name, id, "passed");
       }
-      if (!live && engine === "chrome" && !cpu)
-        assert.ok(failed, "missing failure probe");
+      if (engine === "chrome" && !cpu) {
+        if (!live) assert.ok(failed, "missing failure probe");
+        for (const n of objects.values()) {
+          if (!hasVolume(n) || all.includes(n.id)) continue;
+          await page.goto(url + "/cosmos.html#" + n.id);
+          await page
+            .locator("#sky-title")
+            .filter({ hasText: n.name })
+            .waitFor();
+          await loaded();
+          await compareArchive(false);
+          assert.deepEqual(errors, []);
+          console.log(name, n.id, "archive passed");
+        }
+      }
     } catch (error) {
       console.log(errors.slice(0, 3));
       await shot("error");
