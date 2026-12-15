@@ -27,9 +27,9 @@ const moons = Object.keys(moonRadii);
 const mimas = unpackMimas(packed);
 test("Every photographic destination has a geometry renderer. All catalog bodies and stars have a model path", () => {
   const photos = all.filter((n) => n.image);
-  assert.equal(photos.length, 45);
+  assert.equal(photos.length, 49);
   assert.equal(photos.filter(smallModel).length, 20);
-  assert.equal(photos.filter(hasVolume).length, 25);
+  assert.equal(photos.filter(hasVolume).length, 29);
   for (const n of all) {
     if (!n.children?.length)
       assert.ok(

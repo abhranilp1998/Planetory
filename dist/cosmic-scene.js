@@ -18,6 +18,7 @@ import {
   viewVector,
 } from "./orbit-camera.js";
 import { previewOrbits, paintOrbits } from "./model-preview.js";
+import { remnantAsset } from "./remnant-view.js";
 import { Volumes, hasVolume } from "./volumes.js";
 import {
   drawSmall,
@@ -94,6 +95,7 @@ const chapterSource = {
   asteroids: "vesta",
   "black-holes": "m87-star",
   fields: "veil",
+  supernovae: "sn-1987a",
 };
 const chapterOffset = {
   galaxies: 0.328,
@@ -104,6 +106,7 @@ const chapterOffset = {
   asteroids: 0.385,
   "black-holes": 0.355,
   fields: 0.315,
+  supernovae: 0.38,
 };
 const skyParticles = Array.from({ length: 900 }, () => ({
   x: random() * 2.4 - 1.2,
@@ -143,6 +146,7 @@ export class CosmicScene {
       const node = this.node;
       if (this.inspecting) this.photos.retry(node.image);
       else if (node.body) this.globes.retry(node.body);
+      else if (node.remnant) remnantAsset(node.id).retry();
       else if (node.cluster) loadCluster(node.id).retry();
       else retrySmall(node);
       this.draw(performance.now());
@@ -265,7 +269,8 @@ export class CosmicScene {
     }
   }
   prepare(n, primary = false) {
-    if (smallModel(n)) prepareSmall(n, true);
+    if (n.remnant) remnantAsset(n.id,!primary);
+    else if (smallModel(n)) prepareSmall(n, true);
     else if (n.cluster) loadCluster(n.id);
     else if (n.image && !hasVolume(n)) this.photos.object(n, true);
     if (n.body) {
@@ -1011,8 +1016,10 @@ export class CosmicScene {
           clock,
           true,
         );
-      else if (hasVolume(n))
-        this.volumes.draw(c, n, x, y, this.width, this, clock);
+      else if (hasVolume(n)) {
+        if (n.remnant) modelState = remnantAsset(n.id).state;
+        if (modelState==="ready") this.volumes.draw(c, n, x, y, this.width, this, clock);
+      }
       else if (n.image)
         this.photos.paint(c, n, x, y, this.width, true, this.imageRoll);
       else if (n.scaleFactor) this.drawExpansion(c, zoom);
@@ -1109,7 +1116,7 @@ export class CosmicScene {
     }
   }
   drawTarget(c, obj, x, y, size, t) {
-    const chapter = this.node.id === "universe" && chapterSource[obj.id];
+    const chapter = (this.node.id === "universe" || this.node.id === "fields") && chapterSource[obj.id];
     const target = chapter ? objects.get(chapter) : obj;
     const pose = homePose(target.id);
     const active = this.hovered === obj.id && !this.reduced.matches;
@@ -1192,7 +1199,8 @@ export class CosmicScene {
           t,
         )
       )
-        glow(c, x, y, size * 0.33, "#cebcaa", 0.34);
+        if (target.remnant) this.photos.paint(c,target,x,y,size,false);
+        else glow(c, x, y, size * 0.33, "#cebcaa", 0.34);
     } else if (target.image)
       this.photos.paint(c, target, x, y, size, size > 230);
   }

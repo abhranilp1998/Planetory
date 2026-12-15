@@ -12,6 +12,7 @@ import { blackHoles, chartStars } from "./discoveries.js";
 import { galaxies } from "./galaxies.js";
 import { stars } from "./stars.js";
 import { redshiftFields, redshiftCount } from "./redshift-field.js";
+import { supernovae } from "./supernovae.js";
 import { fields } from "./fields.js";
 import { COSMIC_CATALOG } from "./cosmic-catalog.js";
 import { clusters, clusterIds } from "./cluster-catalog.js";
@@ -139,6 +140,16 @@ for (const star of stars)
     evidence:
       "Stellar illustration · colors, motion, companion sizes and spacing are illustrative",
   });
+for (const remnant of supernovae) add(remnant);
+add({
+  id: "supernovae", name: "Supernovae", parent: "fields", kind: "Stellar explosions",
+  children: [...supernovae.map(n=>n.id), "veil"],
+  description: "A supernova is the brief explosion. Its expanding debris and the gas it shocks can remain visible for millennia. Choose a remnant to see what survived.",
+  facts: [["Destinations", "5 remnants"],["Massive stars", "Core collapse"],["White dwarfs", "Type Ia"]],
+  source: "https://science.nasa.gov/universe/whats-a-nova-inside-the-chaos-of-erupting-and-exploding-stars/",
+  sourceLabel: "NASA · Exploding stars",
+  evidence: "Four NASA model adaptations and an illustrated section of the Veil. Each Full image shows a separate telescope composite."
+});
 for (const field of fields) {
   const spectroscopy = redshiftFields[field.id];
   add({
@@ -171,12 +182,12 @@ add({
   name: "Telescope views",
   kind: "Archived observations",
   parent: "universe",
-  children: ["smacs-0723", "hudf", "jades"],
+  children: ["smacs-0723", "hudf", "jades", "supernovae"],
   description:
-    "Look into deep fields captured by Hubble and Webb. The Veil Nebula lies in our own galaxy, much closer than the galaxies in the deep fields.",
+    "Explore deep fields from Webb and Hubble, or visit the remnants of exploded stars in X-rays, visible and infrared light.",
   facts: [
-    ["Telescopes", "Hubble and Webb"],
-    ["Wavelengths", "Visible and infrared"],
+    ["Telescopes", "Hubble, Webb and Chandra"],
+    ["Wavelengths", "X-rays through radio"],
   ],
   source: "https://science.nasa.gov/mission/webb/early-universe/",
   sourceLabel: "NASA · Studying the early universe",
@@ -206,6 +217,7 @@ export function sourceFileFor(record) {
   if (record.asteroid || (record.satellite && record.id !== "moon"))
     return "small-bodies.js";
   if (record.hip) return "bright-stars.js";
+  if (record.remnant) return "supernovae.js";
   if (record.category === "black-holes") return "discoveries.js";
   const host = record.system || at(record.parent)?.system;
   if (host?.temp) return "measured-systems.js";

@@ -28,6 +28,7 @@ export const chapters = [
       entry("Stars", deepSky("stars")),
       entry("Exoplanet systems", deepSky("solar-neighborhood"), "nearby systems other stars"),
       entry("Star clusters", deepSky("clusters"), "open globular"),
+      entry("Supernovae",deepSky("supernovae"),"exploding stars stellar remnants supernova"),
     ],
   },
   {
@@ -57,7 +58,7 @@ export const scaleStops = [
   ["Earth", [near[0], near[1], near[2], ...observe]],
   ["Solar System", near.slice(3)],
   ["Nearby systems", [stellar[1], stellar[0]]],
-  ["Milky Way", [far[1], stellar[2], far[4]]],
+  ["Milky Way", [far[1], stellar[2], stellar[3], far[4]]],
   ["Local Group", [far[2], entry("Andromeda", deepSky("andromeda")), far[3]]],
   ["Deep universe", [far[0], far[5], far[6]]],
 ];
@@ -70,6 +71,8 @@ export const collections = [
       ["Pleiades", "pleiades"], ["Hyades", "hyades"], ["Messier 13", "m13"], ["R136", "r136"],
     ].map(([label, id]) => entry(label, deepSky(id))),
   ]],
+  ["Supernovae", "./assets/deep-sky/sn-1987a-thumb.webp", [stellar[3],
+    ...[["Cassiopeia A","cassiopeia-a"],["SN 1987A","sn-1987a"],["Crab Nebula","crab-nebula"],["Tycho’s remnant","tycho"],["Veil Nebula","veil"]].map(([label,id])=>entry(label,deepSky(id)))]],
   ["Galaxies & black holes", "./assets/deep-sky/andromeda-thumb.webp", far.slice(1, 5)],
   ["Telescope & cosmology", "./assets/deep-sky/smacs-0723-thumb.webp", [far[0], ...far.slice(5)]],
   ["Observe from Earth", "./assets/textures/stars.webp", [...observe, near[1], near[2]]],

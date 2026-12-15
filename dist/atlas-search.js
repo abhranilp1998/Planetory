@@ -16,7 +16,7 @@ const categories = new Map(
     ["Planets", [...objects.values()].filter((o) => o.body && !o.satellite).map((o) => o.id)],
     ["Moons", moonIds], ["Stars", starIds], ["Star clusters", objects.get("clusters").children],
     ["Systems", objects.get("solar-neighborhood").children], ["Galaxies", galaxyIds],
-    ["Black holes", holeIds], ["Telescope", fieldIds], ["Asteroids", asteroidIds],
+    ["Black holes", holeIds], ["Telescope", fieldIds], ["Supernovae",objects.get("supernovae").children], ["Asteroids", asteroidIds],
   ].flatMap(([kind, ids]) => ids.map((id) => [id, kind])),
 );
 const localIds = new Set(PLANETS.map(({ id }) => id));
@@ -52,7 +52,7 @@ const record = (target) => ({
 const sectionRecords = sections.map(record);
 const destinationIds = new Set(sections.map(({ label }) => clean(label)));
 const results = targets.map(record);
-export const filters = ["All", "Planets", "Moons", "Stars", "Star clusters", "Systems", "Galaxies", "Black holes", "Telescope", "Asteroids", "Main belt", "Meteor showers"];
+export const filters = ["All", "Planets", "Moons", "Stars", "Star clusters", "Systems", "Galaxies", "Black holes", "Supernovae", "Telescope", "Asteroids", "Main belt", "Meteor showers"];
 const rank = ({ nameKey, aliases, kindKey }, q) => {
   if (nameKey === q) return 0;
   if (aliases.includes(q)) return 1;

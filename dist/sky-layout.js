@@ -72,7 +72,15 @@ const charts = {
     ["sgr-a", 0.395, 0.38, 0.38, 1],
     ["m87-star", 0.775, 0.41, 0.55, 1],
   ],
+  supernovae: [
+    ["cassiopeia-a", 0.22, 0.33, 0.272, 1],
+    ["sn-1987a", 0.51, 0.33, 0.21, 1],
+    ["crab-nebula", 0.81, 0.33, 0.285, 1],
+    ["tycho", 0.46, 0.68, 0.22, 1],
+    ["veil", 0.76, 0.68, 0.206, 1],
+  ],
   fields: [
+    ["supernovae", 0.39, 0.68, 0.2, 1],
     ["smacs-0723", 0.531, 0.432, 0.383, 1.15],
     ["hudf", 0.813, 0.365, 0.215, 0.8],
     ["jades", 0.267, 0.287, 0.205, 0.9],
@@ -202,6 +210,18 @@ export function projectChart(id, w, h, page = 0) {
       x: (w * ((i % cols) + 0.5)) / cols,
       y: top + (Math.floor(i / cols) + 0.42) * cell,
       width: Math.min((w / cols) * 0.76, cell * 0.84),
+      depth: 1,
+    }));
+  }
+  if ((id === "supernovae" || id === "fields") && vertical) {
+    const top = mobile ? 139 : 169;
+    const bottom = h - (mobile ? (h < 715 ? 157 : 200) : 226);
+    const step = Math.max(77, (bottom - top) / 3);
+    return items.map(([key], i) => ({
+      id: key,
+      x: w * (i === 4 ? 0.52 : i % 2 ? 0.735 : 0.265),
+      y: top + step * (Math.floor(i / 2) + 0.36),
+      width: Math.min(0.43 * w, step * (key === "crab-nebula" ? 1.24 : 0.95)),
       depth: 1,
     }));
   }

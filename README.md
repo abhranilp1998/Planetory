@@ -127,3 +127,9 @@ To regenerate the two catalog extracts, run `python3 scripts/catalog.py --downlo
 Choose **Earth surface** from Contents or Quick jump, then **Explore surface**. Drag to turn, use WASD or the on-screen arrows to walk in 3 m steps, and use Recenter to return to the landing point. The north-up plan tracks the eye and shows mapped roads, buildings and water. Movement stops at mapped walls and water or up to 95 m from landing. This small reconstruction is for exploration, not navigation.
 
 **Street photos** asks before searching. Panoramax receives a bounding box around the current viewpoint. The viewer checks up to 60 results within 85 m, prefers attributed CC BY-SA 4.0 panoramas from the OpenStreetMap France and IGN hosts and projects them locally with WebGL. Heading alignment depends on camera metadata. Other pictures open on Panoramax. Google Street View opens separately only when chosen. Neither provider is required to walk. Kolkata works from bundled tiles. For a photo test, try Avenue Gustave Eiffel in Paris (48.85785, 2.29500). Coverage can change.
+
+## Supernovae and black holes
+
+Open [Supernovae](https://abhranilp1998.github.io/Planetory/cosmos.html#supernovae) in Telescope or Contents. Rotate the NASA-derived volumes of Cassiopeia A, the Crab, Tycho and SN 1987A, or explore the illustrated Veil filaments. **Full image** opens a separate telescope observation. See the [model notes and publication procedure](research/remnants.md) for provenance, sampling and limitations.
+
+[Sagittarius A* and M87*](https://abhranilp1998.github.io/Planetory/cosmos.html#black-holes) use the same Schwarzschild light paths in WebGL and software. The accretion disks are illustrations. The EHT reconstructions are available through **Full image**.

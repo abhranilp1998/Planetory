@@ -1,3 +1,5 @@
+import { remnantAsset } from "./remnant-view.js";
+import { remnantIds } from "./supernovae.js";
 import { redshiftCount } from "./redshift-field.js";
 import { makeVolume, volumeIds } from "./volume-models.js";
 import { volumeCamera, volumePixels, volumePoint } from "./volume-raster.js";
@@ -7,10 +9,14 @@ import { lensPixels } from "./volume-lensing.js";
 
 const hole = (id) => id === "m87-star" || id === "sgr-a";
 export function hasVolume(node) {
-  return hole(node?.id) || volumeIds.has(node?.id);
+  return remnantIds.has(node?.id) || hole(node?.id) || volumeIds.has(node?.id);
 }
 export function volumeNote(node) {
   if (!hasVolume(node)) return "";
+  if (remnantIds.has(node.id))
+    return "NASA geometry sampled in three dimensions. Colors and brightness are modeled and change with the projected density";
+  if (node.id === "veil")
+    return "Illustrated depth in one patch of the Cygnus Loop. Full image shows the Hubble observation";
   if (hole(node.id))
     return "Schwarzschild light bending · illustrative gas, color and speed";
   if (redshiftCount(node.id))
@@ -38,10 +44,10 @@ export class Volumes {
     this.previewGrid = {};
     this.previewLens = {};
   }
-  load(id) {
+  load(id, supplied) {
     if (id === this.id) return;
     this.id = id;
-    this.model = makeVolume(id);
+    this.model = supplied || makeVolume(id);
     this.cache = {};
     this.lastPose = this.lastKey = null;
     this.lights = [];
@@ -61,7 +67,9 @@ export class Volumes {
   preview(ctx, node, x, y, width, pose) {
     if (!hasVolume(node) || !(width > 0)) return false;
     const id = node.id;
-    const n = width > 145 ? 300 : 184;
+    const remote = node.remnant && remnantAsset(id, true);
+    if (remote && !remote.value) return false;
+    const n = width > 145 ? 368 : 218;
     let thumb = this.thumbs.get(id);
     if (!pose && thumb?.home) {
       ctx.drawImage(thumb.layer, x - width / 2, y - width / 2, width, width);
@@ -89,7 +97,7 @@ export class Volumes {
         // The Local Group rotates three small galaxies together on hover.
         let mini = this.smallModels.get(id);
         if (!mini) {
-          mini = makeVolume(id, 14);
+          mini = remote?.value || makeVolume(id, 14);
           if (this.smallModels.size >= 3)
             this.smallModels.delete(this.smallModels.keys().next().value);
           this.smallModels.set(id, mini);
@@ -148,7 +156,9 @@ export class Volumes {
   draw(ctx, node, x, y, width, pose, clock = 0) {
     if (!hasVolume(node) || !(width > 0) || !Number.isFinite(width))
       return false;
-    this.load(node.id);
+    const loaded = node.remnant && remnantAsset(node.id);
+    if (loaded && !loaded.value) return false;
+    this.load(node.id, loaded?.value);
     const animated = hole(node.id);
     const m = volumeCamera(node.id, pose);
     const poseKey = m.join(",");
@@ -175,6 +185,13 @@ export class Volumes {
     if (!this.layer) {
       this.layer = document.createElement("canvas");
       this.paint = this.layer.getContext("2d");
+    }
+    // Supersample static gas filaments even on a 1× monitor, while
+    // retaining the same upper allocation bound on large displays.
+    if (!animated && !moving && (node.remnant || node.id === "veil")) {
+      const scale = Math.min(2, Math.sqrt(budget / (area.w * area.h)));
+      area.width = Math.max(area.width, Math.round(area.w * scale));
+      area.height = Math.max(area.height, Math.round(area.h * scale));
     }
     // Quantized scratch sizes prevent allocation on each frame of a dolly.
     const bucket = (v) => Math.ceil(v / 32) * 32;

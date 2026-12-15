@@ -178,7 +178,8 @@ const routes = {
     "polaris",
     "crab-pulsar",
   ],
-  fields: ["jades", "smacs-0723", "hudf", "veil"],
+  supernovae: objects.get("supernovae").children,
+  fields: ["cassiopeia-a","sn-1987a","jades", "smacs-0723", "hudf", "veil"],
   "solar-neighborhood": [
     "trappist-1",
     "trappist-1-e",
@@ -268,6 +269,7 @@ function travel(direction, target) {
     scene.changeZoom(direction > 0 ? 1.38 : 0.76, undefined, undefined, false);
 }
 function labelFor(n) {
+  if (n.remnant || n.id === "supernovae") return n.name;
   if (n.cluster || n.id === "clusters") return n.name;
   if (n.scaleFactor) return "Model";
   if (
@@ -307,6 +309,7 @@ function labelFor(n) {
   );
 }
 function channel(n) {
+  if (n.remnant || n.id === "supernovae") return "fields";
   if (n.cluster || n.id === "clusters") return "stars";
   if (
     [
@@ -348,6 +351,7 @@ function navigation(n) {
       "moons",
       "asteroids",
       "black-holes",
+      "supernovae",
       "star-chart",
       "night-sky",
     ].includes(chart)
@@ -392,6 +396,7 @@ function navigation(n) {
       active.offsetLeft - rail.clientWidth / 2 + active.offsetWidth / 2;
 }
 function relatedTo(n) {
+  if (n.remnant || (n.id === "veil" && origins.get(n.id) === "supernovae")) return objects.get("supernovae").children;
   if (n.cluster) return clusterIds;
   if (n.category === "black-holes") return objects.get("black-holes").children;
   if (n.category === "stars") return starIds;
@@ -423,6 +428,7 @@ function refreshSheets(n) {
     "black-holes",
     "star-chart",
     "clusters",
+    "supernovae",
   ].includes(n.id);
   for (const a of $("#collections").children) {
     if (a.hash === "#" + n.id) a.setAttribute("aria-current", "page");
@@ -505,7 +511,8 @@ function paintRoute(n) {
     "black-holes": "Event Horizon Telescope",
     "star-chart": "Bright stars and clusters · J2000",
     clusters: "4 clusters · Gaia and Hubble",
-    fields: "Hubble & Webb",
+    fields: "Hubble, Webb & Chandra",
+    supernovae: "5 remnants · Choose a model",
     "solar-neighborhood":
       objects.get("worlds").children.length +
       " planets · " +
@@ -622,7 +629,7 @@ function paintRoute(n) {
             ? "UTC orbit model"
             : "Schematic map");
   const rotatable = scene.rotatable && !n.scaleFactor;
-  const summary = n.cluster
+  const summary = n.remnant ? "3D · NASA model" : n.cluster
     ? n.id === "m13" || n.id === "r136"
       ? "3D · Modelled depth"
       : "3D · Gaia distances"

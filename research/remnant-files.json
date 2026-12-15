@@ -1,0 +1,30 @@
+{
+  "crab-nebula0.glb": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/crab-nebula/Crab%20Nebula.glb",
+    "sha256": "d9ea6d7f218917414b2c9a54020bd867bcdbfa8d5f95f890290e26a126f15e07"
+  },
+  "cassiopeia-a-supernova0.glb": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/model/cassiopeia-a-supernova/Cassiopeia%20A%20Supernova.glb",
+    "sha256": "37895a531ee0feaf346f7e4de69dae04757a80c0456dd6c0af214e4c108cc227"
+  },
+  "sn-1987a0.stl": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/sn-1987a/Combined.stl",
+    "sha256": "67ca9e1943429b680ed751dcdf23882cfb66dd2016768e808de4be89ba1d003f"
+  },
+  "tycho-supernova-remnant0.stl": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/tycho-supernova-remnant/Tycho%20Supernova%20Remnant%20(left%20inner).stl",
+    "sha256": "d8cea45bd39ddfec40df9021fc171e3f97278b3fce85988ee6e7a2780bf4eeca"
+  },
+  "tycho-supernova-remnant1.stl": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/tycho-supernova-remnant/Tycho%20Supernova%20Remnant%20(left%20outer).stl",
+    "sha256": "e918b887710ca3356161252bbf052ed4220b8aab7d31ee53f69cefce057df96e"
+  },
+  "tycho-supernova-remnant2.stl": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/tycho-supernova-remnant/Tycho%20Supernova%20Remnant%20(right%20inner).stl",
+    "sha256": "93aea25f92868573679027759351af29306a0ec0a376f14828c8061c46920944"
+  },
+  "tycho-supernova-remnant3.stl": {
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/tycho-supernova-remnant/Tycho%20Supernova%20Remnant%20(right%20outer).stl",
+    "sha256": "740bdbf9ade8dafc23339aafd68184f0826ee0829cf21b3bff9606eb5fd990d7"
+  }
+}

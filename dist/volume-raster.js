@@ -32,6 +32,31 @@ export function volumePoint(m, [x, y, z], width) {
   };
 }
 
+// Separable Gaussian approximation keeps bright, compact objects from
+// revealing the square cells of the low-frequency emission grid.
+function soften(grid, size, passes) {
+  const stride = size * 4;
+  for (let p = 0; p < passes; p++) {
+    for (let y = 0; y < grid.length; y += stride)
+      for (let c = 0; c < 3; c++) {
+        let prev = 0;
+        for (let i = y + c; i < y + stride; i += 4) {
+          const v = grid[i];
+          grid[i] =
+            (prev + 2 * v + (i + 4 < y + stride ? grid[i + 4] : 0)) * 0.25;
+          prev = v;
+        }
+      }
+    for (let x = 0; x < stride; x++) {
+      let prev = 0;
+      for (let i = x; i < grid.length; i += stride) {
+        const v = grid[i];
+        grid[i] = (prev + 2 * v + (grid[i + stride] || 0)) * 0.25;
+        prev = v;
+      }
+    }
+  }
+}
 function splat(field, j, d, r, g, b, a) {
   field[j] += d * r;
   field[j + 1] += d * g;
@@ -131,6 +156,9 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
       cores[p + n + 1] += energy * du * dv;
     }
   }
+  soften(halo, softWidth, 3);
+  if (model.remnant && resolution > 350)
+    soften(grid, gridWidth, resolution > 560 ? 2 : 1);
   const broad = h * h * 0.000000746 * model.density;
   let p = 0;
   for (let y = 0; y < height; y++) {
@@ -153,7 +181,7 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
         q = l + step;
       const dust = sample(grid, i + 3, j + 3, tx, ty) * intensity;
       const transmission = 1 / (1 + dust);
-      const star = cores[p];
+      const star = model.remnant ? Math.min(0.62, cores[p] * 0.35) : cores[p];
       const haze = broad * (1 + 0.24 * star);
       let r =
         sample(grid, i, j, tx, ty) * intensity +

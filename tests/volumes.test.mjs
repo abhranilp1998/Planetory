@@ -36,7 +36,7 @@ test("All 25 extended targets have models and interpretation notes", () => {
       .filter(hasVolume)
       .map((n) => n.id)
       .sort(),
-    [...clouds, ...holes].sort(),
+    [...clouds, ...holes,...[...objects.values()].filter(n=>n.remnant).map(n=>n.id)].sort(),
   );
   for (const id of [...clouds, ...holes]) {
     const n = objects.get(id);
