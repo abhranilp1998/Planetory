@@ -121,6 +121,38 @@ function plan(city) {
   };
 }
 
+// Remember the heading of each tap. Bound the queue so holding a key
+// cannot send the camera walking on after the user has let go.
+export function walkingSteps(motion, move) {
+  const pending = [];
+  let frame = null;
+  function start(yaw) {
+    const began = performance.now();
+    let moved = 0;
+    function tick(now) {
+      const t = motion.matches ? 1 : Math.min(1, Math.max(0, (now - began) / 360));
+      const distance = 3 * t * t * (3 - 2 * t);
+      const blocked = move(yaw, distance - moved);
+      moved = distance;
+      if (!blocked && t < 1) frame = requestAnimationFrame(tick);
+      else if (pending.length) start(pending.shift());
+      else frame = null;
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  return {
+    push(yaw, repeat = false) {
+      if (frame === null) start(yaw);
+      else if (!repeat && pending.length < 3) pending.push(yaw);
+    },
+    cancel() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      pending.length = 0;
+    },
+  };
+}
+
 export function surfaceControls({
   canvas,
   selectStop,
@@ -134,15 +166,20 @@ export function surfaceControls({
     open = $("open-surface");
   const panel = document.querySelector(".descent-panel"),
     mast = document.querySelector(".atlas-mast");
-  let city, walk, view, paint, animation, request;
+  let city, walk, view, paint, request;
   const active = () => !tools.hidden;
   const status = (text) => {
     if ($("walk-status").textContent !== text)
       $("walk-status").textContent = text;
   };
+  const movement = walkingSteps(motion, (yaw, distance) => {
+    const reason = walk.step(yaw, distance);
+    redraw();
+    status(reason || Math.round(walk.offset) + " m from landing · Drag to look");
+    return reason;
+  });
   function cancel() {
-    cancelAnimationFrame(animation);
-    animation = null;
+    movement.cancel();
     if (dialog.open) dialog.close();
   }
   function expand(value) {
@@ -179,25 +216,9 @@ export function surfaceControls({
     redraw();
     status("Back at landing point");
   };
-  function step(direction) {
-    if (animation || !view?.ground || city.site.water || dialog.open) return;
-    const yaw = view.heading + (direction * Math.PI) / 2;
-    const start = performance.now();
-    let moved = 0;
-    function tick(now) {
-      const t = motion.matches
-        ? 1
-        : Math.min(1, Math.max(0, (now - start) / 360));
-      const distance = 3 * t * t * (3 - 2 * t);
-      const reason = walk.step(yaw, distance - moved);
-      moved = distance;
-      redraw();
-      status(
-        reason || Math.round(walk.offset) + " m from landing · Drag to look",
-      );
-      animation = reason || t === 1 ? null : requestAnimationFrame(tick);
-    }
-    animation = requestAnimationFrame(tick);
+  function step(direction, repeat = false) {
+    if (!view?.ground || city.site.water || dialog.open) return;
+    movement.push(view.heading + (direction * Math.PI) / 2, repeat);
   }
   for (const button of tools.querySelectorAll("[data-walk]"))
     button.onclick = () => step(+button.dataset.walk);
@@ -210,7 +231,7 @@ export function surfaceControls({
     const direction = { w: 0, a: -1, s: 2, d: 1 }[e.key.toLowerCase()];
     if (direction !== undefined) {
       e.preventDefault();
-      step(direction);
+      step(direction, e.repeat);
     }
   });
   let viewer;

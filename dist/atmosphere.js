@@ -1,4 +1,4 @@
-import { surfaceControls } from "./surface.js";
+import { surfaceControls } from "./surface.js?v=43";
 import { installSearch, panorama } from "./flight-places.js";
 import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
 import { atmosphereRenderer } from "./atmosphere-render.js?v=39";

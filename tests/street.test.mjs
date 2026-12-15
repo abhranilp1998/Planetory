@@ -287,7 +287,7 @@ test("Street View uses the snapped eye and current bearing with dateline wrappin
 });
 
 import { walker } from "../dist/street-data.js";
-import { nearbyPhoto, photoQuery } from "../dist/surface.js";
+import { nearbyPhoto, photoQuery, walkingSteps } from "../dist/surface.js";
 import { viewpoint } from "../dist/flight-places.js";
 
 test("a walk updates the camera and photo coordinates but leaves the Kolkata landing intact", () => {
@@ -380,4 +380,44 @@ test("photo search uses a bounded geographic area and limits in-app photos to cr
     assert.equal(fallback.id, sample.id);
     assert.equal(fallback.url, undefined);
   }
+});
+
+test("rapid taps retain direction and distance, while reset clears queued walking", (t) => {
+  const frames = new Map();
+  let id = 0;
+  globalThis.requestAnimationFrame = (tick) => {
+    frames.set(++id, tick);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (key) => frames.delete(key);
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const complete = () => {
+    const [key, tick] = frames.entries().next().value;
+    frames.delete(key);
+    tick(performance.now() + 500);
+  };
+  const steps = [];
+  const movement = walkingSteps({ matches: false }, (yaw, metres) => {
+    steps.push([yaw, metres]);
+  });
+  movement.push(0);
+  movement.push(0);
+  movement.push(Math.PI / 2);
+  movement.push(0, true);
+  complete();
+  complete();
+  complete();
+  assert.deepEqual(steps, [[0, 3], [0, 3], [Math.PI / 2, 3]]);
+  assert.equal(frames.size, 0);
+  movement.push(0);
+  movement.push(0);
+  movement.cancel();
+  assert.equal(frames.size, 0);
+  movement.push(Math.PI);
+  complete();
+  assert.deepEqual(steps.at(-1), [Math.PI, 3]);
+  assert.equal(frames.size, 0);
 });
