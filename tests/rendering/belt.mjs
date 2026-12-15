@@ -39,18 +39,22 @@ async function visit(list) {
     await frame();
     const ctx = canvas.getContext("2d");
     const r = canvas.getBoundingClientRect();
-    const colors = ctx.getImageData(
-      canvas.width / 2 - 10,
-      canvas.height / 2 - 10,
-      20,
-      20,
-    ).data;
+    // A binary has empty sky between its components. Require lit pixels
+    // on both sides in its opening pose and retain the central check elsewhere.
+    const lit = (x) => {
+      const data = ctx.getImageData(x - 10, canvas.height / 2 - 10, 20, 20).data;
+      return data.some((c, i) => i % 4 === 1 && c > 22 && data[i+2] > 100);
+    };
+    const center = canvas.width / 2;
+    const visible = number === 90
+      ? lit(center - canvas.height * .26) && lit(center + canvas.height * .26)
+      : lit(center);
     if (
       r.width < 60 ||
       r.height < 50 ||
       r.left < -2 ||
       r.right > innerWidth + 2 ||
-      !colors.some((c, i) => i % 4 === 1 && c > 22)
+      !visible
     )
       throw Error("Empty or clipped model " + name);
     checked.push(number);

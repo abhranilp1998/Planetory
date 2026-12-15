@@ -2,6 +2,7 @@
 // by the ES module loader only when the corresponding surface is requested.
 import { modelAsset } from "./model-loading.js";
 import { viewVector } from "./orbit-camera.js";
+import { beltFits } from "./belt-fits.js";
 import { damitCatalog } from "./damit-catalog.js";
 
 const tau = 2 * Math.PI;
@@ -99,6 +100,7 @@ export function rockNote(obj) {
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
+  if (beltFits[obj.number]) return beltFits[obj.number].note;
   const fit = solution(key, obj);
   if (fit) {
     const alternatives = fit[3]?.length ? " Other pole solutions exist." : "";
@@ -117,6 +119,7 @@ export function rockNote(obj) {
 }
 export function rockSources(obj) {
   const key = keyOf(obj);
+  if (beltFits[obj.number]) return beltFits[obj.number].sources;
   const model = solution(key, obj);
   if (model)
     return [
@@ -153,7 +156,7 @@ export function unpackShape({ vertices, data }) {
     bytes.length < vertexBytes + 24 ||
     (bytes.length - vertexBytes) % 6
   )
-    throw Error("Invalid DAMIT shape length");
+    throw Error("Invalid shape length");
   const view = new DataView(bytes.buffer);
   const p = Float32Array.from(
     { length: vertices * 3 },
@@ -163,7 +166,7 @@ export function unpackShape({ vertices, data }) {
     { length: (bytes.length - vertexBytes) / 2 },
     (_, i) => view.getUint16(vertexBytes + i * 2, true),
   );
-  if (faces.some((i) => i >= vertices)) throw Error("Invalid DAMIT triangle");
+  if (faces.some((i) => i >= vertices)) throw Error("Invalid mesh triangle");
   let volume = 0;
   for (let i = 0; i < faces.length; i += 3) {
     const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
@@ -183,8 +186,9 @@ const assets = new Map();
 function request(key, obj) {
   const spacecraft = Object.hasOwn(models, key);
   const number = records.get(key)?.[0] || obj?.number;
-  if (!spacecraft && !solution(key, obj)) return;
-  const name = spacecraft ? key : "damit-" + number;
+  const sphere = beltFits[number]?.mesh;
+  if (!spacecraft && !sphere && !solution(key, obj)) return;
+  const name = spacecraft ? key : (sphere ? "sphere-" : "damit-") + number;
   if (!assets.has(name)) {
     const url = "./assets/rocks/" + name + ".js?v=1";
     assets.set(
@@ -201,6 +205,11 @@ function request(key, obj) {
     );
   }
   return assets.get(name);
+}
+
+function rotationHours(key, obj) {
+  return beltFits[obj.number]?.hours || solution(key, obj)?.[1] ||
+    obj.rotation || records.get(key)?.[5];
 }
 
 export class Rocks {
@@ -247,8 +256,7 @@ export class Rocks {
       output = { canvas, ctx: canvas.getContext("2d") };
     }
     cache.set(id, output);
-    const period =
-      solution(key, obj)?.[1] || obj.rotation || records.get(key)?.[5];
+    const period = rotationHours(key, obj);
     const stamp = [
       size,
       !!request(key, obj)?.value,
@@ -274,7 +282,6 @@ export class Rocks {
   render(obj, pose, clock = 0, size = 384) {
     if (this.status(obj) !== "ready") return null;
     const key = keyOf(obj);
-    const rec = records.get(key);
     const grid = request(key, obj)?.value;
     const step = size < 96 ? 16 : size < 300 ? 32 : grid ? 64 : 48;
     const id = [key, obj.number, !!grid, step].join("/");
@@ -293,7 +300,7 @@ export class Rocks {
         pixels: new Uint8ClampedArray(size * size * 4),
         z: new Float32Array(size * size),
       };
-    const period = solution(key, obj)?.[1] || obj.rotation || rec?.[5];
+    const period = rotationHours(key, obj);
     const spin = spinAt(period, clock, size);
     const rotation = {
       yaw: pose.yaw + (firstMeridian[key] || 0) - spin,
@@ -393,9 +400,8 @@ function readGrid({ bytes, n, stride }, step, grid, p, tone) {
 
 // Effective diameter is a scalar. For unknown shapes soft shading provides a
 // body-fixed orientation cue without manufacturing ridges or craters.
-function referenceSurface(key, grid, p, tone) {
-  const axes = studies[key]?.[6] || [1, 1, 1],
-    radius = Math.max(...axes);
+function referenceSurface(axes, grid, p, tone) {
+  const radius = Math.max(...axes);
   for (let i = 0; i < grid.count; i++) {
     const j = 3 * i,
       x = grid.axes[j],
@@ -409,14 +415,44 @@ function referenceSurface(key, grid, p, tone) {
       0.05 * Math.cos(10*y + 5*z + x) + 0.035 * Math.sin(18*z - 8*x + 3*y);
   }
 }
+// For a synchronous pair, a single rotation about the spin axis moves
+// both ellipsoids and keeps their long axes on the line of centers.
+function binarySurface({ components, separation }, n) {
+  const unit = topology(Math.min(32, n));
+  const count = unit.count * 2;
+  const p = new Float32Array(count * 3);
+  const faces = new Uint16Array(unit.faces.length * 2);
+  // Equal bulk density. Distribute the orbit radii by component volume.
+  const [v1, v2] = components.map(([a,b,c]) => a * b * c);
+  const centers = [-separation * v2 / (v1 + v2), separation * v1 / (v1 + v2)];
+  const radius = Math.max(...centers.map((x,k) => Math.abs(x) + components[k][0]));
+  for (let k = 0; k < 2; k++) {
+    const offset = k * unit.count;
+    const [a,b,c] = components[k];
+    for (let i = 0; i < unit.count; i++) {
+      const j = 3*i, t = 3*(i + offset);
+      const x = unit.axes[j], y = unit.axes[j+1], z = unit.axes[j+2];
+      const scale = 1 / Math.hypot(x,y,z);
+      p[t] = (centers[k] + a*x*scale) / radius;
+      p[t+1] = b*y*scale / radius;
+      p[t+2] = c*z*scale / radius;
+    }
+    for (let i = 0; i < unit.faces.length; i++)
+      faces[k*unit.faces.length+i] = unit.faces[i] + offset;
+  }
+  return { p, count, faces };
+}
+
 function mesh(obj, key, source, n) {
+  const fit = beltFits[obj.number];
+  if (fit?.components) source = binarySurface(fit, n);
   const grid = source?.p ? source : topology(n);
   const { count, faces } = grid;
   const p = source?.p || new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
   const tone = new Float32Array(count).fill(1);
   if (source?.bytes) readGrid(source, n, grid, p, tone);
-  else if (!source) referenceSurface(key, grid, p, tone);
+  else if (!source) referenceSurface(fit?.axes || studies[key]?.[6] || [1,1,1], grid, p, tone);
   // Smooth across adjoining plates using the face areas as weights.
   for (let i = 0; i < faces.length; i += 3) {
     const a = 3 * faces[i],

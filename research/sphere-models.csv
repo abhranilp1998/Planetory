@@ -1,0 +1,4 @@
+number,name,method,vertices,triangles,source,sha256
+128,Nemesis,MPCD,2738,5472,https://observations.lam.fr/astero/3Dshape/128_Nemesis_mpcd.obj,901457d4b545e16eb6fa7c3094c9ba54961fbc3554628df147d836d0500cac7c
+145,Adeona,ADAM,578,1152,https://observations.lam.fr/astero/3Dshape/145_Adeona_adam.obj,f5bcc95b23bcf07556006af19a11834d068ad9b89256293fad1d200fd91b2d69
+324,Bamberga,MPCD,4498,8992,https://observations.lam.fr/astero/3Dshape/324_Bamberga_mpcd.obj,3d482651df43b25da8753a3eb4cd356664fbf365ddce2c88170d3013a81fcd38

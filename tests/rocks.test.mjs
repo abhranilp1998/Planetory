@@ -157,12 +157,12 @@ test("New DAMIT meshes match the audited numbers, triangulations, citations and 
   assert.match(rockNote(belt.find(o=>o.number===241)),/differs/);
 });
 
-test("All 480 asteroids use a reachable archive mesh or a labeled size reference", async () => {
+test("All 480 asteroids use a reachable mesh, documented fit or labeled size reference", async () => {
   assert.equal(belt.length, 480);
   const engine = new Rocks();
   const pose = homePose("rock"),
     moved = turn(pose, 0.83, -0.86);
-  const sources = { spacecraft: 0, damit: 0, reference: 0 };
+  const sources = { spacecraft: 0, damit: 0, sphere: 0, binary: 0, ellipsoid: 0, reference: 0 };
   for (const body of belt) {
     assert.ok(isRock(body));
     await engine.prepare(body);
@@ -184,15 +184,18 @@ test("All 480 asteroids use a reachable archive mesh or a labeled size reference
         body.name,
       );
     } else if (note.includes("PDS")) sources.spacecraft++;
+    else if (note.includes("VLT/SPHERE")) sources.sphere++;
+    else if (note.startsWith("Binary")) sources.binary++;
+    else if (/ellipsoid/i.test(note)) sources.ellipsoid++;
     else {
-      assert.match(note, /Size reference|Ellipsoid/);
+      assert.match(note, /Size reference/);
       sources.reference++;
     }
     assert.notEqual(pixels, digest(changed.pixels), body.name);
     if ([2, 3, 16, 243, 253].includes(body.number))
       assert.notEqual(outline, silhouette(changed), body.name);
   }
-  assert.deepEqual(sources, { spacecraft: 3, damit: 454, reference: 23 });
+  assert.deepEqual(sources, { spacecraft: 3, damit: 454, sphere: 3, binary: 1, ellipsoid: 10, reference: 9 });
   assert.ok(engine.cache.size <= 12);
 });
 

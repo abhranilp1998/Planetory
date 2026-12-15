@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { beltFits } from "../dist/belt-fits.js";
+import { homePose, turn } from "../dist/orientation.js";
+import { Rocks, rockSources, rockNote } from "../dist/rocks.js";
+import { belt } from "../dist/small-encounters.js";
+
+const pose = homePose("rock");
+const lookup = (number) => belt.find((body) => body.number === number);
+const csv = (file) => readFileSync(new URL("../research/" + file, import.meta.url), "utf8")
+  .trim().split("\n").slice(1).map(line => line.split(","));
+const bounds = (xyz) => [0,1,2].map(axis => {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = axis; i < xyz.length; i += 3) {
+    lo = Math.min(lo, xyz[i]);
+    hi = Math.max(hi, xyz[i]);
+  }
+  return [hi - lo, (lo + hi) / 2];
+});
+function close(a, b, eps = 1e-5) {
+  assert.ok(Math.abs(a-b) < eps, a + " vs " + b);
+}
+
+test("VLT model identifiers, geometry, source fingerprints and silhouettes agree", async () => {
+  const rows = csv("sphere-models.csv");
+  assert.deepEqual(rows.map(row => +row[0]), [128,145,324]);
+  for (const [n,name,method,vertices,triangles,url,hash] of rows) {
+    const body = lookup(+n), rocks = new Rocks();
+    assert.equal(body.name, name);
+    assert.equal(await rocks.prepare(body), "ready");
+    assert.match(rockNote(body), new RegExp(method));
+    assert.equal(rockSources(body)[1][1], url);
+    const raw = readFileSync(new URL("../dist/assets/rocks/sphere-" + n + ".js", import.meta.url), "utf8");
+    assert.ok(raw.includes(url) && raw.includes(hash));
+    const frame = rocks.render(body, pose, 0, 256);
+    const mask = frame.z.map(Number.isFinite);
+    const mesh = [...rocks.cache.values()][0];
+    assert.equal(mesh.count, +vertices);
+    assert.equal(mesh.faces.length, +triangles * 3);
+    assert.equal(+triangles, 2*mesh.count-4);
+    assert.ok(mesh.p.every(Number.isFinite));
+    const rotated = rocks.render(body, turn(pose, 1, .7), 0, 256);
+    assert.ok(mask.filter((x,i) => x !== +Number.isFinite(rotated.z[i])).length > 250);
+  }
+});
+
+test("Gaia ratios and signed playback match the archived rows, including quality flags", () => {
+  const fitted = [];
+  for (const [num,name,,,damit,flags,h,b,c,db,dc] of csv("asteroid-audit.csv")) {
+    if (damit !== "none" || +num === 90 || !h || +flags === 24) continue;
+    const fit = beltFits[num];
+    fitted.push(+num);
+    assert.equal(lookup(+num).name, name);
+    close(fit.hours, +h);
+    close(fit.axes[1], +b);
+    close(fit.axes[2], +c);
+    assert.ok(fit.note.includes((+db).toFixed(2)) && fit.note.includes((+dc).toFixed(2)));
+    if (+flags) assert.match(fit.note, /Tentative/);
+  }
+  assert.deepEqual(fitted, [92,228,397,398,429,459,510]);
+  assert.ok(!beltFits[288]?.axes);
+  assert.match(rockNote(lookup(429)), /13.577/);
+});
+
+test("All ten triaxial fits preserve their ratios on the actual mesh", () => {
+  const ids = Object.keys(beltFits).filter(id => beltFits[id].axes);
+  assert.equal(ids.length, 10);
+  for (const id of ids) {
+    const rocks = new Rocks();
+    rocks.render(lookup(+id),pose,0,192);
+    const dims = bounds([...rocks.cache.values()][0].p);
+    const axes = beltFits[id].axes;
+    for (let i = 0; i < 3; i++) close(dims[i][0]/dims[0][0], axes[i]/axes[0]);
+  }
+  assert.match(rockNote(lookup(75)),/inconclusive/);
+});
+
+test("Antiope has two separate meshes at the published relative scale and mutual period", () => {
+  const rocks = new Rocks(), body = lookup(90);
+  const front = {yaw:0, lat:0, roll:0};
+  const frame = rocks.render(body,front,0,256);
+  const original = frame.pixels.slice();
+  const model = [...rocks.cache.values()][0];
+  const split = model.count/2;
+  const [left,right] = [0,1].map(k => bounds(model.p.subarray(3*k*split,3*(k+1)*split)));
+  const scale = 171/(right[0][1]-left[0][1]);
+  for (let axis = 0; axis < 3; axis++) {
+    close(left[axis][0]*scale/2,[46.5,43.5,41.8][axis]);
+    close(right[axis][0]*scale/2,[44.7,41.4,39.8][axis]);
+  }
+  assert.ok(model.faces.every((idx,i) => (idx < split) === (i < model.faces.length/2)));
+  const visible = (x) => frame.pixels[4*(128*256+x)+3] > 0;
+  assert.ok(visible(55) && !visible(128) && visible(208));
+  rocks.render(body,front,16.5051*900,256);
+  assert.ok(!visible(55) && visible(128) && !visible(208));
+  rocks.render(body,front,16.5051*3600,256);
+  assert.ok(original.filter((v,i) => Math.abs(v-frame.pixels[i])>5).length < 200);
+});
