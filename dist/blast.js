@@ -196,10 +196,8 @@ export function installBlast(scene) {
         };
         position(0);
         last = performance.now();
-        pause(
-          scene.reduced.matches ||
-            (node.remnant && remnantAsset(node.id).state !== "ready"),
-        );
+        // advance() already holds the clock while the geometry loads.
+        pause(scene.reduced.matches);
         play.focus({ preventScroll: true });
       };
     },

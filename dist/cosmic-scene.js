@@ -987,7 +987,7 @@ export class CosmicScene {
     c.save();
     c.globalAlpha = cam.alpha;
     const labels = [];
-    let modelState = "ready";
+    let modelState = "ready", remnantPreview = false;
     const guides = this.stage.dataset.labels !== "off";
     if (!this.orbitScene && guides && (n.body || n.satellite || n.starType))
       drawOrbitGuide(
@@ -1024,6 +1024,10 @@ export class CosmicScene {
         if (modelState === "ready") {
           if (this.blast) drawBlast(this,c,n,x,y,this.width);
           else this.volumes.draw(c,n,x,y,this.width,this,clock);
+        } else if (n.remnant) {
+          // Same source geometry and camera as the detailed model. Chart
+          // visitors already have this compact version when they arrive.
+          remnantPreview = this.volumes.preview(c, n, x, y, this.width, this);
         }
       }
       else if (n.image)
@@ -1087,7 +1091,7 @@ export class CosmicScene {
     showModelNotice(
       this.modelNotice,
       modelState,
-      n.name + " model",
+      remnantPreview ? n.name + " · HD model" : n.name + " model",
       base.x,
       base.y,
     );

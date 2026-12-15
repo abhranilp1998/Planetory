@@ -127,6 +127,8 @@ try {
           const retry = page
             .locator(".model-notice:not([hidden]) button")
             .filter({ hasText: "Retry" });
+          await page.getByText(/HD model unavailable/).waitFor();
+          await shot("preview-retry");
           await retry.click();
         }
         await loaded();

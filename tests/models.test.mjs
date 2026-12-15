@@ -419,3 +419,17 @@ test("WebGL stellar cells match the CPU field across all wrapped slice edges", (
         assert.ok(Math.abs(map[offset]/255-noise(x,y,z))<=.5/255);
       }
 });
+
+test("A late uncancellable download restores detail when no retry has superseded it", async () => {
+  let complete;
+  const asset = modelAsset("./late.js", () => new Promise(resolve => { complete = resolve; }), 20);
+  assert.equal(await asset.ready, null);
+  assert.equal(asset.state, "unavailable");
+  const mesh = { samples: 42000 };
+  complete(mesh);
+  await Promise.resolve();
+  assert.equal(asset.state, "ready");
+  assert.equal(await asset.ready, mesh);
+  assert.equal(asset.value, mesh);
+  assert.equal(await asset.retry(), mesh);
+});

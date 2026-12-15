@@ -68,6 +68,42 @@ try {
             ),
         );
         await page.screenshot({ path: resolve(out, tag + "-approach.png") });
+        if (!cpu) {
+          // Hold the detailed geometry until the real deadline. A new attempt
+          // is unnecessary when the original download finishes by itself.
+          const gate = Promise.withResolvers();
+          let attempts = 0;
+          await page.route("**/assets/remnants/tycho.js?*", async (route) => {
+            attempts++;
+            await gate.promise;
+            await route.continue();
+          });
+          try {
+            await page.goto(url + "/cosmos.html#tycho", {
+              waitUntil: "domcontentloaded",
+            });
+            await page.getByText(/Loading Tycho.*HD model/).waitFor();
+            await page
+              .getByText(/Tycho.*HD model unavailable/)
+              .waitFor({ timeout: 22000 });
+            await page.screenshot({
+              path: resolve(out, tag + "-tycho-preview.png"),
+            });
+          } finally {
+            gate.resolve();
+          }
+          await page
+            .locator("#sky-stage .model-notice:not([hidden])")
+            .waitFor({ state: "hidden", timeout: 9000 });
+          assert.equal(attempts, 1);
+          await page.screenshot({
+            path: resolve(out, tag + "-tycho-ready.png"),
+          });
+          console.log(
+            tag,
+            "Tycho preview and automatic recovery after timeout passed",
+          );
+        }
         assert.deepEqual(errors, []);
         console.log(
           tag,

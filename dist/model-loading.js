@@ -18,7 +18,9 @@ export function modelAsset(url, read, timeout = 15000) {
       return asset.ready;
     },
   };
+  let generation = 0;
   function start(path, retrying = false) {
+    const attempt = ++generation;
     asset.state = "loading";
     asset.retrying = retrying;
     asset.ready = new Promise((resolve) => {
@@ -29,9 +31,17 @@ export function modelAsset(url, read, timeout = 15000) {
         controller.abort();
       }, timeout);
       function finish(value) {
-        // A dynamic import cannot be cancelled. Discard its result if a
-        // newer request can have started since this attempt timed out.
-        if (settled) return;
+        // A timed-out import may still finish. Keep Retry available at the
+        // deadline, but recover automatically until the user starts a new try.
+        if (attempt !== generation) return;
+        if (settled) {
+          if (value != null && asset.state === "unavailable") {
+            asset.ready = Promise.resolve(value);
+            asset.value = value;
+            asset.state = "ready";
+          }
+          return;
+        }
         settled = true;
         clearTimeout(deadline);
         asset.value = value;
