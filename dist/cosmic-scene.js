@@ -32,6 +32,7 @@ import {
   showModelNotice,
   textureNotice,
 } from "./model-loading.js";
+import { closeView, zoomLimit } from "./close-view.js";
 import { Globes, drawMiniature } from "./globes.js";
 import {
   anchorPan,
@@ -116,6 +117,7 @@ export class CosmicScene {
     this.showDetails = showDetails;
     this.subjectTarget = stage.querySelector("#focus-object");
     this.zoomState = zoomState;
+    this.showApproach = closeView(stage, stage.querySelector("#sky-atmosphere"));
     this.stage = stage;
     this.travel = travel;
     this.interrupt = interrupt;
@@ -212,7 +214,8 @@ export class CosmicScene {
     this.orbitStamp = 0;
     this.wheelOut = 0;
     this.zoomIntent = null;
-    this.zoomState(1);
+    this.approachPoint = null;
+    this.zoomState(1, this.zoomLimit);
   }
   guideTo(u, v) {
     if (
@@ -232,6 +235,12 @@ export class CosmicScene {
     if (this.w === w && this.h === h) return;
     this.labelWidthsDirty = true;
     if (this.w && this.h) {
+      if (this.approachPoint) {
+        this.approachPoint = {
+          x: this.approachPoint.x * w / this.w,
+          y: this.approachPoint.y * h / this.h,
+        };
+      }
       this.goalX *= w / this.w;
       this.goalY *= h / this.h;
       this.panX = this.goalX;
@@ -350,7 +359,7 @@ export class CosmicScene {
       this.panX = this.goalX = previous.x * this.w;
       this.panY = this.goalY = previous.y * this.h;
       this.zoom = this.goalZoom = previous.zoom;
-      this.zoomState(this.zoom, 6);
+      this.zoomState(this.zoom, this.zoomLimit);
       this.returnViews.delete(n.id);
     } else if (
       point?.pose &&
@@ -445,7 +454,7 @@ export class CosmicScene {
         1,
         4,
       );
-      this.zoomState(this.zoom, 6);
+      this.zoomState(this.zoom, this.zoomLimit);
     }
     this.buildPins();
     this.flight = null;
@@ -793,6 +802,10 @@ export class CosmicScene {
       this.driftX = mix(this.driftX, this.pointerX, blend * 0.4);
       this.driftY = mix(this.driftY, this.pointerY, blend * 0.4);
       this.draw(t);
+      this.showApproach(
+        !this.flight && !this.inspecting && !this.touring && this.node.id,
+        this.zoom, this.globes?.earthView, this.approachPoint || this.focus,
+      );
       this.onDraw?.(t);
     }
     this.resume();
@@ -1797,6 +1810,9 @@ export class CosmicScene {
         return id;
     }
   }
+  get zoomLimit() {
+    return this.inspecting || this.polar || this.touring ? 6 : zoomLimit(this.node);
+  }
   changeZoom(factor, px, py, cross = true, to, angle = 0, pin) {
     if (!this.node || !(factor > 0) || this.zoomArrival) return;
     if (this.flight && cross) {
@@ -1812,7 +1828,7 @@ export class CosmicScene {
       : this.focus;
     const from = { x: px ?? focus.x, y: py ?? focus.y };
     const before = this.goalZoom;
-    const limit = 6;
+    const limit = this.zoomLimit;
     const next = clamp(before * factor, 1, limit);
     if (cross && factor > 1) {
       const now = performance.now();
@@ -1850,6 +1866,7 @@ export class CosmicScene {
         }
       } else this.zoomIntent = null;
     } else this.zoomIntent = null;
+    this.approachPoint = to || from;
     this.goalZoom = next;
     this.zoomState(next, limit);
     const turnBy =

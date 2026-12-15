@@ -77,6 +77,12 @@ Chrome and Firefox run with WebGL enabled and disabled. WebKit’s fallback test
 
 GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. After editing an import map, run `node scripts/update-policy.mjs` to refresh its SHA-256 hash before running the tests.
 
+## Close-up controls
+
+In [Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#earth), scroll, pinch or use **+** to magnify a globe up to 12× or a star up to 16×. Earth also supports close-ups in Explorer. Above 6.2×, choose the atmosphere guide or dismiss the suggestion and continue rotating. Zoom back below 5.5× to reset it.
+
+**Enter atmosphere** starts the Earth flight over the marked coordinates. The selection passes through single-use session storage in the same tab. If storage is blocked, choose a target inside the guide. **Explore solar layers** opens a four-stop guide from the photosphere to the corona. The Sun is a procedural illustration.
+
 ## Earth close-ups
 
 The globe streams visible parts of NASA’s [Blue Marble with topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/) at close range. The July 2004 composite covers the world at 21,600 × 10,800 pixels. The simulated cloud layer fades to show the terrain. The original map stays visible during loading or recovery. To regenerate the tiles, install Sharp 0.34.5 and run `node scripts/earth-tiles.mjs /path/to/world.topo.200407.3x21600x10800.jpg` with the global 2 km JPEG.

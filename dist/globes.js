@@ -249,6 +249,7 @@ export class Globes {
       this.detail=null;
     }
     this.detailActive = false;
+    this.earthView = null;
     this.w = w;
     this.h = h;
     const gl = this.gl;
@@ -341,7 +342,8 @@ export class Globes {
       this.detailTime = now;
       this.detailActive = true;
       detail = this.detail ??= new EarthDetail(gl, this.w);
-      detail.update({w:this.w,h:this.h,x,y,r,lon,lat,roll,q},now);
+      this.earthView = {w:this.w,h:this.h,x,y,r,lon,lat,roll,q};
+      detail.update(this.earthView,now);
     }
     const tex = gl && full.image ? this.texture(id) : null;
     if (!tex) {

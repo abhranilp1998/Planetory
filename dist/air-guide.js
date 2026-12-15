@@ -1,3 +1,4 @@
+import { solarLayers } from "./solar-layers.js";
 import { airGuide } from "./atmospheres.js";
 
 function node(tag, text, cls) {
@@ -34,7 +35,10 @@ export function setAirGuide(control, subject) {
     source.href = info.source;
     source.target = "_blank";
     source.rel = "noopener noreferrer";
-    body.append(node("small", title), node("h3", info.headline), node("p", info.detail), node("p", info.feature), source);
+    body.append(node("small", title));
+    if (subject.id === "sun") solarLayers(body);
+    else body.append(node("h3", info.headline), node("p", info.detail), node("p", info.feature));
+    body.append(source);
     dialog.append(head,body);
     document.body.append(dialog);
     dialog.addEventListener("close", () => {

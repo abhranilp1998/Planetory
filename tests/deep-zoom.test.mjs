@@ -140,3 +140,17 @@ test("polar charts and full-image inspection retain their independent zoom", () 
     assert.equal(scene.goalZoom, 6);
   }
 });
+
+test("Zoom buttons can pass 6x without changing the focused Earth or Sun", () => {
+  for (const [id,limit] of [["earth",12],["sun",16]]) {
+    const scene=view(id);
+    for(let i=0;i<14;i++){
+      scene.changeZoom(1.38);
+      scene.draw();
+    }
+    assert.equal(scene.node.id,id);
+    assert.equal(scene.goalZoom,limit);
+    scene.center();
+    assert.equal(scene.goalZoom,1);
+  }
+});

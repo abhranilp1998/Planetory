@@ -775,7 +775,7 @@ function inspect(enabled) {
   if (!enabled && scene.savedView) {
     Object.assign(scene, scene.savedView);
     scene.savedView = null;
-    scene.zoomState(scene.goalZoom, 6);
+    scene.zoomState(scene.goalZoom, scene.zoomLimit);
   }
   setFeature(-1);
   $("#restore").hidden = $("#image-tools").hidden = !enabled;
@@ -1188,7 +1188,7 @@ function renderPanel() {
       make("p", "", ids.length + " nearby · closest to your tap first"),
       targetList(ids),
     );
-    if (scene.goalZoom < 6) {
+    if (scene.goalZoom < scene.zoomLimit) {
       const zoom = make("button", "chart-action", "Zoom in here");
       zoom.onclick = () => {
         dialog.close();

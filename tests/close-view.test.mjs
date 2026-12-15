@@ -120,3 +120,47 @@ test("A cropped stellar raster samples the same 3D surface as the uncropped star
       }
   assert.ok(stellarExtent > 1);
 });
+
+import { earthPoint, zoomLimit } from "../dist/close-view.js";
+import { objects } from "../dist/cosmic-objects.js";
+test("The atmosphere target follows the screen ray, including rolled and wrapped views", () => {
+  const p = { ...pose, lat: 0, lon: 0, r: 100 };
+  assert.deepEqual(earthPoint(p, { x: 600, y: 400 }), [0, 0]);
+  assert.deepEqual(earthPoint(p, { x: 650, y: 400 }), [0, 30]);
+  assert.deepEqual(
+    earthPoint({ ...p, lon: Math.PI }, { x: 650, y: 400 }),
+    [0, -150],
+  );
+  assert.deepEqual(
+    earthPoint({ ...p, roll: Math.PI / 2 }, { x: 600, y: 350 }),
+    [0, 30],
+  );
+  assert.equal(earthPoint(p, { x: 701, y: 400 }), null);
+});
+test("Only stellar and planetary close-ups use the extended camera range", () => {
+  for (const id of ["sun", "sirius", "vega"])
+    assert.equal(zoomLimit(objects.get(id)), 16);
+  for (const id of ["earth", "mars", "saturn"])
+    assert.equal(zoomLimit(objects.get(id)), 12);
+  for (const id of ["sol", "star-chart", "universe"])
+    assert.equal(zoomLimit(objects.get(id)), 6);
+});
+
+test("The four tiles sharing a corner blend continuously as one loads", () => {
+  const detail = new EarthDetail(null, 500);
+  detail.strength = 1;
+  const data = new Uint8Array(902 * 902 * 4);
+  for (const id of [131, 132, 155, 156]) {
+    detail.slots.set(id, { alpha: 1, map: { data } });
+    detail.table[id * 4 + 2] = 255;
+  }
+  for (const level of [0, 82, 255]) {
+    detail.table[156 * 4 + 2] = level;
+    detail.slots.get(156).alpha = level / 255;
+    for (const u of [0.5 - 1e-8, 0.5 + 1e-8])
+      for (const v of [0.5 - 1e-8, 0.5 + 1e-8]) {
+        const alpha = detail.sample(u, v, []);
+        assert.ok(Math.abs(alpha - level / 255) < 1e-8);
+      }
+  }
+});

@@ -7,6 +7,7 @@ const columns = 24,
   rows = 12,
   edge = 902,
   tau = 2 * Math.PI;
+const ramp = (v) => (v >= 1 ? 1 : v * v * (3 - 2 * v));
 const clamp = (x) => Math.max(0, Math.min(1, x));
 export function visibleTiles({ w, h, x, y, r, lon, lat, roll, q }, capacity) {
   const scores = new Map();
@@ -223,8 +224,8 @@ export class EarthDetail {
         (data[m] * (1 - fx) + data[m + 4] * fx) * fy;
     }
     let weight = slot.alpha;
-    const dx = Math.min(x, 1 - x) * 10,
-      dy = Math.min(y, 1 - y) * 10;
+    const dx = ramp(Math.min(x, 1 - x) * 10),
+      dy = ramp(Math.min(y, 1 - y) * 10);
     if (dx < 1)
       weight *=
         dx +
@@ -239,6 +240,15 @@ export class EarthDetail {
         ((1 - dy) *
           (this.table[(id + (y < 0.5 ? -columns : columns)) * 4 + 2] ?? 255)) /
           255;
+    // At a shared corner all four cells must agree even while the
+    // diagonally opposite tile is absent or still fading in.
+    if (dx < 1 && dy < 1) {
+      const diagonal =
+        (row + (y < 0.5 ? -1 : 1)) * columns +
+        ((col + (x < 0.5 ? columns - 1 : 1)) % columns);
+      const alpha = (this.table[diagonal * 4 + 2] ?? 255) / 255;
+      weight *= 1 - (1 - alpha) * (1 - dx) * (1 - dy);
+    }
     return weight * this.strength;
   }
 }
@@ -258,6 +268,7 @@ vec3 terrainColor(vec3 base,vec2 uv) {
   vec2 ramp=smoothstep(vec2(0.),vec2(.1),min(local,1.-local));
   if(ramp.x<1.)weight*=mix(tile(cell+vec2(sign(local.x-.5),0.)).b,1.,ramp.x);
   if(ramp.y<1.)weight*=mix(tile(cell+vec2(0.,sign(local.y-.5))).b,1.,ramp.y);
+  if(ramp.x<1. && ramp.y<1.)weight*=mix(1.,tile(cell+sign(local-.5)).b,(1.-ramp.x)*(1.-ramp.y));
   vec2 st=(floor(slot.rg*255.+.5)+(1.+local*900.)/902.)/detail.x;
   return mix(base,texture2D(terrain,st).rgb,weight);
 }

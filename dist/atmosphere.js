@@ -18,7 +18,23 @@ const altitudeOf = (index) => flight[index].altitude;
 const layerAt = () => Math.max(0, flight.findIndex(({ id }) => "#" + id === location.hash));
 let index = layerAt();
 let shells = false, ions = false;
-let target = start?.point ?? sample;
+// Accept only an explicit projection from the globe, once in this tab.
+// Device location and the coordinates entered in the form stay separate.
+function fromGlobe() {
+  const url=new URL(location.href);
+  if (url.searchParams.get("from")!=="globe" || start) return null;
+  url.searchParams.delete("from");
+  history.replaceState(null,"",url);
+  try {
+    const point=JSON.parse(sessionStorage.getItem("atlas-globe-point"));
+    sessionStorage.removeItem("atlas-globe-point");
+    if (Array.isArray(point) && point.length===2 && point.every(Number.isFinite))
+      return coordinates(...point,4);
+  } catch { /* Storage may be disabled. */ }
+  return null;
+}
+const selectedPoint=fromGlobe();
+let target = selectedPoint ?? start?.point ?? sample;
 let [latitude, longitude] = target;
 let orbit = 0;
 let altitude = altitudeOf(index);
@@ -564,6 +580,13 @@ $("use-location").onclick = () => {
 window.addEventListener("hashchange", () => select(layerAt(), false));
 new ResizeObserver(() => { requestDetail(); refresh(); }).observe(scene);
 $("target-fix").textContent = start?.name ?? "Kolkata · sample";
+if (selectedPoint) {
+  const label=target.map(n=>n.toFixed(4)+"°").join(", ");
+  $("target-name").textContent="Globe · "+label;
+  $("target-fix").textContent=label;
+  $("target-lat").value=target[0];
+  $("target-lon").value=target[1];
+}
 if(start){
   $("target-name").textContent=start.name+" · Kolkata";
   $("target-lat").value=target[0];

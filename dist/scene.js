@@ -4,6 +4,7 @@ import {
   showModelNotice,
   textureNotice,
 } from "./model-loading.js";
+import { closeView, zoomLimit } from "./close-view.js";
 import { Globes, drawMiniature } from "./globes.js";
 import { objects } from "./cosmic-objects.js";
 import {
@@ -80,6 +81,8 @@ export class Scene {
     this.hoveredTrail = null;
     this.zoomLabel = el.querySelector("#camera-value");
     this.zoomOut = el.querySelector("#zoom-out");
+    this.zoomIn = el.querySelector("#zoom-in");
+    this.showApproach = closeView(el, el.querySelector("#earth-atmosphere"));
     this.labels = true;
     this.orbits = true;
     this.inLibrary = false;
@@ -109,6 +112,12 @@ export class Scene {
   size() {
     const box = this.el.getBoundingClientRect();
     this.toolBounds = null;
+    if (this.approachPoint && this.w && this.h) {
+      this.approachPoint = {
+        x: this.approachPoint.x * box.width / this.w,
+        y: this.approachPoint.y * box.height / this.h,
+      };
+    }
     this.w = Math.max(1, box.width);
     this.h = Math.max(1, box.height);
     this.ratio = Math.min(
@@ -240,6 +249,7 @@ export class Scene {
     );
   }
   centerLens() {
+    this.approachPoint = null;
     this.close = this.targetClose = 1;
     this.shift = { x: 0, y: 0 };
     this.pan = { x: 0, y: 0 };
@@ -302,7 +312,8 @@ export class Scene {
     }
     this.pull = 0;
     const z = this.targetClose;
-    const next = limit(z * Math.exp(-delta * 1.06), 1, 6);
+    const maxZoom = map || this.shower ? 6 : zoomLimit(objects.get(this.body.id));
+    const next = limit(z * Math.exp(-delta * 1.06), 1, maxZoom);
     if (delta < 0 && !this.shower && this.centers && (map || anchor)) {
       const prior = this.zoomIntent;
       const held =
@@ -338,6 +349,7 @@ export class Scene {
       const relative = anchor ? anchor[k] - base : 0;
       this.pan[k] = relative + ((this.pan[k] - relative) * next) / z;
     }
+    this.approachPoint = anchor;
     this.targetClose = next;
     this.boundPan();
   }
@@ -390,7 +402,7 @@ export class Scene {
     const skip = (e) =>
       this.inLibrary ||
       e.target.closest(
-        ".hero button,.hero .object-scale,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
+        ".zoom-choice,.hero button,.hero .object-scale,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
       );
     const point = (e) => {
       const b = el.getBoundingClientRect();
@@ -1331,6 +1343,12 @@ export class Scene {
     );
     for (const [key, el] of this.tagNodes)
       if (!this.used.has(key)) el.hidden = true;
+    const local = !this.inLibrary && !this.shower && this.target===0 && this.z<.01;
+    this.zoomIn.disabled=local && this.targetClose>=zoomLimit(objects.get(this.body.id));
+    this.showApproach(
+      local && this.body.id, this.close, this.globes.earthView,
+      this.approachPoint || {x:l.x-this.shift.x,y:l.y-this.shift.y},
+    );
     this.onDraw?.(now);
   }
 }
