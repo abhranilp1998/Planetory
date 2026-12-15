@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { shadeCap, polarNote } from "../dist/polar-surface.js";
+import { noise, surfaceLattice } from "../dist/surface-noise.js";
 import { readFileSync } from "node:fs";
 import { objects, moonIds, asteroidIds } from "../dist/cosmic-objects.js";
 import { smallModel } from "../dist/model-view.js";
@@ -200,7 +202,7 @@ test("Surface vertices move in the same directions as an orbit through yaw, tilt
     }
   }
 });
-test("Depth-buffer fallback occludes the back surface, rotates every moon and reserves the Miranda gap", () => {
+test("Depth-buffer fallback occludes the back surface, rotates every moon and preserves the supplied polar colours", () => {
   const tex = {
     width: 128,
     height: 64,
@@ -234,7 +236,7 @@ test("Depth-buffer fallback occludes the back surface, rotates every moon and re
     const center = 4 * (36 * 72 + 36);
     if (id === "miranda") {
       const north = draw({ lat: Math.PI / 2, roll: 0, yaw: 0 });
-      assert.ok(north[center + 2] > north[center]);
+      assert.ok(north[center + 2] < north[center + 1]);
       assert.ok(a[center + 2] < a[center + 1]);
     }
     if (id === "europa") {
@@ -382,4 +384,38 @@ test("Solar System and exoplanet renderers wait for decoded surfaces and essenti
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else delete globalThis[key];
   }
+});
+
+
+test("Polar illustrations preserve the observed southern terrain and remain labelled", () => {
+  const w = 240, h = 120;
+  for (const id of ["miranda", "triton"]) {
+    const edge = id === "miranda" ? 69 : 31;
+    const raw = new Uint8ClampedArray(w*h*4);
+    for(let i=0;i<w*h;i++){
+      const value=i<edge*w?128:50+(i%44);
+      raw.set([value,value,value,255],i*4);
+    }
+    const a=raw.slice(), b=raw.slice();
+    shadeCap(id,a,w,h);
+    shadeCap(id,b,w,h);
+    assert.deepEqual(a,b);
+    const measured=4*w*(edge+3);
+    assert.deepEqual(a.subarray(measured),raw.subarray(measured));
+    assert.notDeepEqual(a.subarray(0,w*edge),raw.subarray(0,w*edge));
+    assert.match(polarNote(id), /illustrative/);
+    assert.ok(homePose(id).lat < -.75);
+  }
+  assert.equal(polarNote("io"),"");
+});
+
+test("WebGL stellar cells match the CPU field across all wrapped slice edges", () => {
+  const map=surfaceLattice();
+  assert.equal(map.length,33*33*32);
+  for(let z=0;z<32;z++)
+    for(let y=0;y<=32;y++)
+      for(let x=0;x<=32;x++){
+        const offset=33*(33*z+y)+x;
+        assert.ok(Math.abs(map[offset]/255-noise(x,y,z))<=.5/255);
+      }
 });

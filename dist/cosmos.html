@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-qLu92P+0NP3T3vrtOHvSFgP0RsrbPCoiYgkDyFZz2uA='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-uqG/NdKRDNxxe7MoP45Y39jtbD1ERx/pBXZ+XyYc6Fc='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -143,6 +143,7 @@
               <i data-icon="book"></i>Field notes
             </button>
             <button id="neighbors" class="sub-action" hidden></button>
+            <button id="mapped-side" class="sub-action" hidden><i data-icon="scope"></i>Mapped side</button>
             <button id="inspect" class="sub-action" hidden>
               <i data-icon="photo"></i>Full image
             </button>
@@ -320,7 +321,7 @@
           "./constellations.js": "./constellations.js?v=atlas-32",
           "./cosmic-catalog.js": "./cosmic-catalog.js?v=atlas-32",
           "./cosmic-objects.js": "./cosmic-objects.js?v=atlas-32",
-          "./cosmic-scene.js": "./cosmic-scene.js?v=atlas-110r2",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=atlas-111",
           "./cosmic-sky.js": "./cosmic-sky.js?v=atlas-32",
           "./damit-catalog.js": "./damit-catalog.js?v=atlas-32",
           "./deep-projection.js": "./deep-projection.js?v=atlas-32",
@@ -336,16 +337,16 @@
           "./horizon.js": "./horizon.js?v=atlas-32",
           "./icons.js": "./icons.js?v=atlas-32",
           "./identities.js": "./identities.js?v=atlas-32",
-          "./materials.js": "./materials.js?v=atlas-32",
+          "./materials.js": "./materials.js?v=atlas-111",
           "./measured-systems.js": "./measured-systems.js?v=atlas-32",
           "./meteor-model.js": "./meteor-model.js?v=atlas-32",
           "./mimas-mesh.js": "./mimas-mesh.js?v=atlas-32",
           "./model-loading.js": "./model-loading.js?v=atlas-32",
           "./model-preview.js": "./model-preview.js?v=atlas-110r1",
           "./model-view.js": "./model-view.js?v=atlas-32",
-          "./moon-geometry.js": "./moon-geometry.js?v=atlas-32",
-          "./moon-model.js": "./moon-model.js?v=atlas-36",
-          "./moon-shader.js": "./moon-shader.js?v=atlas-32",
+          "./moon-geometry.js": "./moon-geometry.js?v=atlas-111",
+          "./moon-model.js": "./moon-model.js?v=atlas-111",
+          "./moon-shader.js": "./moon-shader.js?v=atlas-111",
           "./night-controls.js": "./night-controls.js?v=atlas-32",
           "./object-details.js": "./object-details.js?v=atlas-32",
           "./object-info.js": "./object-info.js?v=atlas-32",
@@ -353,24 +354,26 @@
           "./observer.js": "./observer.js?v=atlas-32",
           "./explorer-zoom.js": "./explorer-zoom.js?v=atlas-110r1",
           "./orbit-guides.js": "./orbit-guides.js?v=atlas-110r1",
+          "./polar-surface.js": "./polar-surface.js?v=atlas-111",
+          "./surface-noise.js": "./surface-noise.js?v=atlas-111",
           "./planet-frames.js": "./planet-frames.js?v=atlas-110r1",
           "./orbit-camera.js": "./orbit-camera.js?v=atlas-110r1",
-          "./orientation.js": "./orientation.js?v=atlas-32",
+          "./orientation.js": "./orientation.js?v=atlas-111",
           "./polar-sky.js": "./polar-sky.js?v=atlas-32",
           "./preview.js": "./preview.js?v=atlas-32",
           "./redshift-data.js": "./redshift-data.js?v=atlas-32",
           "./redshift-field.js": "./redshift-field.js?v=atlas-32",
-          "./rocks.js": "./rocks.js?v=atlas-32",
+          "./rocks.js": "./rocks.js?v=atlas-111",
           "./scene.js": "./scene.js?v=atlas-110r3",
           "./simulation-clock.js": "./simulation-clock.js?v=atlas-32",
           "./sky-layout.js": "./sky-layout.js?v=atlas-38",
           "./small-bodies.js": "./small-bodies.js?v=atlas-32",
-          "./small-encounters.js": "./small-encounters.js?v=atlas-32",
-          "./software-globe.js": "./software-globe.js?v=atlas-36",
+          "./small-encounters.js": "./small-encounters.js?v=atlas-111",
+          "./software-globe.js": "./software-globe.js?v=atlas-111",
           "./solar-telemetry.js": "./solar-telemetry.js?v=atlas-32",
           "./stars.js": "./stars.js?v=atlas-32",
-          "./stellar-disc.js": "./stellar-disc.js?v=atlas-110r1",
-          "./stellar-geometry.js": "./stellar-geometry.js?v=atlas-36",
+          "./stellar-disc.js": "./stellar-disc.js?v=atlas-111",
+          "./stellar-geometry.js": "./stellar-geometry.js?v=atlas-111",
           "./transit.js": "./transit.js?v=atlas-32",
           "./volume-lensing.js": "./volume-lensing.js?v=atlas-32",
           "./volume-models.js": "./volume-models.js?v=atlas-32",
@@ -381,6 +384,6 @@
     </script>
     <script type="module" src="./atlas-directory.js?v=atlas-110r1"></script>
     <script type="module" src="./navigation.js?v=atlas-32"></script>
-    <script type="module" src="./cosmos.js?v=atlas-110r1"></script>
+    <script type="module" src="./cosmos.js?v=atlas-111"></script>
   </body>
 </html>

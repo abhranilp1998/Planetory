@@ -1,3 +1,4 @@
+import { noise } from "./surface-noise.js";
 import { incidentFlux } from "./identities.js";
 
 // The dust rings are much fainter and thinner than a display pixel.
@@ -80,8 +81,8 @@ export function exoplanetView(body) {
     return {
       label: "Radius model",
       summary:
-        "The globe shows the measured size. The grid marks unresolved geography.",
-      note: "The globe represents the measured radius. Its blue-to-amber tint encodes estimated starlight at the orbit. The grid marks unresolved geography.",
+        "The size follows the measured radius. Surface shading is illustrative.",
+      note: "The globe represents the measured radius. Its blue-to-amber tint encodes estimated starlight at the orbit. The surface is unresolved, so the shading is illustrative.",
     };
   return {
     label: "Webb thermal model",
@@ -125,15 +126,16 @@ function heatColor(t) {
   );
 }
 const heatScale = Array.from({ length: 421 }, (_, k) => heatColor(120 + k));
-function gridAt(location, cell) {
-  const d = Math.abs(location / cell - Math.round(location / cell));
-  return clamp(1 - d * 21);
-}
 export function paintSurface(body, data, w = 512, h = 256) {
   const thermal = !!phaseCurves[body.id];
   const flux = clamp((Math.log2(incidentFlux(body)) + 3) / 16);
   const base = [53 + 112 * flux, 112 + 15 * flux, 180 - 96 * flux];
-  const grid = [162 + 74 * flux, 197 - 25 * flux, 222 - 83 * flux];
+  // Stable, continuous illustration. Tint encodes flux. Broad, lower
+  // contrast patterns give larger worlds a visible sense of rotation.
+  let seed = 0;
+  for (const c of body.id) seed = (seed * 31 + c.charCodeAt(0)) & 1023;
+  const offsetSeed = seed / 32;
+  const banding = clamp((body.radiusEarth - 1.5) / 4);
   for (let j = 0; j < h; j++) {
     const v = (j + 0.5) / h,
       parallel = Math.cos(Math.PI * (v - 0.5));
@@ -147,10 +149,16 @@ export function paintSurface(body, data, w = 512, h = 256) {
         );
         data.set(heatScale[k], offset);
       } else {
-        const a =
-          0.55 * Math.max(gridAt(v, 1 / 6), parallel * gridAt(u, 1 / 12));
-        for (let k = 0; k < 3; k++)
-          data[offset + k] = base[k] + (grid[k] - base[k]) * a;
+        const angle = 2 * Math.PI * i / (w - 1);
+        const x = parallel * Math.cos(angle), z = parallel * Math.sin(angle);
+        const y = Math.sin(Math.PI * (v - 0.5));
+        const flow = noise(3*x + offsetSeed, 3*y, 3*z);
+        const cloud = noise(8*x, 8*y + 2*flow, 8*z + offsetSeed);
+        const detail = noise(27*x + flow, 27*y + cloud, 27*z);
+        const bands = noise(4*x + cloud, 34*y + flow, 4*z + offsetSeed);
+        const value = 51*(flow-.5) + 34*(cloud-.5) + 18*(detail-.5) +
+          49*banding*(bands-.5);
+        for (let k = 0; k < 3; k++) data[offset + k] = base[k] + value;
       }
       data[offset + 3] = 255;
     }

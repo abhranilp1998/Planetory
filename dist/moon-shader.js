@@ -14,7 +14,7 @@ void main(){
 const fragmentSource = `
 precision highp float;
 uniform sampler2D surface,relief;
-uniform float miranda,titan,bump,brightness;
+uniform float titan,bump,brightness;
 varying vec2 st;
 varying vec3 n,point;
 void main(){
@@ -33,17 +33,8 @@ void main(){
   float diffuse=dot(N,L);
   float edge=pow(max(0.,1.-max(N.z,0.)),2.9);
   float haze=titan*edge*(.2+.8*smoothstep(-.4,.55,diffuse));
-  float missing=0.;
-  if(miranda>.5) {
-    // The featureless area in the VTAD file is exactly 104/255 grey.
-    float mask=abs(tex.r-104./255.);
-    missing=st.y<.495?1.:(1.-smoothstep(.001,.012,mask))*(1.-smoothstep(.53,.65,st.y));
-    vec2 g=abs(fract(st*vec2(24.,12.)+.5)-.5);
-    float grid=1.-smoothstep(.009,.027,min(g.x,g.y));
-    tex=mix(tex,vec3(.16,.215,.26)+grid*vec3(.15,.19,.23),missing);
-  }
   float day=pow(max(0.,diffuse),.59);
-  vec3 lit=tex*(.093+1.08*day)*mix(brightness,1.,missing);
+  vec3 lit=tex*(.093+1.08*day)*brightness;
   lit+=vec3(.25,.38,.53)*edge*(.055+.09*day);
   lit+=vec3(.29,.39,.5)*haze;
   gl_FragColor=vec4(lit,1.);
@@ -87,7 +78,6 @@ export class MeshPass {
       "surface",
       "relief",
       "camera",
-      "miranda",
       "titan",
       "brightness",
       "bump",
@@ -140,7 +130,6 @@ export class MeshPass {
     this.send(0, albedo);
     // Keep both units complete even on WebGL 1 with the bump branch off.
     if (normal || !this.images[1]) this.send(1, normal || albedo);
-    gl.uniform1f(u.miranda, +(id === "miranda"));
     gl.uniform1f(u.titan, +(id === "titan"));
     gl.uniform1f(u.bump, Number(!!normal));
     gl.uniform1f(u.brightness, exposure);

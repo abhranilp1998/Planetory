@@ -1,3 +1,4 @@
+import { polarNote } from "./polar-surface.js";
 // https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc
 // Principal radii in kilometres. The longest equatorial radius is one
 // render unit. No brightness-to-elevation inference from spacecraft mosaics.
@@ -31,8 +32,8 @@ export function moonNote(id) {
     return "The 3D shape, crater relief and surface maps come from NASA’s Mimas model.";
   return (
     "The 3D model uses JPL radii and a NASA VTAD surface map." +
-    (id === "miranda"
-      ? " The grid marks terrain missing from the Voyager 2 map. The opening view looks toward the south pole."
+    (polarNote(id)
+      ? " " + polarNote(id)
       : id === "titan"
         ? " Haze obscures the surface of Titan."
         : " Map detail varies with spacecraft coverage.")

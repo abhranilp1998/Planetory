@@ -1,3 +1,4 @@
+import { polarSurface } from "./polar-surface.js";
 import { atmosphereOf } from "./atmospheres.js";
 import { basis, ellipsoid, unpackMimas } from "./moon-geometry.js";
 import { MeshPass } from "./moon-shader.js";
@@ -48,6 +49,7 @@ export async function prepareMoon(id, large = false) {
     preview.ready,
     detail?.ready,
     id === "mimas" ? mimas.ready : null,
+    id === "mimas" && large ? imageAsset("mimas-normal").ready : null,
   ]);
   return moonStatus(id, large);
 }
@@ -71,8 +73,8 @@ function samples(img) {
   if (!pixels.has(img)) {
     const canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d");
-    const width = (canvas.width = Math.min(img.naturalWidth, 1536)),
-      height = (canvas.height = (width * img.naturalHeight) / img.naturalWidth);
+    const width = (canvas.width = Math.min(img.naturalWidth || img.width, 1536)),
+      height = (canvas.height = (width * (img.naturalHeight || img.height)) / (img.naturalWidth || img.width));
     ctx.drawImage(img, 0, 0, width, height);
     pixels.set(img, ctx.getImageData(0, 0, width, height));
   }
@@ -139,18 +141,7 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1) {
           (Math.min(h - 1, Math.max(0, Math.floor(fv * h))) * w +
             Math.min(w - 1, Math.max(0, Math.floor(fu * w))));
         const factor = A * p[a + 3] + B * p[b + 3] + C * p[c + 3];
-        if (
-          id === "miranda" &&
-          (fv < 0.495 || (fv < 0.62 && Math.abs(data[src] - 104) < 2))
-        ) {
-          const line =
-            Math.abs(fu * 24 - Math.round(fu * 24)) < 0.022 ||
-            Math.abs(fv * 12 - Math.round(fv * 12)) < 0.022;
-          out[dst * 4] = (line ? 66 : 33) * factor;
-          out[dst * 4 + 1] = (line ? 86 : 43) * factor;
-          out[dst * 4 + 2] = (line ? 110 : 55) * factor;
-        } else
-          for (let j = 0; j < 3; j++) out[dst * 4 + j] = data[src + j] * factor;
+        for (let j = 0; j < 3; j++) out[dst * 4 + j] = data[src + j] * factor;
         out[dst * 4 + 3] = 255;
       }
   }
@@ -180,7 +171,7 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
   const large = detail || r > 74;
   if (moonStatus(id, large) !== "ready") return false;
   const full = large && imageAsset(id).image,
-    albedo = full || imageAsset(id + "-small").image;
+    albedo = polarSurface(id, full || imageAsset(id + "-small").image);
   const useMesh = id === "mimas" && mimas.value;
   const lod = large ? 144 : r > 27 ? 48 : 24;
   const key = id + "/" + lod;

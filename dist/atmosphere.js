@@ -2,7 +2,7 @@ import { kolkata, presetAt } from "./kolkata.js";
 import { surfaceControls } from "./surface.js?v=43";
 import { installSearch, panorama } from "./flight-places.js";
 import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
-import { atmosphereRenderer } from "./atmosphere-render.js?v=39";
+import { atmosphereRenderer } from "./atmosphere-render.js?v=atlas-111";
 import { tilePlan, mosaic, mercatorLimit } from "./flight-map.js?v=39";
 
 const $ = (id) => document.getElementById(id);
@@ -125,7 +125,7 @@ async function prepareCity(controller) {
   const deadline=setTimeout(()=>controller.abort(),15000);
   try {
     const [{loadCity,sceneSummary,walker},{cityRenderer}] = await Promise.all([
-      import("./street-data.js?v=44"), import("./street-render.js?v=44")
+      import("./street-data.js?v=44"), import("./street-render.js?v=atlas-111")
     ]);
     const data=await loadCity(target,controller.signal);
     if(controller.signal.aborted || controller!==request) return;
@@ -181,7 +181,7 @@ function requestDetail(force = false) {
     if(mesh.status==="rejected" || (ground && !city)) {
       mapNotice("Local 3D unavailable · holding above the target",true);
     } else if(photo.status==="rejected" && !ground) {
-      mapNotice("Local imagery unavailable · showing lower resolution",true);
+      mapNotice("Local imagery unavailable · regional view",true);
     } else mapNotice("");
     if (ground) showReading(false);
     if(!frame) draw(performance.now());
@@ -241,7 +241,14 @@ function draw(time) {
     target, heading, pitch:streetPitch(), street:flight[index].id==="surface",
     ground:camera<=.001701 && flight[index].id==="surface",
   } : null);
-  if (visibility<1) renderer?.draw({ latitude, longitude, altitude: camera, index, shells, ions, orbit: shells ? orbit : 0,
+  // A global texture cannot resolve a street. If the tile provider is
+  // unavailable, keep a regional locator instead of stretching a few texels
+  // over the screen. Retain the selected layer, marker and Retry action.
+  const regional = !shells && !local && camera<701 && !maps.length &&
+    (!$("map-retry").hidden || Math.abs(target[0])>=mercatorLimit);
+  $("altitude-label").textContent = regional ? "Layer altitude" : "Camera altitude";
+  if (regional) $("height-reference").textContent="Regional view";
+  if (visibility<1) renderer?.draw({ latitude, longitude, altitude: regional ? 1450 : camera, index, shells, ions, orbit: shells ? orbit : 0,
     animate: !motion.matches, time, maps, blend, target });
 }
 function showReading(animate) {

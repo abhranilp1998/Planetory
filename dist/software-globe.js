@@ -29,6 +29,10 @@ function bitmap(image) {
   return result;
 }
 const bound = (x, min, max) => Math.min(max, Math.max(min, x));
+function smoothstep(min, max, v) {
+  const t = bound((v - min) / (max - min), 0, 1);
+  return t * t * (3 - 2 * t);
+}
 function texel(map, u, v) {
   const row = bound(Math.floor(v * map.height), 0, map.height - 1);
   const col = bound(Math.floor(u * map.width), 0, map.width - 1);
@@ -47,7 +51,7 @@ export class SoftwareGlobe {
       { outer, inner, q } = figure(body.id);
     const air = atmosphereOf(body.id);
     const density = air?.strength ?? 0;
-    const scatter = isEarth ? [30,80,160] : air?.rgb;
+    const scatter = isEarth ? [41,99,194] : air?.rgb;
     const falloff = density && Math.min(air.falloff, Math.max(26, r*.66));
     const extent = outer ? outer + 0.03 : density ? 1.075 : 1.02;
     const size = miniature
@@ -104,14 +108,15 @@ export class SoftwareGlobe {
               0.5 + (Math.atan2(rx, cosLat * z - sinLat * ry) + lon) / TAU;
             u -= Math.floor(u);
             const p = texel(surface, u, v),
-              c = clouds ? clouds.data[texel(clouds, u, v)] / 255 : 0;
+              c = clouds ? 0.94 * smoothstep(0.055, 0.93, clouds.data[texel(clouds, u, v)] / 255) : 0;
             const polar = cosLat * ry + sinLat * z;
             const light =
               (lx * px + ly * py + lz * z + q * polar * incidence) /
               Math.sqrt(1 + q * (1 + q) * polar * polar);
             let shade = thermal
               ? 1
-              : 0.046 + 1.14 * Math.pow(Math.max(0, light), 0.55);
+              : isEarth ? 0.034 + 1.13 * Math.pow(Math.max(0, light), 0.53)
+              : 0.047 + 1.18 * Math.pow(Math.max(0, light), 0.58);
             if (ring && Math.abs(incidence) > 0.002 && light > 0) {
               const t = -polar / incidence,
                 r = Math.hypot(px + t * lx, py + t * ly, z + t * lz);
@@ -126,12 +131,12 @@ export class SoftwareGlobe {
             }
             const n = night ? texel(night, u, v) : 0,
               limb = isEarth
-                ? Math.pow(1 - z, 4) * (0.045 + 0.7 * bound((light + 0.18) / 0.83, 0, 1))
+                ? Math.pow(bound(1 - z, 0, 1), 3.6) * (0.035 + 0.68 * smoothstep(-0.18, 0.65, light))
                 : density * Math.pow(bound(1 - z, 0, 1), 4) * (.07 + .86 * bound((light+.2)/.95,0,1));
             for (let k = 0; k < 3; k++) {
               const base = surface.data[p + k];
               const city = night
-                ? night.data[n + k] * bound(-light * 4, 0, 1) * 0.58
+                ? night.data[n + k] * (1 - smoothstep(-.27, .18, light)) * .6
                 : 0;
               data[dst + k] =
                 (base * (1 - c) + 247 * c) * shade +

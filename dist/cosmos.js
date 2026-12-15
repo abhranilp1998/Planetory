@@ -10,6 +10,7 @@ import {
   galaxyIds,
   fieldIds,
 } from "./cosmic-objects.js";
+import { polarNote, polarMoon } from "./polar-surface.js";
 import { exoplanetView } from "./materials.js";
 import { redshiftFields, redshiftCount } from "./redshift-field.js";
 import { hasVolume, volumeNote } from "./volumes.js";
@@ -524,13 +525,13 @@ function paintRoute(n) {
   $("#sky-kind").textContent =
     intro[n.id] || kind + (distance && !n.body ? "   ·   " + measure(n) : "");
   $("#sky-desc").textContent =
-    (redshiftCount(n.id)
+    polarNote(n.id) || (redshiftCount(n.id)
       ? redshiftCount(n.id) +
         " sources with measured redshifts. Drag to see their depth, or open Full image for the telescope mosaic."
       : n.body?.letter
         ? exoplanetView(n.body).summary
-        : n.description) +
-    (n.id === "miranda" ? " The grid marks unmapped terrain." : "");
+        : n.description);
+  $("#mapped-side").hidden = !polarMoon(n.id);
   $("#sky-desc").hidden = chart && !tour;
   $("#tour-start").hidden = !chart || scene.night;
   layerToggle.hidden = !scene.polar;
@@ -880,6 +881,11 @@ $("#photo-larger").onclick = () => travel(1);
 $("#photo-fit").onclick = () => {
   scene.center();
   setFeature(-1);
+};
+$("#mapped-side").onclick = () => {
+  autoOrbit(false);
+  scene.center();
+  $("#sky-status").textContent = "Voyager 2 mapped side";
 };
 $("#inspect").onclick = () => inspect(true);
 $("#restore").onclick = () => inspect(false);

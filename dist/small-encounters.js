@@ -665,6 +665,8 @@ function createPanel(onLocate) {
     dismiss();
   };
   dialog.onclose = () => {
+    // A later route may have reopened this dialog before close dispatch.
+    if (dialog.open) return;
     dialog.classList.remove("enc-out");
     back.onclick = null;
     main.replaceChildren();
@@ -680,7 +682,11 @@ function createPanel(onLocate) {
     )
       dismiss();
   };
-  window.addEventListener("hashchange", dismiss);
+  window.addEventListener("hashchange", () => {
+    // The Deep Sky router reuses this inspector for belt-to-belt links.
+    // Its listener can run first and has already installed the next model.
+    if (!location.hash.startsWith("#sol?belt=")) dismiss();
+  });
   function show(kicker, label, content, goBack) {
     dialog.classList.remove("enc-out");
     caption.textContent = kicker;

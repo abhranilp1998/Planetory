@@ -107,7 +107,7 @@ export function rockNote(obj) {
       studies[key][6].join(" × ") +
       " km. Surface detail is unresolved."
     );
-  return "Size reference using the JPL effective diameter. The grid marks the unresolved shape.";
+  return "Size reference using the JPL effective diameter. Shape is unresolved. Shading is illustrative.";
 }
 export function rockSources(obj) {
   const key = keyOf(obj);
@@ -381,7 +381,7 @@ function readGrid({ bytes, n, stride }, step, grid, p, tone) {
   }
 }
 
-// Effective diameter is a scalar. For unknown shapes the grid provides a
+// Effective diameter is a scalar. For unknown shapes soft shading provides a
 // body-fixed orientation cue without manufacturing ridges or craters.
 function referenceSurface(key, grid, p, tone) {
   const axes = studies[key]?.[6] || [1, 1, 1],
@@ -395,7 +395,8 @@ function referenceSurface(key, grid, p, tone) {
     p[j] = x * axes[0] * scale;
     p[j + 1] = y * axes[1] * scale;
     p[j + 2] = z * axes[2] * scale;
-    tone[i] = 1;
+    tone[i] = 1 + 0.075 * Math.sin(6*x + 4*y - z) +
+      0.05 * Math.cos(10*y + 5*z + x) + 0.035 * Math.sin(18*z - 8*x + 3*y);
   }
 }
 function mesh(obj, key, source, n) {
@@ -560,7 +561,6 @@ function raster({ size, pixels, z }, model, pose) {
     color,
     rough,
     boulders,
-    grid,
   } = model;
   const X = viewVector(pose, { x: 1, y: 0, z: 0 });
   const Y = viewVector(pose, { x: 0, y: 1, z: 0 });
@@ -671,14 +671,6 @@ function raster({ size, pixels, z }, model, pose) {
             sample(1) *
               (alpha * view[a + 5] + beta * view[b + 5] + gamma * view[c + 5]);
           shading = 1 + textureContrast * (sample(2) - 1);
-        } else if (grid) {
-          const a = (u * 12) / 1024,
-            b = (v * 24) / 1024;
-          const gap = Math.min(
-            Math.abs(a - Math.round(a)),
-            Math.abs(b - Math.round(b)),
-          );
-          shading += 0.33 * Math.max(0, 1 - gap * 19);
         }
         const reflectance =
           shading * (alpha * tone[ai] + beta * tone[bi] + gamma * tone[ci]);

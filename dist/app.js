@@ -6,6 +6,7 @@ import {
   METEOR_SHOWERS,
   activeShowers,
 } from "./astronomy.js";
+import { polarNote } from "./polar-surface.js";
 import { exoplanetView } from "./materials.js";
 import { applyIcons, icon } from "./icons.js";
 import { objects } from "./cosmic-objects.js";
@@ -460,7 +461,7 @@ function renderUI(v) {
         : parent?.system
           ? parent.name + " · Host star"
           : "Stellar neighbourhood",
-      copy: body.description,
+      copy: polarNote(body.id) || body.description,
       facts: body.satellite
         ? [
             fact("Diameter", fmt(body.sizeKm) + " km"),

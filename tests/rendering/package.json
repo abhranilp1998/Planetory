@@ -1,0 +1,11 @@
+{
+  "name": "rendering",
+  "private": true,
+  "scripts": {
+    "test": "node isolated.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0",
+    "pngjs": "7.0.0"
+  }
+}

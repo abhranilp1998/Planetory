@@ -1,3 +1,4 @@
+import { softwareCity } from "./street-software.js?v=atlas-111";
 import { streetMesh, streetPose, paving } from "./street-mesh.js?v=44";
 
 const vertex = `
@@ -283,7 +284,7 @@ function lettering() {
 
 export function cityRenderer(canvas) {
   const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
-  if (!gl) throw Error("3D context unavailable");
+  if (!gl) return softwareCity(canvas);
   const sky = shader(gl, skyVertex, skyFragment),
     city = shader(gl, vertex, fragment);
   const mesh = gl.createBuffer(),

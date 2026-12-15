@@ -1,3 +1,4 @@
+import { polarMoon } from "./polar-surface.js";
 import { drawOrbitGuide } from "./orbit-guides.js";
 import {
   figure,
@@ -372,6 +373,10 @@ export class CosmicScene {
       const system = systemFromBody(old.id, leaving, this.systemHome);
       Object.assign(this, bodyPose(n.id, system, this.systemHome));
     }
+    // Follow the orbit into a close-up, then ease toward Voyager coverage.
+    const approach = polarMoon(n.id) && point?.pose && this.lat > -0.75
+      ? { yaw:this.yaw, lat:this.lat, roll:this.roll } : null;
+    if (approach) Object.assign(this, homePose(n.id));
     this.moonEpoch = Date.now();
     this.orbits = null;
     this.sample = null;
@@ -472,6 +477,7 @@ export class CosmicScene {
               ? 1
               : 0.49;
       this.flight = {
+        approach,
         start: performance.now(),
         duration: !old
           ? 1300
@@ -810,6 +816,13 @@ export class CosmicScene {
         scale = f.ratio ** (1 - q);
       const x = mix(f.origin.x, f.dest.x, q),
         y = mix(f.origin.y, f.dest.y, q);
+      if (f.approach) {
+        const progress = smooth(clamp((p - 0.12) / 0.88));
+        for (const key of ["yaw", "lat", "roll"]) {
+          const delta = this.initialPose[key] - f.approach[key];
+          this[key] = f.approach[key] + progress * Math.atan2(Math.sin(delta), Math.cos(delta));
+        }
+      }
       const velocity = Math.sin(p * Math.PI) ** 3;
       this.depth = f.depth + q * f.sign * 0.53;
       frame = {

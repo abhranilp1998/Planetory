@@ -1,3 +1,4 @@
+import { surfaceLattice } from "./surface-noise.js";
 import { stellarEnvelope } from "./atmospheres.js";
 import { EXOPLANET_SYSTEMS } from "./astronomy.js";
 import { hostStyle, polarRatio } from "./identities.js";
@@ -122,6 +123,14 @@ float hash(vec3 v){
   v+=dot(v,v.zyx+31.32);
   return fract((v.x+v.y)*v.z);
 }
+uniform sampler2D lattice;
+float surfaceAt(vec3 p) {
+  vec3 b=mod(floor(p),32.), f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec2 uv=(b.xy+f.xy+.5)/vec2(33.,1056.);
+  return mix(texture2D(lattice,uv+vec2(0.,b.z/32.)).r,
+             texture2D(lattice,uv+vec2(0.,mod(b.z+1.,32.)/32.)).r,f.z);
+}
 float noise(vec3 p){
   vec3 b=floor(p),f=fract(p);
   f=f*f*(3.-2.*f);
@@ -143,7 +152,7 @@ void main(){
   float q=1./(pole*pole)-1.,w=1.+q*s*s;
   float d2=xy.x*xy.x+(1.+q)/w*xy.y*xy.y;
   float d=sqrt(d2);
-  if(d>1.41)discard;
+  if(d>1.41 || (d>1. && envelope<=0.))discard;
   float zHit=sqrt(max(0.,1.-d2)/w)-q*s*c*xy.y/w;
   vec3 normal=vec3(xy.x,(c*xy.y+s*zHit)/pole,c*zHit-s*xy.y);
   float z=sqrt(max(0.,w*(1.-d2))/(1.+q*normal.y*normal.y));
@@ -178,9 +187,11 @@ void main(){
     return;
   }
   vec3 drift=vec3(t*.21,t*.15,-t*.23)*(.82-.52*traits.x)+vec3(phase,.5*phase,-phase);
-  float large=fbm(normal*cellSize+drift);
+  // Match the fallback's large cells. Keep the shader's sub-cell turbulence.
+  float dy=clockTime*(.027-.013*traits.x);
+  float large=surfaceAt(normal*cellSize+vec3(phase,dy,-phase));
   vec3 flow=normal*(cellSize*3.2)+3.4*large+drift;
-  float roil=fbm(flow);
+  float roil=mix(surfaceAt(normal*(cellSize*3.25)+vec3(phase,large,large+dy)),fbm(flow),.25);
   float grain=fbm(normal*142.+roil*3.9+drift*2.);
   float contrast=1.-.37*traits.z;
   // Bright upwellings and the darker lanes between adjacent granules.
@@ -246,6 +257,15 @@ export class StellarDisc {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
     gl.useProgram(program);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 33, 1056, 0,
+      gl.LUMINANCE, gl.UNSIGNED_BYTE, surfaceLattice());
+    gl.uniform1i(gl.getUniformLocation(program, "lattice"), 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(
       gl.ARRAY_BUFFER,

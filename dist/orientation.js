@@ -5,10 +5,9 @@ const figures = {
   // Circumstellar debris distances are compressed for inspection.
   vega: [0, 1.47, 0, 1.3, 3.3],
   fomalhaut: [0, 0.42, 0.97, 1.3, 3.4],
-  // Frame the south-polar side seen by Voyager. The grid on the far
-  // side of Miranda represents the blank area in NASA's map.
-  miranda: [0, -1.065, 0.08],
-  triton: [0, -0.49, 0.21],
+  // Frame the terrain in the southern Voyager 2 mosaics.
+  miranda: [0, -1.235, 0.12],
+  triton: [0, -0.81, 0.21],
   mimas: [0, 0.17, 0.07],
   iapetus: [0, 0.21, -0.09],
   mercury: [0, 0.12, 0],

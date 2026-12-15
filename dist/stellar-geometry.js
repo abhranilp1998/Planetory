@@ -1,3 +1,4 @@
+import { noise } from "./surface-noise.js";
 // Object coordinates: x east, y along the pole and z toward the observer
 // at the zero view. y is expressed in polar radii, x and z in equatorial
 // radii. Apply roll around the line of sight when painting the final canvas.
@@ -160,48 +161,6 @@ export function paintProminences(
   c.restore();
 }
 
-// Fixed periodic 3D noise lattice. Features are sampled in the star frame,
-// so camera motion never drags a screen-space texture through the star.
-const field = new Float32Array(32768);
-let state = 12347;
-for (let i = 0; i < field.length; i++) {
-  state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-  field[i] = state / 4294967296;
-}
-function mix(a, b, t) {
-  return a + (b - a) * t;
-}
-function noise(x, y, z) {
-  const i = Math.floor(x),
-    j = Math.floor(y),
-    k = Math.floor(z);
-  let u = x - i,
-    v = y - j,
-    w = z - k;
-  u *= u * (3 - 2 * u);
-  v *= v * (3 - 2 * v);
-  w *= w * (3 - 2 * w);
-  const a = i & 31,
-    b = (i + 1) & 31,
-    c = (j & 31) << 5,
-    d = ((j + 1) & 31) << 5,
-    e = (k & 31) << 10,
-    f = ((k + 1) & 31) << 10;
-  return mix(
-    mix(
-      mix(field[a + c + e], field[b + c + e], u),
-      mix(field[a + d + e], field[b + d + e], u),
-      v,
-    ),
-    mix(
-      mix(field[a + c + f], field[b + c + f], u),
-      mix(field[a + d + f], field[b + d + f], u),
-      v,
-    ),
-    w,
-  );
-}
-
 // Leave room for a translucent off-limb shell on the reusable bitmap.
 export const stellarExtent = 1.31;
 const circles = new Map();
@@ -322,17 +281,23 @@ export function renderStellarPixels(pixels, size, style, view, clock = 0) {
         grain * z + drift,
       );
       let heat =
-        0.49 +
-        (block - 0.5) * (0.61 + 1.27 * convection) +
+        0.57 +
+        (block - 0.5) * (0.58 + 1.6 * convection) +
         (roil - 0.5) * 0.77 +
         (fine - 0.5) * (0.72 - 0.43 * convection) * (1 - 0.26 * hot);
       let shade =
-        (0.66 + 0.34 * limb) * (1 - (1 - ratio) * (1.54 - 3.18 * y * y));
-      if (compact)
-        heat =
-          0.51 +
-          0.29 * fine +
-          0.62 * clamp((Math.abs(0.39 * x + 0.92 * y) - 0.87) * 8);
+        (0.62 + 0.38 * Math.pow(limb, 0.5 + 0.29 * spots)) * (1 - (1 - ratio) * (1.54 - 3.18 * y * y));
+      if (compact) {
+        // Match the shader's cool poles and hot emission caps.
+        const t = clamp((Math.abs(0.39 * x + 0.92 * y) / Math.hypot(.39,.92) - .86) / .14);
+        const cap = 255 * 1.5 * t * t * (3 - 2 * t);
+        const intensity = .49 + .6 * fine + .32 * Math.pow(1 - limb, 7);
+        pixels[index] = red * intensity + .72 * cap;
+        pixels[index + 1] = green * intensity + .96 * cap;
+        pixels[index + 2] = blue * intensity + cap;
+        pixels[index + 3] = 255;
+        continue;
+      }
       else if (remnant) heat = 0.64 + 0.24 * limb + 0.08 * fine;
       else {
         let patch = 0;
