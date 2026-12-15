@@ -38,7 +38,26 @@ export function modelInspector({
   const viewport = el("div");
   viewport.className = "enc-model-viewport";
   viewport.append(canvas);
-  if (controls) root.classList.add("enc-rock");
+  if (controls) {
+    root.classList.add("enc-rock");
+    const expand = el("button");
+    expand.type = "button";
+    expand.className = "enc-enlarge";
+    expand.setAttribute("aria-expanded", "false");
+    label(expand, "Expand 3D view", "expand");
+    let previousScroll = 0;
+    expand.onclick = () => {
+      const view = root.closest(".enc-view");
+      const opening = !root.classList.contains("enc-expanded");
+      if (opening && view) previousScroll = view.scrollTop;
+      root.classList.toggle("enc-expanded", opening);
+      expand.setAttribute("aria-expanded", String(opening));
+      label(expand, opening ? "Restore 3D view" : "Expand 3D view", opening ? "collapse" : "expand");
+      if (view) view.scrollTop = opening ? 0 : previousScroll;
+      expand.focus({ preventScroll: true });
+    };
+    viewport.append(expand);
+  }
   const ctx = canvas.getContext("2d", { alpha: !!controls });
   const notice = modelNotice(
     viewport,
@@ -68,7 +87,7 @@ export function modelInspector({
     // Supersample the silhouettes on desktop and retain enough pixels
     // on HiDPI screens. The independent meteor renderer keeps its budget.
     const scale = controls
-      ? min(2, max(1.3, devicePixelRatio || 1), 860 / w)
+      ? min(2, max(1.3, devicePixelRatio || 1), (root.classList.contains("enc-expanded") ? 1160 : 860) / w, 760 / h)
       : min(1.7, devicePixelRatio || 1, 510 / w);
     width = Math.round(w * scale);
     height = Math.round(h * scale);

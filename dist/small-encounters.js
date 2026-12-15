@@ -7,7 +7,7 @@ import { meteorModel } from "./meteor-model.js";
 import { modelInspector } from "./encounter-view.js";
 import { observations, studyControls } from "./belt-observations.js";
 import { spectra } from "./belt-spectra.js";
-import { Rocks, rockNote, rockSources } from "./rocks.js";
+import { Rocks, rockNote, rockSources, previewSpin } from "./rocks.js";
 import { homePose, turn } from "./orientation.js";
 
 const DAY = 86400000,
@@ -459,6 +459,7 @@ function comparison(body) {
 export function beltModel(body) {
   const rocks = new Rocks();
   const inspected = { ...body };
+  const spin = previewSpin(body);
   return modelInspector({
     controls: (panel, redraw) => studyControls(inspected, panel, redraw),
     subject: body.name + " 3D model",
@@ -470,9 +471,10 @@ export function beltModel(body) {
     credit(node) {
       node.textContent = rockNote(inspected);
       if (rocks.status(body) === "ready") {
-        if (!inspected.diameterOnly)
-          node.append(inspected.plain ? " Surface texture off." : " Surface texture is illustrative.");
-        node.append(" Spin is accelerated for inspection.");
+        if (inspected.plain) node.append(" Surface texture off.");
+        else if (!inspected.diameterOnly && !/surface detail (is|are) illustrative/i.test(node.textContent))
+          node.append(" Surface texture is illustrative.");
+        node.append(" Spin preview · " + spin.seconds + " s per turn.");
       }
       const dr = body.number === 39 ? "DR3" : "DR4";
       const source = "https://gea.esac.esa.int/archive/documentation/G" + dr +
@@ -486,12 +488,11 @@ export function beltModel(body) {
     paint(ctx, image, clock, pose) {
       const { width: w, height: h } = image;
       ctx.clearRect(0, 0, w, h);
-      // One real-time second plays back half an hour of the rotation period.
       // Place the software raster directly on integer device pixels. Scaling
       // a second canvas at fractional coordinates changes the edge pixels
       // when Chrome switches compositing paths after readback.
       const d = Math.round(h * .98 * pose.zoom);
-      const frame = rocks.render(inspected, pose, clock * 1800, d);
+      const frame = rocks.render(inspected, pose, clock * spin.rate, d);
       if (!frame) return false;
       frame.bitmap ??= new ImageData(frame.pixels, d, d);
       ctx.putImageData(frame.bitmap, Math.round((w-d)/2), Math.round((h-d)/2));
@@ -674,6 +675,8 @@ function createPanel(onLocate) {
   }
   dialog.oncancel = (e) => {
     e.preventDefault();
+    const restore = main.querySelector(".enc-expanded .enc-enlarge");
+    if (restore) return restore.click();
     dismiss();
   };
   dialog.onclose = () => {

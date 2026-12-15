@@ -183,3 +183,52 @@
   .enc-options button, .enc-options input {min-height:44px}
   .enc-rock canvas {aspect-ratio:1.38}
 }
+
+.enc-dialog .enc-enlarge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #d6e4f5;
+  background: #0a111dc9;
+  border: 1px solid #accbff36;
+}
+.enc-enlarge svg {width: 17px; height: 17px}
+dialog.enc-dialog:has(.enc-expanded) {
+  --inset: clamp(9px, 2vw, 22px);
+  width: min(1060px, 100vw - 10px);
+  max-height: calc(100dvh - 10px);
+}
+.enc-view > div:has(> .enc-expanded) > :not(.enc-expanded) {display:none}
+.enc-dialog:has(.enc-expanded) .enc-toolbar {padding-block: 8px}
+.enc-expanded {margin-top: 9px}
+.enc-expanded canvas {
+  height: min(680px, 59dvh, 100vw - 52px);
+  aspect-ratio: auto;
+}
+@media (max-height: 480px) and (min-width: 540px) and (orientation: landscape) {
+  .enc-expanded {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 194px;
+    grid-template-rows: auto 1fr auto;
+    gap: 0 10px;
+  }
+  .enc-expanded .enc-model-viewport {grid-row: 1 / 3; border-radius: 12px}
+  .enc-expanded canvas {height: min(100dvh - 106px, 100vw - 270px); border-radius: 12px}
+  .enc-expanded .enc-tools {border: var(--rule); border-radius: 12px; padding: 0; justify-content: space-evenly}
+  .enc-expanded .enc-tools span {display:none}
+  .enc-expanded .enc-options {align-content:start}
+  .enc-expanded .enc-options label {display:grid;grid-template-columns: 1fr auto;gap: 0}
+  .enc-expanded .enc-options input {grid-row: 2;grid-column: span 2;width: 100%}
+  .enc-expanded figcaption {grid-column: 1 / -1}
+}
+.enc-rock figcaption .enc-link {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 3px;
+  min-height: 0;
+  max-width: 100%;
+  vertical-align: text-bottom;
+}

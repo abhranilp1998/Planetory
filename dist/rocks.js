@@ -216,6 +216,14 @@ function rotationHours(key, obj) {
     obj.rotation || records.get(key)?.[5];
 }
 
+// Keep slow rotators inspectable without changing the catalog clock.
+// A negative period, when present, still controls direction in spinAt.
+export function previewSpin(body) {
+  const hours = Math.abs(rotationHours(keyOf(body), body));
+  const seconds = Math.max(12, Math.min(45, Math.round(hours * 2)));
+  return {seconds, rate: hours * 3600 / seconds};
+}
+
 export class Rocks {
   constructor(makeCanvas = () => document.createElement("canvas")) {
     this.makeCanvas = makeCanvas;

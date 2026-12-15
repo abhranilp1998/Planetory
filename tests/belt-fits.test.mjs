@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beltFits } from "../dist/belt-fits.js";
 import { homePose, turn } from "../dist/orientation.js";
-import { Rocks, rockSources, rockNote } from "../dist/rocks.js";
+import { Rocks, rockSources, rockNote, previewSpin } from "../dist/rocks.js";
 import { belt } from "../dist/small-encounters.js";
 
 const pose = homePose("rock");
@@ -211,4 +211,16 @@ test("Zoom and reset reproduce each Eunomia pixel at desktop resolution",async()
   const opening=rocks.render(body,pose,0,334).pixels.slice();
   rocks.render(body,turn(pose,.36,.18),0,418);
   assert.deepEqual(rocks.render(body,pose,0,334).pixels,opening);
+});
+
+test("Spin previews keep all 480 periods inspectable without rewriting catalog values", () => {
+  for (const body of belt) {
+    const hours = body.rotation;
+    const {seconds, rate} = previewSpin(body);
+    assert.ok(seconds >= 12 && seconds <= 45 && Number.isFinite(rate) && rate > 0, body.name);
+    assert.equal(body.rotation, hours);
+  }
+  const glauke = previewSpin(lookup(288));
+  assert.equal(glauke.seconds, 45);
+  close(glauke.rate * glauke.seconds / 3600, 1170);
 });
