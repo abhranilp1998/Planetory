@@ -79,3 +79,44 @@ test("Zoom renders only the visible window and keeps cropped coordinates in the 
   assert.ok(Math.abs(crop.dv * 2600 - 300) < 1e-5);
   assert.equal(rasterWindow(c, 1700, 800, 100, 100, 500000), null);
 });
+
+import { stellarStyle } from "../dist/stellar-disc.js";
+import {
+  renderStellarPixels,
+  stellarView,
+  stellarExtent,
+} from "../dist/stellar-geometry.js";
+
+test("A cropped stellar raster samples the same 3D surface as the uncropped star", () => {
+  const style = stellarStyle({
+    id: "sun",
+    starType: "dwarf",
+    color: "#ffcc66",
+  });
+  const view = stellarView(1, 0.31, -0.42);
+  const n = 256,
+    width = 90,
+    height = 50,
+    left = 72,
+    top = 106;
+  const full = new Uint8ClampedArray(n * n * 4),
+    crop = new Uint8ClampedArray(width * height * 4);
+  renderStellarPixels(full, n, style, view, 5);
+  renderStellarPixels(crop, n, style, view, 5, {
+    width,
+    height,
+    u: (2 * left) / n - 1,
+    v: 1 - (2 * top) / n,
+    du: (2 * width) / n,
+    dv: (2 * height) / n,
+    roll: 0,
+  });
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      for (let k = 0; k < 4; k++) {
+        const a = full[((top + y) * n + left + x) * 4 + k],
+          b = crop[(y * width + x) * 4 + k];
+        assert.ok(Math.abs(a - b) <= 1);
+      }
+  assert.ok(stellarExtent > 1);
+});

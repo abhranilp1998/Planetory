@@ -1274,10 +1274,11 @@ export class CosmicScene {
       }
       c.restore();
     }
-    const { yaw } = this.surfacePose(n, this);
-    if (!this.star?.draw(c, n, x, y, r, t, yaw, this.lat))
-      drawStellarMini(c, n, x, y, r, { yaw, lat: this.lat, roll: 0 }, t);
     c.restore();
+    // Pass roll into the projection so the drawing window stays screen-aligned.
+    const { yaw } = this.surfacePose(n, this);
+    if (!this.star?.draw(c, n, x, y, r, t, yaw, this.lat, this.roll))
+      drawStellarMini(c, n, x, y, r, { yaw, lat: this.lat, roll: this.roll }, t);
     if (dusty) this.debris(c, n, x, y, r, true);
   }
   surfacePose(node, pose) {

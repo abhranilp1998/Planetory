@@ -1,3 +1,4 @@
+import { rasterWindow } from "./raster-window.js";
 import { surfaceLattice } from "./surface-noise.js";
 import { stellarEnvelope } from "./atmospheres.js";
 import { EXOPLANET_SYSTEMS } from "./astronomy.js";
@@ -85,16 +86,24 @@ export function stellarStyle(n) {
             : warm * 0.83,
     hot: 1 - warm,
     // The Sun's sidereal rotation comes from the shared planetary clock.
-    speed: n.id === "sun" ? 0 :
-      ratio < 1
-        ? 0.19 + (1 - ratio) * 0.62
-        : compact
-          ? -1.67
-          : giant
-            ? 0.022 + (seed % 13) * 0.001
-            : 0.04 + (seed % 37) * 0.001,
+    speed:
+      n.id === "sun"
+        ? 0
+        : ratio < 1
+          ? 0.19 + (1 - ratio) * 0.62
+          : compact
+            ? -1.67
+            : giant
+              ? 0.022 + (seed % 13) * 0.001
+              : 0.04 + (seed % 37) * 0.001,
     compact,
-    envelope: { solar: 1, stellar: .86, extended: 1.48, remnant: .15, compact: 0 }[stellarEnvelope(n)],
+    envelope: {
+      solar: 1,
+      stellar: 0.86,
+      extended: 1.48,
+      remnant: 0.15,
+      compact: 0,
+    }[stellarEnvelope(n)],
   };
   cache.set(n, values);
   return values;
@@ -106,15 +115,17 @@ export function stellarStyle(n) {
 // https://science.nasa.gov/wp-content/uploads/2024/02/part-2-nasa-science-and-eclipses.pdf#page=10
 const vertex = `
 attribute vec2 position;
+uniform vec4 viewport;
 varying vec2 point;
 void main(){
-  point=position*1.42;
+  point=(viewport.xy+position*viewport.zw)*1.42;
   gl_Position=vec4(position,0.,1.);
 }`;
 const fragment = `
 precision highp float;
 varying vec2 point;
 uniform vec3 tint;
+uniform float resolution;
 uniform vec3 sites[5];
 uniform float envelope, clockTime, longitude, latitude, rollAngle, cellSize, phase, pole;
 uniform vec4 traits; // convection, spots, blue-white tint, magnetic poles
@@ -198,6 +209,16 @@ void main(){
   float lanes=1.-smoothstep(.28,.47,grain+.09*(roil-.5));
   float heat=clamp(.57+(grain-.5)*(.96-.55*traits.x)*contrast+(roil-.5)*.7+
                    (large-.5)*(.58+1.6*traits.x)-.17*lanes*(1.-traits.x),0.,1.);
+  // The close view resolves the dark network around the convective cells.
+  // Sample a continuous 3D field in the rotating frame. Suppress frequencies
+  // the raster cannot resolve, especially around the foreshortened limb.
+  float detail=smoothstep(520.,1750.,resolution*z);
+  if(detail>0. && traits.w==0.){
+    vec3 cells=normal*605.+drift*.66+vec3(roil,grain,large)*1.7;
+    float local=surfaceAt(cells)+.22*(surfaceAt(cells*2.36+phase)-.5);
+    float channels=1.-smoothstep(.04,.16,abs(local-.46));
+    heat=clamp(heat+detail*((local-.5)*.30+.065-.21*channels),0.,1.);
+  }
   float limb=.62+.38*pow(z,.5+.29*traits.y);
   vec3 shadow=tint*tint*.62;
   vec3 bright=mix(tint,vec3(1.),.41);
@@ -221,6 +242,9 @@ void main(){
     smoothstep(.86,1.,abs(dot(normal,normalize(vec3(.39,.92,0.)))));
   if(traits.w<0.) surface=mix(tint,vec3(1.),.54*z)*(.88+.10*grain+.11*z);
   surface+=.32*tint*pow(1.-z,7.);
+  // Roll highlights off gradually to preserve granulation in bright regions.
+  vec3 highlights=max(vec3(0.),surface-.81);
+  surface=mix(surface,min(surface,vec3(.81))+.19*(1.-exp(-highlights/.19)),detail);
   gl_FragColor=vec4(surface,1.);
 }`;
 export class StellarDisc {
@@ -263,8 +287,17 @@ export class StellarDisc {
       gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
     for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
       gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 33, 1056, 0,
-      gl.LUMINANCE, gl.UNSIGNED_BYTE, surfaceLattice());
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.LUMINANCE,
+      33,
+      1056,
+      0,
+      gl.LUMINANCE,
+      gl.UNSIGNED_BYTE,
+      surfaceLattice(),
+    );
     gl.uniform1i(gl.getUniformLocation(program, "lattice"), 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(
@@ -277,6 +310,8 @@ export class StellarDisc {
     gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
     this.u = {};
     for (const name of [
+      "viewport",
+      "resolution",
       "envelope",
       "clockTime",
       "tint",
@@ -312,15 +347,20 @@ export class StellarDisc {
       drawSoftwareStar(c, n, x, y, r, angle, lat, roll, t, false);
       return true;
     }
-    // Quantize the framebuffer to keep memory stable during a smooth zoom.
-    const target = Math.min(
-      1024,
-      Math.max(192, Math.ceil((r * 3.25) / 128) * 128),
-    );
-    if (canvas.width !== target) {
-      canvas.width = canvas.height = target;
-      gl.viewport(0, 0, target, target);
+    // Draw the portion of the projected disk visible on screen. Even when
+    // the star is thousands of pixels across, the work fits the viewport.
+    const box = rasterWindow(c, x, y, r * 1.42, r * 1.42, 4100000);
+    if (!box) return true;
+    const { u: left, v: top, du, dv } = box;
+    const width = Math.max(192, Math.ceil(box.width / 64) * 64);
+    const height = Math.max(192, Math.ceil(box.height / 64) * 64);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
     }
+    gl.viewport(0, 0, width, height);
+    gl.uniform4f(u.viewport, left + du / 2, top - dv / 2, du / 2, dv / 2);
+    gl.uniform1f(u.resolution, (width * r) / box.w);
     gl.uniform1f(u.envelope, stellarStyle(n).envelope);
     gl.uniform1f(u.phase, phase);
     gl.uniform3f(u.tint, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
@@ -334,8 +374,7 @@ export class StellarDisc {
     gl.uniform1f(u.cellSize, cellSize);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const extent = r * 1.42;
-    c.drawImage(canvas, x - extent, y - extent, extent * 2, extent * 2);
+    c.drawImage(canvas, box.left, box.top, box.w, box.h);
     paintProminences(
       c,
       stellarStyle(n),
@@ -450,23 +489,68 @@ function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, small) {
   }
   const view = stellarView(style.ratio, yaw, lat);
   const { canvas, ctx } = surface;
-  const fresh = surface.size !== size;
+  let box = null,
+    stamp = "";
+  if (!small && r > 175) {
+    const now = performance.now();
+    const prev = surface.lastPose;
+    if (
+      prev &&
+      Math.abs(x - prev.x) +
+        Math.abs(y - prev.y) +
+        Math.abs(r - prev.r) +
+        r *
+          (Math.abs(yaw - prev.yaw) +
+            Math.abs(lat - prev.lat) +
+            Math.abs(roll - prev.roll)) >
+        2
+    )
+      surface.movingUntil = now + 175;
+    surface.lastPose = { x, y, r, yaw, lat, roll };
+    const radius = r * stellarExtent;
+    box = rasterWindow(
+      c,
+      x,
+      y,
+      radius,
+      radius,
+      now < surface.movingUntil ? 190000 : 1050000,
+      1.6,
+    );
+    if (!box) return;
+    box.roll = roll;
+    stamp = [box.u, box.v, box.du, box.dv, roll]
+      .map((v) => Math.round(v * r * 3))
+      .join("/");
+  }
+  const width = box?.width ?? size,
+    height = box?.height ?? size;
+  const fresh =
+    !surface.image || surface.width !== width || surface.height !== height;
   if (fresh) {
-    canvas.width = canvas.height = surface.size = size;
-    surface.image = ctx.createImageData(size, size);
+    canvas.width = surface.width = width;
+    canvas.height = surface.height = height;
+    surface.size = size;
+    surface.image = ctx.createImageData(width, height);
   }
   // Reuse a frame only if a surface feature has moved less than a fraction
   // of one display pixel. Roll is continuous as the canvas rotates directly.
   const threshold = (small ? 0.29 : 0.15) / r;
   if (
     fresh ||
+    surface.stamp !== stamp ||
     surface.style !== style ||
     Math.abs(surface.yaw - yaw) + Math.abs(surface.lat - lat) > threshold ||
     Math.abs(surface.t - t) > 1.2
   ) {
-    renderStellarPixels(surface.image.data, size, style, view, t);
+    renderStellarPixels(surface.image.data, size, style, view, t, box);
     ctx.putImageData(surface.image, 0, 0);
-    Object.assign(surface, { yaw, lat, t, style });
+    Object.assign(surface, { yaw, lat, t, style, stamp });
+  }
+  if (box) {
+    c.drawImage(canvas, box.left, box.top, box.w, box.h);
+    paintProminences(c, style, x, y, r, view, roll, t, false);
+    return;
   }
   c.save();
   c.translate(x, y);

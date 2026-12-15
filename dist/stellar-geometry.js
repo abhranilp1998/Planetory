@@ -184,12 +184,25 @@ function circle(size) {
 // Software ray-cast view used for both small previews and full-size stars
 // on devices without WebGL. The X/Y ellipse is applied by the caller, so
 // the lookup for the visible z coordinate is shared by all stellar types.
-export function renderStellarPixels(pixels, size, style, view, clock = 0) {
+export function renderStellarPixels(
+  pixels,
+  size,
+  style,
+  view,
+  clock = 0,
+  box = null,
+) {
   const { rgb, phase, convection, spots, ratio, hot, compact, remnant, sites } =
     style;
   const { c, s, cy, sy, scaleY } = view;
-  const grid = circle(size);
-  const diameter = size / stellarExtent;
+  const grid = box ? null : circle(size);
+  const width = box?.width ?? size,
+    height = box?.height ?? size;
+  const cr = Math.cos(box?.roll ?? 0),
+    sr = Math.sin(box?.roll ?? 0);
+  const diameter = box
+    ? (2 * width) / (box.du * stellarExtent)
+    : size / stellarExtent;
   const scale = Math.min(diameter * 0.18, style.cellSize);
   const detail = Math.min(3.25 * scale, diameter * 0.29);
   const grain = Math.min(diameter * 0.46, 147);
@@ -207,18 +220,27 @@ export function renderStellarPixels(pixels, size, style, view, clock = 0) {
   const drift = clock * (0.027 - 0.013 * convection);
   const [red, green, blue] = rgb;
   let q = 0;
-  for (let j = 0; j < size; j++) {
-    const py = (1 - (2 * (j + 0.5)) / size) * stellarExtent,
-      v = c * py,
-      depth = -s * py;
-    for (let i = 0; i < size; i++, q++) {
-      const a = grid[q],
-        index = q << 2;
+  for (let j = 0; j < height; j++) {
+    const screenY =
+      ((box?.v ?? 1) - ((j + 0.5) * (box?.dv ?? 2)) / height) * stellarExtent;
+    for (let i = 0; i < width; i++, q++) {
+      const screenX =
+        ((box?.u ?? -1) + ((i + 0.5) * (box?.du ?? 2)) / width) * stellarExtent;
+      const px = cr * screenX + sr * screenY;
+      const py = box ? (cr * screenY - sr * screenX) / scaleY : screenY;
+      const v = c * py,
+        depth = -s * py,
+        d2 = px * px + py * py;
+      const a = grid
+        ? grid[q]
+        : d2 <= 1
+          ? Math.sqrt(1 - d2)
+          : 1 - Math.sqrt(d2);
+      const index = q << 2;
       if (a < 1 - stellarExtent) {
         pixels[index + 3] = 0;
         continue;
       }
-      const px = ((2 * (i + 0.5)) / size - 1) * stellarExtent;
       if (a < 0) {
         // Three depth samples through the optically thin shell. The ray
         // turns with the camera, so opposite views see the same streamers.
@@ -248,12 +270,16 @@ export function renderStellarPixels(pixels, size, style, view, clock = 0) {
         const emission =
           (0.1 + plume * plume * (1 + strands * 2.4)) * taper * taper * taper +
           0.42 * clamp(1 + a * 37);
-        const band = envelope * Math.exp(a*65/Math.max(.18,envelope)) * (.52+.48*strands);
-        const warm = .62*(1-hot)*band;
-        pixels[index] = red + (255-red)*warm;
-        pixels[index + 1] = green + (69-green)*warm;
-        pixels[index + 2] = blue + (33-blue)*warm;
-        pixels[index + 3] = 255 * (corona * emission * Math.min(1,envelope) + .47*band);
+        const band =
+          envelope *
+          Math.exp((a * 65) / Math.max(0.18, envelope)) *
+          (0.52 + 0.48 * strands);
+        const warm = 0.62 * (1 - hot) * band;
+        pixels[index] = red + (255 - red) * warm;
+        pixels[index + 1] = green + (69 - green) * warm;
+        pixels[index + 2] = blue + (33 - blue) * warm;
+        pixels[index + 3] =
+          255 * (corona * emission * Math.min(1, envelope) + 0.47 * band);
         continue;
       }
       const z0 = c * a + depth;
@@ -285,20 +311,37 @@ export function renderStellarPixels(pixels, size, style, view, clock = 0) {
         (block - 0.5) * (0.58 + 1.6 * convection) +
         (roil - 0.5) * 0.77 +
         (fine - 0.5) * (0.72 - 0.43 * convection) * (1 - 0.26 * hot);
+      if (box && !compact && !remnant && diameter * limb > 1040) {
+        const level = clamp((diameter * limb - 1040) / 2460);
+        const local = noise(
+          x * 605 + roil * 1.7,
+          y * 605 + fine * 1.7,
+          z * 605 + block * 1.7 + drift,
+        );
+        const network = 1 - clamp((Math.abs(local - 0.46) - 0.04) / 0.12);
+        heat +=
+          level *
+          level *
+          (3 - 2 * level) *
+          ((local - 0.5) * 0.3 + 0.065 - 0.21 * network);
+      }
       let shade =
-        (0.62 + 0.38 * Math.pow(limb, 0.5 + 0.29 * spots)) * (1 - (1 - ratio) * (1.54 - 3.18 * y * y));
+        (0.62 + 0.38 * Math.pow(limb, 0.5 + 0.29 * spots)) *
+        (1 - (1 - ratio) * (1.54 - 3.18 * y * y));
       if (compact) {
         // Match the shader's cool poles and hot emission caps.
-        const t = clamp((Math.abs(0.39 * x + 0.92 * y) / Math.hypot(.39,.92) - .86) / .14);
+        const t = clamp(
+          (Math.abs(0.39 * x + 0.92 * y) / Math.hypot(0.39, 0.92) - 0.86) /
+            0.14,
+        );
         const cap = 255 * 1.5 * t * t * (3 - 2 * t);
-        const intensity = .49 + .6 * fine + .32 * Math.pow(1 - limb, 7);
-        pixels[index] = red * intensity + .72 * cap;
-        pixels[index + 1] = green * intensity + .96 * cap;
+        const intensity = 0.49 + 0.6 * fine + 0.32 * Math.pow(1 - limb, 7);
+        pixels[index] = red * intensity + 0.72 * cap;
+        pixels[index + 1] = green * intensity + 0.96 * cap;
         pixels[index + 2] = blue * intensity + cap;
         pixels[index + 3] = 255;
         continue;
-      }
-      else if (remnant) heat = 0.64 + 0.24 * limb + 0.08 * fine;
+      } else if (remnant) heat = 0.64 + 0.24 * limb + 0.08 * fine;
       else {
         let patch = 0;
         for (let k = 0; k < sites.length; k++) {
