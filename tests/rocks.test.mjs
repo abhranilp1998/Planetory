@@ -162,7 +162,7 @@ test("All 480 asteroids use a reachable mesh, documented fit or labeled size ref
   const engine = new Rocks();
   const pose = homePose("rock"),
     moved = turn(pose, 0.83, -0.86);
-  const sources = { spacecraft: 0, damit: 0, sphere: 0, binary: 0, ellipsoid: 0, reference: 0 };
+  const sources = { spacecraft: 0, damit: 0, sphere: 0, survey: 0, binary: 0, ellipsoid: 0, reference: 0 };
   for (const body of belt) {
     assert.ok(isRock(body));
     await engine.prepare(body);
@@ -185,6 +185,7 @@ test("All 480 asteroids use a reachable mesh, documented fit or labeled size ref
       );
     } else if (note.includes("PDS")) sources.spacecraft++;
     else if (note.includes("VLT/SPHERE")) sources.sphere++;
+    else if (note.startsWith("Survey mesh")) sources.survey++;
     else if (note.startsWith("Binary")) sources.binary++;
     else if (/ellipsoid/i.test(note)) sources.ellipsoid++;
     else {
@@ -195,7 +196,7 @@ test("All 480 asteroids use a reachable mesh, documented fit or labeled size ref
     if ([2, 3, 16, 243, 253].includes(body.number))
       assert.notEqual(outline, silhouette(changed), body.name);
   }
-  assert.deepEqual(sources, { spacecraft: 3, damit: 454, sphere: 3, binary: 1, ellipsoid: 12, reference: 7 });
+  assert.deepEqual(sources, { spacecraft: 3, damit: 454, sphere: 3, survey: 1, binary: 1, ellipsoid: 11, reference: 7 });
   assert.ok(engine.cache.size <= 12);
 });
 

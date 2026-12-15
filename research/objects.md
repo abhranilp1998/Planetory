@@ -13,7 +13,7 @@ Select an object to open its live inspector. The [data audit](README.md) explain
 | [78 Diana](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=78) | 120.6 | DAMIT | [DAMIT · Model 16491](https://damit.cuni.cz/projects/damit/asteroid_models/view/16491) |
 | [81 Terpsichore](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=81) | 117.727 | DAMIT | [DAMIT · Model 16493](https://damit.cuni.cz/projects/damit/asteroid_models/view/16493) |
 | [90 Antiope](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=90) | 115.974 | Binary | [Bartczak et al. (2014)](https://arxiv.org/abs/1406.6555) |
-| [92 Undina](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=92) | 126.42 | Ellipsoid | [ESA · Gaia DR4](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_solar_system/ssec_dm_sso_source.html) |
+| [92 Undina](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=92) | 126.42 | Survey mesh | [Ďurech & Hanuš (2026)](https://doi.org/10.5281/zenodo.22812438) |
 | [96 Aegle](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=96) | 177.774 | DAMIT | [DAMIT · Model 16495](https://damit.cuni.cz/projects/damit/asteroid_models/view/16495) |
 | [101 Helena](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=101) | 65.84 | DAMIT | [DAMIT · Model 16345](https://damit.cuni.cz/projects/damit/asteroid_models/view/16345) |
 | [102 Miriam](https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=102) | 82.595 | DAMIT | [DAMIT · Model 16347](https://damit.cuni.cz/projects/damit/asteroid_models/view/16347) |

@@ -48,7 +48,7 @@ test("VLT model identifiers, geometry, source fingerprints and silhouettes agree
 test("Gaia ratios and signed playback match the archived rows, including quality flags", () => {
   const fitted = [];
   for (const [num,name,,,damit,flags,h,b,c,db,dc] of csv("asteroid-audit.csv")) {
-    if (damit !== "none" || +num === 90 || !h || +flags === 24) continue;
+    if (damit !== "none" || [90,92].includes(+num) || !h || +flags === 24) continue;
     const fit = beltFits[num];
     fitted.push(+num);
     assert.equal(lookup(+num).name, name);
@@ -58,7 +58,7 @@ test("Gaia ratios and signed playback match the archived rows, including quality
     assert.ok(fit.note.includes((+db).toFixed(2)) && fit.note.includes((+dc).toFixed(2)));
     if (+flags) assert.match(fit.note, /Tentative/);
   }
-  assert.deepEqual(fitted, [92,228,397,398,429,459,510]);
+  assert.deepEqual(fitted, [228,397,398,429,459,510]);
   assert.equal(beltFits[288].assumption, true);
   assert.match(rockNote(lookup(288)), /Hypothetical/);
   assert.deepEqual(beltFits[288].axes, [2.5,1,1]);
@@ -68,7 +68,7 @@ test("Gaia ratios and signed playback match the archived rows, including quality
 
 test("Published ellipsoids and hypotheses preserve their ratios on the actual mesh", () => {
   const ids = Object.keys(beltFits).filter(id => beltFits[id].axes);
-  assert.equal(ids.length, 12);
+  assert.equal(ids.length, 11);
   for (const id of ids) {
     const rocks = new Rocks();
     rocks.render(lookup(+id),pose,0,192);
@@ -127,4 +127,30 @@ test("Every audit number has one documented decision, with seven diameter marker
     if (rockNote(body).startsWith("Size reference")) references.push(+num);
   }
   assert.deepEqual(references,[294,358,379,422,457,465,469]);
+});
+
+import { spectra } from "../dist/belt-spectra.js";
+import { spectralTint } from "../dist/rocks.js";
+test("The 480 color estimates use measured bands and preserve a neutral spectrum", () => {
+  assert.equal(Object.keys(spectra).length, 480);
+  for (const body of belt) {
+    const samples = spectra[body.number];
+    assert.equal(samples.length, 6);
+    assert.ok(samples.every(n => Number.isInteger(n) && n > 0), body.name);
+    assert.ok(spectralTint(samples,200).every(x => x > 0 && x <= 200));
+  }
+  assert.deepEqual(spectra[39],[15,867,942,1012,1054,1121]);
+  assert.deepEqual(spectra[288],[19,889,963,1012,1066,1153]);
+  assert.deepEqual(spectralTint([1,1,1,1,1,1],150),[150,150,150]);
+});
+test("Undina uses the survey polyhedron and records its pole ambiguity", async () => {
+  const body=lookup(92), rocks=new Rocks();
+  assert.equal(await rocks.prepare(body),"ready");
+  rocks.render(body,pose,0,256);
+  const mesh=[...rocks.cache.values()][0];
+  assert.equal(mesh.count,574);
+  assert.equal(mesh.faces.length,1144*3);
+  assert.equal(beltFits[92].hours,15.936194);
+  assert.match(rockNote(body),/unconstrained/);
+  assert.match(rockSources(body)[0][1],/zenodo.22812438/);
 });

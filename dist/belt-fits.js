@@ -58,7 +58,15 @@ export const beltFits = {
     note: "Binary · Two synchronously rotating ellipsoids, 171 km apart in the Roche fit. A later irregular-shape solution gives 176 ± 4 km. The view shows an illustrative orbital phase.",
     sources: [["Bartczak et al. (2014)", "https://arxiv.org/abs/1406.6555"]],
   },
-  92: ratios(.879445, .654492, .05, .163992, 15.936063),
+  92: {
+    mesh: true, hours: 15.936194,
+    note: "Survey mesh · Convex reconstruction from ground and space photometry. The pole longitude is unconstrained. Surface detail is illustrative.",
+    sources: [
+      ["Ďurech & Hanuš (2026)", "https://doi.org/10.5281/zenodo.22812438"],
+      ["Survey methods", "https://arxiv.org/abs/2610.06082"],
+      ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+    ],
+  },
   128: resolved("128_Nemesis_mpcd", 38.9325, " Playback follows JPL and Table A.1. The archive also lists a double-period solution."),
   145: resolved("145_Adeona_adam", 15.07081),
   228: ratios(.766069, .722481, .05, .081826, -6.486555),

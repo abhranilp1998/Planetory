@@ -2,6 +2,7 @@
 // by the ES module loader only when the corresponding surface is requested.
 import { modelAsset } from "./model-loading.js";
 import { viewVector } from "./orbit-camera.js";
+import { spectra } from "./belt-spectra.js";
 import { beltFits } from "./belt-fits.js";
 import { damitCatalog } from "./damit-catalog.js";
 
@@ -186,9 +187,10 @@ const assets = new Map();
 function request(key, obj) {
   const spacecraft = Object.hasOwn(models, key);
   const number = records.get(key)?.[0] || obj?.number;
-  const sphere = beltFits[number]?.mesh;
-  if (!spacecraft && !sphere && !solution(key, obj)) return;
-  const name = spacecraft ? key : (sphere ? "sphere-" : "damit-") + number;
+  const alternate = beltFits[number]?.mesh;
+  if (!spacecraft && !alternate && !solution(key, obj)) return;
+  const name = spacecraft ? key : number === 92 ? "survey-92" :
+    (alternate ? "sphere-" : "damit-") + number;
   if (!assets.has(name)) {
     const url = "./assets/rocks/" + name + ".js?v=1";
     assets.set(
@@ -446,6 +448,14 @@ function binarySurface({ components, separation }, n) {
   return { p, count, faces };
 }
 
+// Relative color under a neutral illuminant. This five-band approximation
+// is for comparison. Absolute brightness is compressed for the viewer.
+export function spectralTint([,blue,cyan,green,orange,red], brightness) {
+  const channels = [.65 * orange + .35 * red, .4 * cyan + .6 * green, blue];
+  const peak = Math.max(...channels);
+  return channels.map(c => brightness * Math.pow(c / peak, 1 / 2.2));
+}
+
 function mesh(obj, key, source, n) {
   const fit = beltFits[obj.number];
   if (fit?.components) source = binarySurface(fit, n);
@@ -501,8 +511,8 @@ function mesh(obj, key, source, n) {
   }
   const rec = records.get(key);
   const value = 144 + Math.min(88, 175 * Math.sqrt(obj.albedo ?? 0.1));
-  const warmth = Math.sin(seed) * 0.07 + 0.03;
-  const color = rec?.[3] || [value * (1 + warmth), value, value * (1 - warmth)];
+  const bands = spectra[obj.number || rec?.[0]];
+  const color = bands ? spectralTint(bands, value) : rec?.[3] || [value,value,value];
   return {
     count,
     p,

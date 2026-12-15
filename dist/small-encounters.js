@@ -5,6 +5,7 @@ import { SOURCES } from "./astronomy.js";
 import { icon } from "./icons.js";
 import { meteorModel } from "./meteor-model.js";
 import { modelInspector } from "./encounter-view.js";
+import { spectra } from "./belt-spectra.js";
 import { Rocks, rockNote, rockSources } from "./rocks.js";
 import { homePose, turn } from "./orientation.js";
 
@@ -467,6 +468,10 @@ export function beltModel(body) {
       node.textContent = rockNote(body);
       if (rocks.status(body) === "ready")
         node.append(" Spin is accelerated for inspection.");
+      const dr = body.number === 39 ? "DR3" : "DR4";
+      const source = "https://gea.esac.esa.int/archive/documentation/G" + dr +
+        "/Gaia_archive/chap_datamodel/sec_dm_solar_system/ssec_dm_sso_reflectance_spectrum.html";
+      node.append(" Tint estimated from ", link("Gaia " + dr, source), " reflectance.");
       for (const [label, url] of rockSources(body)) {
         if (!url.startsWith("https://ssd.jpl.nasa.gov/"))
           node.append(" ", link(label, url));

@@ -35,6 +35,7 @@ function view(body, pose) {
 function category(body) {
   const n = body.number, fit = beltFits[n];
   if (damitCatalog[n]) return "DAMIT";
+  if (n === 92) return "Survey mesh";
   if (fit.mesh) return "VLT/SPHERE";
   if (fit.components) return "Binary";
   if (fit.assumption) return "Hypothesis";
@@ -71,7 +72,7 @@ main{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100
 article{background:#111720;padding:20px;border:1px solid #252f3d;border-radius:15px}
 article div{background:#070a0f;display:flex;padding:20px 2%;gap:6%;margin:14px 0;border-radius:8px}img{width:47%;height:auto;align-self:center}
 </style>
-<header><small>Orbital Atlas &nbsp; / &nbsp; 15 December 2026</small>
+<header><small>Orbital Atlas &nbsp; / &nbsp; 16 December 2026</small>
 <h1>87 asteroids, two views each</h1>
 <p>Each pair shows the same object from two angles, sized to fit. Kilometers refer to the JPL effective diameter. Select a name to open the live 3D model or the source below to inspect the evidence.</p></header>
 <nav>${[["All",87],...groups].map(([g,c])=>`<button type="button" aria-pressed="${g==='All'}" data-filter="${g}">${g} · ${c}</button>`).join("")}</nav>
