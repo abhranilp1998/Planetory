@@ -411,8 +411,11 @@ function referenceSurface(axes, grid, p, tone) {
     p[j] = x * axes[0] * scale;
     p[j + 1] = y * axes[1] * scale;
     p[j + 2] = z * axes[2] * scale;
-    tone[i] = 1 + 0.075 * Math.sin(6*x + 4*y - z) +
-      0.05 * Math.cos(10*y + 5*z + x) + 0.035 * Math.sin(18*z - 8*x + 3*y);
+    // A gentle orientation cue on unresolved surfaces. Grid coordinates
+    // grow with tessellation, so use directions to keep it stable on zoom.
+    const unit = radius * scale;
+    tone[i] = 1 + 0.075 * Math.sin((4*x + 3*y - z) * unit) +
+      0.045 * Math.cos((5*y + 3*z + x) * unit);
   }
 }
 // For a synchronous pair, a single rotation about the spin axis moves

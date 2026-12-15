@@ -195,7 +195,7 @@ test("All 480 asteroids use a reachable mesh, documented fit or labeled size ref
     if ([2, 3, 16, 243, 253].includes(body.number))
       assert.notEqual(outline, silhouette(changed), body.name);
   }
-  assert.deepEqual(sources, { spacecraft: 3, damit: 454, sphere: 3, binary: 1, ellipsoid: 10, reference: 9 });
+  assert.deepEqual(sources, { spacecraft: 3, damit: 454, sphere: 3, binary: 1, ellipsoid: 12, reference: 7 });
   assert.ok(engine.cache.size <= 12);
 });
 

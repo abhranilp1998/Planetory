@@ -1,16 +1,23 @@
 // Exercise real main-belt deep links, including fast transitions while a
 // previous dialog is still visible. Vary viewport and WebGL between runs.
-import { belt } from "../../dist/small-encounters.js";
+import { belt as catalog } from "../../dist/small-encounters.js";
 import { launch, configure } from "./browsers.mjs";
 import { serve } from "./server.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
+const numbers = process.env.BELT_NUMBERS?.split(",").map(Number);
+const belt = numbers ? catalog.filter(body => numbers.includes(body.number)) : catalog;
+if (numbers) assert.equal(belt.length, numbers.length);
 const out = resolve(process.env.RESULTS || "test-results");
 await mkdir(out, { recursive: true });
 const engines = process.argv.slice(2);
 if (!engines.length) engines.push("chrome", "webkit", "firefox");
-const { url, close } = await serve();
+// Optional read-only pass against the public deployment, once Pages is green.
+const live = process.env.PAGES === "1";
+const { url, close } = live
+  ? { url: "https://abhranilp1998.github.io/Planetory", close() {} }
+  : await serve();
 async function visit(list) {
   const frame = () => new Promise((done) => requestAnimationFrame(done));
   const checked = [];
@@ -57,6 +64,42 @@ async function visit(list) {
       !visible
     )
       throw Error("Empty or clipped model " + name);
+    // Compare actual pixels after rotation, magnification and a reset.
+    // Sample at a fixed resolution independent of device pixel ratio.
+    // Sample the original buffer. Rescaling onto another canvas can
+    // change the pixels on WebKit even when the source is unchanged.
+    function pixels() {
+      const { width, height } = canvas;
+      const src = ctx.getImageData(0, 0, width, height).data;
+      const result = new Uint8Array(80 * 80);
+      for (let y = 0; y < 80; y++) {
+        const row = Math.floor((y + .5) * height / 80) * width;
+        for (let x = 0; x < 80; x++) {
+          const col = Math.floor((x + .5) * width / 80);
+          result[y * 80 + x] = src[(row + col) * 4 + 1];
+        }
+      }
+      return result;
+    }
+    const differences = (a,b) => {
+      let changed = 0;
+      for (let i = 0; i < a.length; i++)
+        if (Math.abs(a[i] - b[i]) > 6) changed++;
+      return changed;
+    };
+    const press = async (...keys) => {
+      for (const key of keys)
+        canvas.dispatchEvent(new KeyboardEvent("keydown", {key, cancelable:true}));
+      await frame();
+      return pixels();
+    };
+    const opening = pixels();
+    const turned = await press("ArrowRight", "ArrowRight", "ArrowDown");
+    const zoomed = await press("+");
+    const reset = await press("Home");
+    const counts = [differences(opening,turned), differences(turned,zoomed), differences(opening,reset)];
+    if (counts[0] < 20 || counts[1] < 40 || counts[2] > 5)
+      throw Error("Rotation, zoom or reset mismatch for " + name + ": " + counts);
     checked.push(number);
   }
   return checked;
@@ -95,7 +138,7 @@ try {
       }
       assert.equal(new Set(checked).size, belt.length);
       await writeFile(
-        resolve(out, engine + "-belt.json"),
+        resolve(out, engine + (live ? "-pages" : "") + (numbers ? "-selection" : "") + "-belt.json"),
         JSON.stringify(checked),
       );
     } finally {

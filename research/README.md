@@ -21,3 +21,17 @@ The closest JPL period breaks most ties. For Gaspra we prefer the pole near 20°
 - [Antiope](https://arxiv.org/pdf/1406.6555) uses the component semiaxes, separation (171 km) and synchronous period (16.5051 h) of the Descamps et al. Roche solution summarized in the introduction. The barycenter assumes equal density. The more recent SAGE reconstruction has a 176 ± 4 km separation and irregular components. Those parameters are not mixed into the older fit.
 - Seven ellipsoids use the first Gaia solution in the audit. Six have flag 0. Vienna has flag 8 and appears as tentative. Its rotation period and that of Lotis disagree with JPL. The two retrograde solutions use signed periods. The camera orientation and starting longitude are for inspection. These are normalized proportions with uncertainties, not measured topography.
 - [Broughton's occultation compilation](https://www.asteroidoccultation.com/observations/Asteroid_Dimensions_from_Occultations.html) gives full triaxial estimates for Wilhelmina and Patientia. Eurydike uses the **inconclusive** Tun+02 entry in the [Poznań Asteroid Spin Vectors database](https://www.astro.amu.edu.pl/ASV/asv.csv). Its ratios are a/b and b/c. The renderer inverts the latter for c. The site does not infer three axes from a single projected ellipse.
+
+## Individual review
+
+[Open the 87-object index](objects.md) to go straight to an inspector or its source. There are 67 archival meshes, one binary fit, eight other ellipsoid estimates, three tentative ellipsoid estimates, one hypothetical ellipsoid and seven size markers.
+
+- [Hermentaria](https://doi.org/10.1017/S1743921315008777) uses the published approximate axial proportions. The study gives two comparable poles with 17.79 h periods. JPL gives 28.523 h. This fit joins Vienna and Eurydike in the tentative group.
+- [Glauke](https://echo.jpl.nasa.gov/asteroids/ostro%2B2001_glauke.pdf) displays the **assumption** used to interpret radar echoes in Ostro et al. 2001. The 2.5 to 1 elongation was motivated by a lightcurve amplitude. No radar surface map is implied. The Gaia solution with flag 24 fails the residual and period quality screens.
+- For Felicia, Apollonia, Huenna, Berolina, Alleghenia, Alekto and Argentina we found size, photometry or orbital information, without a defensible three-axis solution. Each inspector links its study. The seven smooth references show effective size, with an illustrative tonal variation to make rotation visible. No surface features were inferred. Gaia flags the rotation periods as ambiguous. Huenna's companion orbit is known independently of its primary's shape.
+
+## Reproduce the visual review
+
+With the rendering test dependencies installed, run `node tests/rendering/asteroid-review.mjs --index` from the repository root. This regenerates the index and a standalone local report at `tests/rendering/test-results/asteroids.html` from actual paired renderings. The images are independently framed for inspection. The Markdown index is published without bundling the previews into the application.
+
+The browser test in `tests/rendering/belt.mjs` opens each inspector, checks canvas visibility, compares the pixels after rotation and magnification, and verifies that Reset restores the opening image. It runs as part of the isolated rendering suite. Set `BELT_NUMBERS` to comma-separated catalog numbers for a subset or `PAGES=1` to check the published site. Run browser processes from an isolated temporary copy.

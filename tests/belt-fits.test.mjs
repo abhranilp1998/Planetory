@@ -59,13 +59,16 @@ test("Gaia ratios and signed playback match the archived rows, including quality
     if (+flags) assert.match(fit.note, /Tentative/);
   }
   assert.deepEqual(fitted, [92,228,397,398,429,459,510]);
-  assert.ok(!beltFits[288]?.axes);
+  assert.equal(beltFits[288].assumption, true);
+  assert.match(rockNote(lookup(288)), /Hypothetical/);
+  assert.deepEqual(beltFits[288].axes, [2.5,1,1]);
+  assert.match(rockNote(lookup(346)), /28.523/);
   assert.match(rockNote(lookup(429)), /13.577/);
 });
 
-test("All ten triaxial fits preserve their ratios on the actual mesh", () => {
+test("Published ellipsoids and hypotheses preserve their ratios on the actual mesh", () => {
   const ids = Object.keys(beltFits).filter(id => beltFits[id].axes);
-  assert.equal(ids.length, 10);
+  assert.equal(ids.length, 12);
   for (const id of ids) {
     const rocks = new Rocks();
     rocks.render(lookup(+id),pose,0,192);
@@ -96,4 +99,32 @@ test("Antiope has two separate meshes at the published relative scale and mutual
   assert.ok(!visible(55) && visible(128) && !visible(208));
   rocks.render(body,front,16.5051*3600,256);
   assert.ok(original.filter((v,i) => Math.abs(v-frame.pixels[i])>5).length < 200);
+});
+
+test("Unresolved shading stays fixed across mesh resolutions", () => {
+  const rocks = new Rocks();
+  for (const size of [64,192,384]) rocks.render(lookup(288),pose,0,size);
+  const maps = [...rocks.cache.values()].map(({p,tone}) => {
+    const map = new Map();
+    for (let i=0; i<tone.length; i++) map.set(p.subarray(i*3,i*3+3).join(","), tone[i]);
+    return map;
+  });
+  for (const [point,tone] of maps[0]) {
+    assert.equal(maps[1].get(point),tone);
+    assert.equal(maps[2].get(point),tone);
+  }
+});
+
+test("Every audit number has one documented decision, with seven diameter markers", () => {
+  const rows = csv("asteroid-audit.csv");
+  assert.equal(rows.length,87);
+  const references = [];
+  for (const [num,name,,,damit] of rows) {
+    const body = lookup(+num);
+    assert.equal(body.name,name);
+    assert.equal(Boolean(beltFits[num]), damit === "none");
+    assert.ok(rockSources(body)[0][1].startsWith("https://"));
+    if (rockNote(body).startsWith("Size reference")) references.push(+num);
+  }
+  assert.deepEqual(references,[294,358,379,422,457,465,469]);
 });
