@@ -100,6 +100,23 @@ async function visit(list) {
     const counts = [differences(opening,turned), differences(turned,zoomed), differences(opening,reset)];
     if (counts[0] < 20 || counts[1] < 40 || counts[2] > 5)
       throw Error("Rotation, zoom or reset mismatch for " + name + ": " + counts);
+    const options = canvas.closest("figure").querySelector(".enc-options");
+    const lamp = options.querySelector('input[aria-label="Sun angle"]');
+    const plain = [...options.querySelectorAll("button")].find(b => b.textContent === "Geometry only");
+    if (options.scrollWidth > options.clientWidth+2) throw Error("Controls clipped for " + name);
+    lamp.value = 75;
+    lamp.dispatchEvent(new Event("input"));
+    await frame();
+    const litRight = pixels();
+    if (differences(opening,litRight)<60) throw Error("Lighting did not move for " + name);
+    plain.click();
+    await frame();
+    if (differences(litRight,pixels())<20) throw Error("No change in surface mode for " + name);
+    lamp.value = -57;
+    lamp.dispatchEvent(new Event("input"));
+    plain.click();
+    await frame();
+    if (differences(opening,pixels())>5) throw Error("Lighting reset failed for " + name);
     if ([288,294,358,379,422,457,465,469].includes(number)) {
       const inspector = canvas.closest("dialog");
       const diameter = [...inspector.querySelectorAll(".enc-options button")].find(b => b.textContent === "Diameter only");

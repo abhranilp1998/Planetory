@@ -178,3 +178,37 @@ test("487 photometric visits stay distinct from assumed shapes", () => {
   close(beltFits[358].axes[2],+row[5],.005);
   assert.ok(+row[8] < +row[9] && +row[10] === 5);
 });
+
+test("Relighting and illustration never change the measured silhouette or depth", async () => {
+  const rocks = new Rocks();
+  for (const n of [1,4,15,32,90,92,128,145,288,294,324,358,379,422,457,465,469,951]) {
+    const body = lookup(n);
+    assert.equal(await rocks.prepare(body),"ready");
+    const size=192;
+    const base = rocks.render(body,pose,0,size);
+    const original = base.pixels.slice(), depth = base.z.slice();
+    const plain = rocks.render({...body,plain:true},pose,0,size);
+    assert.deepEqual(plain.z,depth,body.name);
+    let detail=0;
+    for (let i=0; i<original.length; i+=4) {
+      assert.equal(plain.pixels[i+3],original[i+3]);
+      if (Math.abs(plain.pixels[i+1]-original[i+1])>8) detail++;
+    }
+    assert.ok(detail>250,body.name);
+    const turned = rocks.render({...body,sunAngle:75},pose,0,size);
+    assert.deepEqual(turned.z,depth,body.name);
+    let moving=0;
+    for (let i=1; i<original.length; i+=4)
+      if (Math.abs(turned.pixels[i]-original[i])>25) moving++;
+    assert.ok(moving>1000,body.name);
+    assert.deepEqual(rocks.render(body,pose,0,size).pixels,original,body.name);
+  }
+});
+
+test("Zoom and reset reproduce each Eunomia pixel at desktop resolution",async()=>{
+  const body=lookup(15), rocks=new Rocks();
+  await rocks.prepare(body);
+  const opening=rocks.render(body,pose,0,334).pixels.slice();
+  rocks.render(body,turn(pose,.36,.18),0,418);
+  assert.deepEqual(rocks.render(body,pose,0,334).pixels,opening);
+});

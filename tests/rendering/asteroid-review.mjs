@@ -51,14 +51,16 @@ for (const n of ids) {
   groups.set(group,(groups.get(group) || 0) + 1);
   const pose = homePose(body.name.toLowerCase());
   const a = view(body,pose), b = view(body,turn(pose,1.33,-.69));
-  assert.ok(a !== b,body.name);
+  const plain = {...body,plain:true};
+  const c = view(plain,pose), d = view(plain,turn(pose,1.33,-.69));
+  assert.ok(a !== b && a !== c && b !== d,body.name);
   const title = n + " " + body.name;
   const link = "https://abhranilp1998.github.io/Planetory/cosmos.html#sol?belt=" + n;
   const [label, url] = rockSources(body)[0];
   md.push("| ["+title+"]("+link+") | "+body.diameter+" | "+group+" | ["+label+"]("+url+") |");
   html.push(`<article data-kind="${group}"><small>${group} &nbsp; · &nbsp; ${body.diameter} km</small>
     <h2><a href="${link}">${title} ↗</a></h2>
-    <div><img alt="${title} · first angle" src="data:image/png;base64,${a}"><img alt="${title} · second angle" src="data:image/png;base64,${b}"></div>
+    <div><img alt="${title} · first angle" data-alt="data:image/png;base64,${c}" src="data:image/png;base64,${a}"><img alt="${title} · second angle" data-alt="data:image/png;base64,${d}" src="data:image/png;base64,${b}"></div>
     <p>${rockNote(body)}</p><a href="${url}">${label} ↗</a></article>`);
 }
 const report = `<!doctype html><html lang="en"><meta charset="utf-8">
@@ -76,12 +78,23 @@ article div{background:#070a0f;display:flex;padding:20px 2%;gap:6%;margin:14px 0
 </style>
 <header><small>Orbital Atlas &nbsp; / &nbsp; 16 December 2026</small>
 <h1>87 asteroids, two views each</h1>
-<p>Each pair shows the same object from two angles, sized to fit. Kilometers refer to the JPL effective diameter. Select a name to open the live 3D model or the source below to inspect the evidence.</p></header>
+<p>Each pair shows the same object from two angles, sized to fit. Surface texture is illustrative. Switch to geometry only to inspect the silhouette without added grain or crater shading. Kilometers refer to the JPL effective diameter. Select a name to open the live 3D model or the source below to inspect the evidence.</p></header>
+<button id="surface" type="button" aria-pressed="false">Geometry only</button>
 <nav>${[["All",87],...groups].map(([g,c])=>`<button type="button" aria-pressed="${g==='All'}" data-filter="${g}">${g} · ${c}</button>`).join("")}</nav>
 <main>${html.join("\n")}</main>
-<script>for(const button of document.querySelectorAll("button"))button.onclick=()=>{
+<script>
+const surface=document.getElementById("surface");
+surface.onclick=()=>{
+  surface.setAttribute("aria-pressed",surface.getAttribute("aria-pressed")!=="true");
+  for(const img of document.images){
+    const prev=img.getAttribute("src");
+    img.src=img.dataset.alt;
+    img.dataset.alt=prev;
+  }
+};
+for(const button of document.querySelectorAll("nav button"))button.onclick=()=>{
 const f=button.dataset.filter;
-for(const b of document.querySelectorAll("button"))b.setAttribute("aria-pressed",b===button);
+for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-pressed",b===button);
 for(const card of document.querySelectorAll("article"))card.hidden=f!=="All"&&card.dataset.kind!==f;
 }</script></html>`;
 await writeFile(new URL("asteroids.html",out),report);

@@ -469,8 +469,11 @@ export function beltModel(body) {
     retry: () => rocks.retry(body),
     credit(node) {
       node.textContent = rockNote(inspected);
-      if (rocks.status(body) === "ready")
+      if (rocks.status(body) === "ready") {
+        if (!inspected.diameterOnly)
+          node.append(inspected.plain ? " Surface texture off." : " Surface texture is illustrative.");
         node.append(" Spin is accelerated for inspection.");
+      }
       const dr = body.number === 39 ? "DR3" : "DR4";
       const source = "https://gea.esac.esa.int/archive/documentation/G" + dr +
         "/Gaia_archive/chap_datamodel/sec_dm_solar_system/ssec_dm_sso_reflectance_spectrum.html";
@@ -484,15 +487,15 @@ export function beltModel(body) {
       const { width: w, height: h } = image;
       ctx.clearRect(0, 0, w, h);
       // One real-time second plays back half an hour of the rotation period.
-      return rocks.draw(
-        ctx,
-        inspected,
-        w / 2,
-        h / 2,
-        h * 0.49 * pose.zoom,
-        pose,
-        clock * 1800,
-      );
+      // Place the software raster directly on integer device pixels. Scaling
+      // a second canvas at fractional coordinates changes the edge pixels
+      // when Chrome switches compositing paths after readback.
+      const d = Math.round(h * .98 * pose.zoom);
+      const frame = rocks.render(inspected, pose, clock * 1800, d);
+      if (!frame) return false;
+      frame.bitmap ??= new ImageData(frame.pixels, d, d);
+      ctx.putImageData(frame.bitmap, Math.round((w-d)/2), Math.round((h-d)/2));
+      return true;
     },
   });
 }

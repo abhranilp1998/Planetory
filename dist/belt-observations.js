@@ -8,12 +8,36 @@ function make(tag, label) {
 }
 
 export function studyControls(subject, panel, redraw) {
+  const sun = make("label", "Sun angle");
+  const slider = make("input");
+  const value = make("output", "−57°");
+  slider.type = "range";
+  slider.min = -130;
+  slider.max = 130;
+  slider.value = -57;
+  slider.setAttribute("aria-label", "Sun angle");
+  slider.oninput = () => {
+    subject.sunAngle = slider.valueAsNumber;
+    value.value = slider.value+"°";
+    redraw();
+  };
+  sun.append(slider,value);
+  const plain = make("button", "Geometry only");
+  plain.type = "button";
+  plain.setAttribute("aria-pressed","false");
+  plain.onclick = () => {
+    subject.plain = !subject.plain;
+    plain.setAttribute("aria-pressed",String(subject.plain));
+    redraw();
+  };
+  panel.append(sun,plain);
   if (!beltFits[subject.number]?.study) return;
   const button = make("button", "Diameter only");
   button.type = "button";
   button.setAttribute("aria-pressed", "false");
   button.onclick = () => {
     subject.diameterOnly = !subject.diameterOnly;
+    plain.disabled = subject.diameterOnly;
     button.setAttribute("aria-pressed", String(subject.diameterOnly));
     redraw();
   };

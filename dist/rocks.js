@@ -109,7 +109,7 @@ export function rockNote(obj) {
     const alternatives = fit[3]?.length ? " Other pole solutions exist." : "";
     const spin = obj.rotation && Math.abs(fit[1] / obj.rotation - 1) > .01
       ? " Model spin " + fit[1] + " h differs from the JPL catalog period." : "";
-    return "DAMIT shape reconstructed from observations. Shading and viewing angle are illustrative." +
+    return "DAMIT shape reconstructed from observations. The viewing angle is illustrative." +
       alternatives + spin;
   }
   if (Object.hasOwn(studies, key))
@@ -267,6 +267,8 @@ export class Rocks {
       pose.yaw,
       pose.lat,
       pose.roll,
+      obj.sunAngle,
+      obj.plain,
       spinAt(period, clock, size),
     ].join("/");
     if (output.stamp !== stamp) {
@@ -311,10 +313,10 @@ export class Rocks {
       lat: pose.lat,
       roll: pose.roll,
     };
-    const stamp = [id, rotation.yaw, rotation.lat, rotation.roll].join("/");
+    const stamp = [id, rotation.yaw, rotation.lat, rotation.roll, obj.sunAngle, obj.plain].join("/");
     this.frame.changed = this.frame.stamp !== stamp;
     if (this.frame.changed) {
-      raster(this.frame, shape, rotation);
+      raster(this.frame, shape, rotation, obj);
       this.frame.stamp = stamp;
     }
     return this.frame;
@@ -489,27 +491,12 @@ function mesh(obj, key, source, n) {
       normal[j + 2] += z;
     }
   }
-  const uv = new Float32Array(count * 2);
-  const seed =
-    (obj.number || records.get(key)?.[0] || (key === "phobos" ? 401 : 402)) *
-    151;
-  const axis = [0, 0, 0];
-  for (let i = 0; i < p.length; i++)
-    axis[i % 3] = Math.max(axis[i % 3], Math.abs(p[i]));
-  for (let j = 0; j < count; j++) {
-    const i = j * 3;
-    const l = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
-    normal[i] /= l;
-    normal[i + 1] /= l;
-    normal[i + 2] /= l;
-    // Equirectangular detail is fixed to the body. Wrap at the meridian
-    // when interpolating triangles to avoid dragging a seam across it.
-    const x = p[i] / axis[0],
-      y = p[i + 1] / axis[1],
-      z = p[i + 2] / axis[2];
-    uv[j * 2] = (Math.atan2(y, x) * 1024) / tau + (seed % 512);
-    uv[j * 2 + 1] =
-      (Math.atan2(z, Math.hypot(x, y)) * 1024) / tau + ((seed * 7) % 512);
+  const seed = obj.number || records.get(key)?.[0] || (key === "phobos" ? 401 : 402);
+  for (let i = 0; i < normal.length; i += 3) {
+    const length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
+    normal[i] /= length;
+    normal[i + 1] /= length;
+    normal[i + 2] /= length;
   }
   const rec = records.get(key);
   const value = 144 + Math.min(88, 175 * Math.sqrt(obj.albedo ?? 0.1));
@@ -521,12 +508,15 @@ function mesh(obj, key, source, n) {
     normal,
     faces,
     tone,
-    uv,
+    seed,
     color,
     rough: source?.bytes ? rec?.[4] || 1 : 0,
     grid: !source,
     view: new Float32Array(count * 6),
-    boulders: key === "bennu",
+    // Vary the illustrative grain mix by scale. These are display
+    // materials and never perturb the source vertices or depth map.
+    terrain: key === "bennu" ? 3 : obj.diameter < 45 ? 2 :
+      obj.diameter < 110 || key === "eros" ? 1 : 0,
   };
 }
 
@@ -538,9 +528,9 @@ function rng(seed) {
     (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
 }
 const textures = new Map();
-function detail(boulders) {
-  if (textures.has(boulders)) return textures.get(boulders);
-  const next = rng(boulders ? 136 : 8573),
+function detail(terrain) {
+  if (textures.has(terrain)) return textures.get(terrain);
+  const next = rng([8573, 4339, 3793, 136][terrain]),
     count = 512 * 512;
   const h = new Float32Array(count);
   for (let stride = 64; stride; stride >>= 1) {
@@ -566,10 +556,11 @@ function detail(boulders) {
       }
     }
   }
-  for (let i = 0; i < (boulders ? 4600 : 1500); i++) {
+  for (let i = 0; i < [1050, 1750, 3200, 4600][terrain]; i++) {
+    const boulders = next() < [0.07, .48, .88, 1][terrain];
     const x = next() * 512,
       y = next() * 512;
-    const radius = 1 + Math.pow(next(), 8) * (boulders ? 6 : 13);
+    const radius = 1 + Math.pow(next(), 8) * (boulders ? 6 : [14,9,7,6][terrain]);
     const extent = 1.34 * radius;
     const depth = radius * (0.13 + 0.21 * next());
     const tilt = next() - 0.5;
@@ -604,36 +595,91 @@ function detail(boulders) {
       (h[(i - 512) & (count - 1)] - h[(i + 512) & (count - 1)]) * 0.5;
     detail[3 * i + 2] = 1 + Math.max(-0.35, Math.min(0.28, h[i] * 0.062));
   }
-  textures.set(boulders, detail);
+  textures.set(terrain, detail);
   return detail;
+}
+
+// A tile contains two height derivatives and relative reflectance. The
+// dot product uses the local tangent light, so small features relight too.
+function grain(tile, u, v, a, b, light) {
+  const x = Math.floor(u), y = Math.floor(v), fx = u-x, fy = v-y;
+  const i = (y & 511)*1536, j = ((y+1) & 511)*1536;
+  const l = 3*(x & 511), r = 3*((x+1) & 511);
+  const ll = i+l, lr = i+r, ul = j+l, ur = j+r;
+  const f = (1-fx)*(1-fy), g = fx*(1-fy), h = (1-fx)*fy, k = fx*fy;
+  const du = f*tile[ll]+g*tile[lr]+h*tile[ul]+k*tile[ur];
+  const dv = f*tile[ll+1]+g*tile[lr+1]+h*tile[ul+1]+k*tile[ur+1];
+  const albedo = f*tile[ll+2]+g*tile[lr+2]+h*tile[ul+2]+k*tile[ur+2];
+  return 1.65*(du*a+dv*b) + light*(albedo-1)*1.8;
+}
+
+function sunlightDepth(frame, view, faces, size) {
+  const map = frame.sun ??= new Float32Array(size*size);
+  map.fill(-Infinity);
+  for (let i=0; i<faces.length; i+=3) {
+    const a = 6*faces[i]+3, b = 6*faces[i+1]+3, c = 6*faces[i+2]+3;
+    const x = view[a], y = view[a+1];
+    const u = view[b]-x, v = view[b+1]-y;
+    const s = view[c]-x, t = view[c+1]-y;
+    const det = u*t-v*s;
+    if (det >= -1e-9) continue;
+    const left = Math.ceil(x+Math.min(0,u,s)), right = Math.floor(x+Math.max(0,u,s));
+    const top = Math.ceil(y+Math.min(0,v,t)), bottom = Math.floor(y+Math.max(0,v,t));
+    for (let row=top; row<=bottom; row++) {
+      let beta = ((left-x)*t-(row-y)*s)/det;
+      let gamma = ((row-y)*u-(left-x)*v)/det;
+      for (let col=left; col<=right; col++,beta+=t/det,gamma-=v/det) {
+        if (beta<0 || gamma<0 || beta+gamma>1) continue;
+        const z = (1-beta-gamma)*view[a+2]+beta*view[b+2]+gamma*view[c+2];
+        const offset = row*size+col;
+        if (z>map[offset]) map[offset]=z;
+      }
+    }
+  }
+  return map;
+}
+
+function visibility(map,size,u,v,depth,ndl) {
+  const x=Math.floor(u), y=Math.floor(v), i=y*size+x;
+  // Slope-scaled bias keeps a tilted surface from shadowing itself.
+  const z=depth+(1+2.8/Math.max(.12,ndl))/size;
+  const a=u-x, b=v-y;
+  return (1-b)*((1-a)*(map[i]<=z)+a*(map[i+1]<=z)) +
+    b*((1-a)*(map[i+size]<=z)+a*(map[i+size+1]<=z));
 }
 
 // Orthographic software rasterization keeps the exact same 3D geometry,
 // shading and visibility on devices where WebGL is unavailable.
-function raster({ size, pixels, z }, model, pose) {
+function raster(frame, model, pose, obj) {
+  const { size, pixels, z } = frame;
   const {
     p,
     normal,
     count,
     view,
-    uv,
+    seed,
     tone,
     faces,
     color,
     rough,
-    boulders,
+    terrain,
   } = model;
   const X = viewVector(pose, { x: 1, y: 0, z: 0 });
   const Y = viewVector(pose, { x: 0, y: 1, z: 0 });
   const Z = viewVector(pose, { x: 0, y: 0, z: 1 });
-  const light = (axis) => -0.55 * axis.x - 0.49 * axis.y + 0.676 * axis.depth;
-  const lx = light(X),
-    ly = light(Y),
-    lz = light(Z);
+  const azimuth = (obj.sunAngle ?? -57) * Math.PI / 180;
+  const sa = Math.sin(azimuth), ca = Math.cos(azimuth);
+  const rise = .36, horizontal = Math.sqrt(1 - rise * rise);
+  const light = axis => (sa * axis.x + ca * axis.depth) * horizontal - rise * axis.y;
+  const lx = light(X), ly = light(Y), lz = light(Z);
   const half = (size - 1) * 0.5;
-  const relief = rough * Math.min(1, size / 390);
-  const textureContrast = Math.min(1, rough);
-  const tile = rough ? detail(boulders) : null;
+  const decorated = !obj.plain && !obj.diameterOnly;
+  const material = decorated && size >= 96 ? detail(terrain) : null;
+  const relief = (rough ? rough * .64 : .79 + (seed * .4512 % .22)) * Math.min(1, size / 265);
+  const grainScale = 116 + (seed * 73 % 115);
+  const ox = seed * 193 % 512, oy = seed * 379 % 512, oz = seed * 211 % 512;
+  const sunSize = Math.min(size,384);
+  const sunHalf = (sunSize - 3) * .5;
   pixels.fill(0);
   z.fill(-Infinity);
   for (let t = 0; t < count; t++) {
@@ -645,16 +691,17 @@ function raster({ size, pixels, z }, model, pose) {
     view[k] = half * (1 + X.x * a + Y.x * b + Z.x * c);
     view[k + 1] = half * (1 + X.y * a + Y.y * b + Z.y * c);
     view[k + 2] = X.depth * a + Y.depth * b + Z.depth * c;
-    const nx = normal[i],
-      ny = normal[i + 1],
-      nz = normal[i + 2];
-    const lambert = nx * lx + ny * ly + nz * lz;
-    const slope = relief * Math.max(0.04, Math.min(1, (lambert + 0.26) * 2));
-    const inv = slope / Math.sqrt(nx * nx + ny * ny + 0.001);
-    view[k + 3] = lambert;
-    view[k + 4] = (ly * nx - lx * ny) * inv;
-    view[k + 5] = (lz * (nx * nx + ny * ny) - nz * (lx * nx + ly * ny)) * inv;
+    const east = view[k] / half - 1, south = view[k+1] / half - 1;
+    const forward = sa * east + ca * view[k+2];
+    view[k+3] = 1 + sunHalf * (1 + ca * east - sa * view[k+2]);
+    view[k+4] = 1 + sunHalf * (1 + rise * forward + horizontal * south);
+    view[k+5] = forward * horizontal - rise * south;
   }
+  // Convex catalog solutions cannot shadow themselves. Reserve the second
+  // depth pass for concave reconstructions, flyby shapes and the binary.
+  const shadows = size >= 128 && (rough || obj.number === 90 ||
+    (beltFits[obj.number]?.mesh && obj.number !== 92));
+  const map = shadows ? sunlightDepth(frame, view, faces, sunSize) : null;
   const red = color[0],
     green = color[1],
     blue = color[2];
@@ -682,16 +729,7 @@ function raster({ size, pixels, z }, model, pose) {
     const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2))),
       bottom = Math.min(size - 1, Math.floor(Math.max(y0, y1, y2)));
     if (top > bottom || left > right) continue;
-    const u0 = uv[ai * 2];
-    let u1 = uv[bi * 2],
-      u2 = uv[ci * 2];
-    if (u1 - u0 > 512) u1 -= 1024;
-    else if (u1 - u0 < -512) u1 += 1024;
-    if (u2 - u0 > 512) u2 -= 1024;
-    else if (u2 - u0 < -512) u2 += 1024;
-    const v0 = uv[ai * 2 + 1],
-      v1 = uv[bi * 2 + 1],
-      v2 = uv[ci * 2 + 1];
+    const ia = ai * 3, ib = bi * 3, ic = ci * 3;
     const d1 = ev / den,
       d2 = -dv / den;
     for (let y = top; y <= bottom; y++) {
@@ -705,39 +743,43 @@ function raster({ size, pixels, z }, model, pose) {
           alpha * view[a + 2] + beta * view[b + 2] + gamma * view[c + 2];
         if (depth <= z[index]) continue;
         z[index] = depth;
-        const u = alpha * u0 + beta * u1 + gamma * u2,
-          v = alpha * v0 + beta * v1 + gamma * v2;
-        // Filter the moving texture in body coordinates. A nearest-texel
-        // lookup makes boulders shimmer under a slow drag, especially at
-        // high zoom where one sample may cover several display pixels.
-        let bump = 0,
-          shading = 1;
-        const ndl =
-          alpha * view[a + 3] + beta * view[b + 3] + gamma * view[c + 3];
-        if (tile) {
-          const ix = Math.floor(u),
-            iy = Math.floor(v),
-            fx = u - ix,
-            fy = v - iy;
-          const i0 = 3 * ((iy & 511) * 512),
-            i1 = 3 * (((iy + 1) & 511) * 512);
-          const j0 = 3 * (ix & 511),
-            j1 = 3 * ((ix + 1) & 511);
-          const sample = (k) =>
-            (1 - fy) * ((1 - fx) * tile[i0 + j0 + k] + fx * tile[i0 + j1 + k]) +
-            fy * ((1 - fx) * tile[i1 + j0 + k] + fx * tile[i1 + j1 + k]);
-          bump =
-            sample(0) *
-              (alpha * view[a + 4] + beta * view[b + 4] + gamma * view[c + 4]) +
-            sample(1) *
-              (alpha * view[a + 5] + beta * view[b + 5] + gamma * view[c + 5]);
-          shading = 1 + textureContrast * (sample(2) - 1);
+        // Interpolate and renormalize the normal at the pixel. Interpolating
+        // lit vertex colors would flatten highlights on sparse survey meshes.
+        let nx = alpha*normal[ia]+beta*normal[ib]+gamma*normal[ic];
+        let ny = alpha*normal[ia+1]+beta*normal[ib+1]+gamma*normal[ic+1];
+        let nz = alpha*normal[ia+2]+beta*normal[ib+2]+gamma*normal[ic+2];
+        const inv = 1 / Math.sqrt(nx*nx+ny*ny+nz*nz+1e-12);
+        nx *= inv; ny *= inv; nz *= inv;
+        const ndl = nx*lx + ny*ly + nz*lz;
+        const facing = Math.max(0,nx*X.depth + ny*Y.depth + nz*Z.depth);
+        const shade = !decorated && model.grid ? 1 : alpha*tone[ai]+beta*tone[bi]+gamma*tone[ci];
+        let illumination = ndl;
+        if (material && ndl > -.24) {
+          // Blend three local projections. Coordinates stay attached to the
+          // rotating body and work at the poles and on disconnected meshes.
+          const u = ox+grainScale*(alpha*p[ia]+beta*p[ib]+gamma*p[ic]);
+          const v = oy+grainScale*(alpha*p[ia+1]+beta*p[ib+1]+gamma*p[ic+1]);
+          const w = oz+grainScale*(alpha*p[ia+2]+beta*p[ib+2]+gamma*p[ic+2]);
+          const tx = lx-ndl*nx, ty = ly-ndl*ny, tz = lz-ndl*nz;
+          const wx = nx*nx*nx*nx, wy = ny*ny*ny*ny, wz = nz*nz*nz*nz;
+          const total = wx+wy+wz;
+          const slope = ((wx > .002 ? wx * grain(material,v,w,ty,tz,ndl) : 0) +
+                         (wy > .002 ? wy * grain(material,w,u,tz,tx,ndl) : 0) +
+                         (wz > .002 ? wz * grain(material,u,v,tx,ty,ndl) : 0)) / total;
+          illumination += relief * Math.min(1, Math.max(0,(ndl+.24)*3.3)) * slope;
         }
-        const reflectance =
-          shading * (alpha * tone[ai] + beta * tone[bi] + gamma * tone[ci]);
-        const diffuse = Math.max(0, ndl + bump);
-        const intensity =
-          reflectance * (0.052 + 0.68 * Math.sqrt(diffuse) + 0.26 * diffuse);
+        const direct = Math.max(0,illumination);
+        const shadow = map && direct > 0 ? visibility(map,sunSize,
+          alpha*view[a+3]+beta*view[b+3]+gamma*view[c+3],
+          alpha*view[a+4]+beta*view[b+4]+gamma*view[c+4],
+          alpha*view[a+5]+beta*view[b+5]+gamma*view[c+5],ndl) : 1;
+        // Approximate dusty scattering with a Lommel-Seeliger and diffuse
+        // mixture. A small inspection fill keeps the night limb readable.
+        const diffuse = .66*direct + .6*direct/(direct+facing+.18);
+        const radiance = shade * (.042 + .054*(1-facing) +
+          shadow * (.53*diffuse + .44*Math.sqrt(diffuse)));
+        // Roll off highlights instead of clipping the sunward slope.
+        const intensity = radiance / (1 + .125 * radiance * radiance);
         const at = index * 4;
         pixels[at] = red * intensity;
         pixels[at + 1] = green * intensity + 2;

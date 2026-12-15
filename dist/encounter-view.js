@@ -38,7 +38,8 @@ export function modelInspector({
   const viewport = el("div");
   viewport.className = "enc-model-viewport";
   viewport.append(canvas);
-  const ctx = canvas.getContext("2d", { alpha: false });
+  if (controls) root.classList.add("enc-rock");
+  const ctx = canvas.getContext("2d", { alpha: !!controls });
   const notice = modelNotice(
     viewport,
     ctx && retry ? () => load(retry) : null,
@@ -64,7 +65,11 @@ export function modelInspector({
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (w === 0 || h === 0) return;
-    const scale = min(1.7, devicePixelRatio || 1, 510 / w);
+    // Supersample the silhouettes on desktop and retain enough pixels
+    // on HiDPI screens. The independent meteor renderer keeps its budget.
+    const scale = controls
+      ? min(2, max(1.3, devicePixelRatio || 1), 860 / w)
+      : min(1.7, devicePixelRatio || 1, 510 / w);
     width = Math.round(w * scale);
     height = Math.round(h * scale);
     request();

@@ -34,6 +34,7 @@ try {
     "layouts",
     "sections",
     "belt",
+    "rock-views",
     "recovery",
     "report",
   ]) {

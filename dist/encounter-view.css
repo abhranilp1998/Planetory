@@ -149,3 +149,37 @@
 .enc-science output {font:12px ui-monospace,monospace; color:#ffd797}
 .enc-science input {display:block; width:100%; margin:0; height:40px; accent-color:#f2bc72}
 .enc-science a {color:#ebbd7f}
+
+.enc-rock .enc-model-viewport {
+  background: radial-gradient(ellipse at 44% 48%, #18202e, #060b12 77%);
+  box-shadow: inset 0 0 0 1px #accbff1a;
+}
+.enc-rock canvas {
+  aspect-ratio: 1.54;
+  background: transparent;
+}
+.enc-options { align-items:center; }
+.enc-options label {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  color:#c7d4e2;
+  font-size:12px;
+  flex:1 1 205px;
+  min-width:0;
+}
+.enc-options input {
+  flex:1;
+  width:0;
+  min-width:48px;
+  height:34px;
+  accent-color:#f4ba73;
+  margin:0;
+}
+.enc-options output { font:12px ui-monospace,monospace; min-width:39px; text-align:end; color:#f9ca88; }
+.enc-options button:disabled { opacity:.5; }
+.enc-options label:has(~ button:nth-child(3)) { flex-basis:100%; }
+@media (max-width:620px), (pointer:coarse) {
+  .enc-options button, .enc-options input {min-height:44px}
+  .enc-rock canvas {aspect-ratio:1.38}
+}
