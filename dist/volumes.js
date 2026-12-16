@@ -8,6 +8,23 @@ import { gpuLens } from "./lens-gl.js";
 import { lensPixels } from "./volume-lensing.js";
 
 const hole = (id) => id === "m87-star" || id === "sgr-a";
+const galaxyNotes = {
+  "milky-way": "This illustration follows Spitzer’s artist concept. Two bright stellar arms flank the bar. Fainter segments and the Sun’s local spur are schematic.",
+  andromeda: "M31’s optical disk starts at 77°. The outer band illustrates a fit to the neutral hydrogen warp. Star positions and brightness are modeled.",
+  triangulum: "Hand traces follow the blue patches in GALEX’s ultraviolet view. The model illustrates their depth and the location of NGC 604.",
+  lmc: "Look for the Tarantula Nebula beside the offset bar. The model illustrates stellar concentrations, not the outline of Swift’s mosaic.",
+  whirlpool: "The arms follow hand traces of Hubble’s mosaic. A dusty lane crosses in front of NGC 5195. The model illustrates depth and spacing.",
+  sombrero: "The modeled disk opens just 6° to our line of sight. Rotate the dust lane to reveal its illustrated ring shape.",
+  pinwheel: "Hand traces of the Hubble mosaic guide the unequal arm segments. Their depth and the distribution of stars are illustrative.",
+  "centaurus-a": "The warped disk follows published ring fits from 9 to 150 arcseconds. The dust density, stellar halo and blue jet are illustrative.",
+  m87: "Hubble shows a bright jet on one side of the nucleus. The model illustrates its depth, width and knots in the glow of the galaxy.",
+  sculptor: "Hand traces follow the arcs in VISTA’s infrared view. The disk tilt, dust depth and stars between the arcs are illustrative.",
+  cigar: "The southern wind follows the proportions of a published two-cone model. Both plumes are enlarged. The northern shape and individual filaments are illustrative.",
+  bodes: "Curved lanes follow hand traces of M81’s Hubble mosaic. The old stellar bulge, disk thickness and individual stars are modeled.",
+  cartwheel: "Webb reveals two rings and dusty spokes left by a collision. Their depth, the number of filaments and companion spacing are illustrative.",
+  "stephans-quintet": "NGC 7320 lies far in front of the group. Its distance is greatly compressed here. The modeled southern member, NGC 7317, is elliptical.",
+  "ngc-1300": "The main arms follow hand traces from the ends of the bar in Hubble’s mosaic. Depth is illustrative. Open Full image for the tiny nuclear spiral.",
+};
 export function hasVolume(node) {
   return remnantIds.has(node?.id) || hole(node?.id) || volumeIds.has(node?.id);
 }
@@ -24,12 +41,7 @@ export function volumeNote(node) {
       redshiftCount(node.id) +
       " spectroscopic sources. Depth uses redshift and a cosmology model. Field width is exaggerated. Dots mark apparent sky positions."
     );
-  if (node.id === "andromeda")
-    return "M31’s optical disk starts at 77°. The faint outer band traces the measured neutral hydrogen warp. Star positions and relative brightness are modeled";
-  if (node.id === "stephans-quintet")
-    return "Modeled group · foreground separation greatly compressed";
-  if (node.id === "milky-way")
-    return "Bar and arms informed by Spitzer · illustrative stars and depths";
+  if (galaxyNotes[node.id]) return galaxyNotes[node.id];
   return "3D study based on the reference image · depth and colors illustrated";
 }
 

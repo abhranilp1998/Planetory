@@ -20,6 +20,7 @@ import { atmosphereOf, stellarEnvelope } from "../dist/atmospheres.js";
 import { measurements, papers } from "../dist/planet-studies.js";
 import { exoplanetView } from "../dist/materials.js";
 import { volumeIds } from "../dist/volume-models.js";
+import { tracedDisks } from "../dist/galaxy-morphology.js";
 import { galaxyGuide } from "../dist/galaxy-guide.js";
 import { clusters } from "../dist/cluster-catalog.js";
 import { labels, figures, borders } from "../dist/constellation-data.js";
@@ -208,6 +209,22 @@ function inspect(n) {
   } else if (volumeIds.has(id)) {
     entry.geometry = redshiftFields[id] ? "redshift field" : "particle volume";
     entry.identity = redshiftFields[id] ? "exaggerated width" : "P1 illustrative depth";
+    if (galaxyIds.includes(id)) {
+      const model = tracedDisks[id] ? "GAL-01 image ridges" : {
+        "milky-way": "GAL-01 Spitzer concept",
+        "centaurus-a": "GAL-02 34 ring fits",
+        sombrero: "GAL-02 dust ring",
+        cartwheel: "GAL-03 collision rings",
+        "stephans-quintet": "GAL-03 compressed group",
+        cigar: "GAL-05 wind cones",
+        andromeda: "H I warp",
+        lmc: "offset bar",
+        m87: "jet",
+      }[id];
+      assert.ok(model, id);
+      entry.science = "galaxies.md / " + model;
+      entry.identity = model + " / illustrative depth";
+    }
   } else if (n.category === "black-holes") {
     entry.geometry = "Schwarzschild";
     entry.identity = "P1 shared disk model";

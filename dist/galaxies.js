@@ -73,6 +73,10 @@ export const galaxies = [
     ],
     source: "https://www.eso.org/public/news/eso1221/",
     sourceLabel: "ESO · A deeper look at Centaurus A",
+    geometrySource: [
+      "Quillen et al. · Tilted rings, table 1",
+      "https://arxiv.org/pdf/0912.0632#page=7",
+    ],
     imageSource: "https://www.eso.org/public/images/eso1221a/",
     credit: "ESO",
     medium: "La Silla Wide Field Imager",
@@ -125,6 +129,10 @@ export const galaxies = [
     ],
     source: hubble + "messier-82/",
     sourceLabel: "NASA/Hubble · Messier 82",
+    geometrySource: [
+      "Shopbell & Bland-Hawthorn · Southern wind model, table 3",
+      "https://sites.astro.caltech.edu/~shopbell/papers/apj/m82_1/node16.html",
+    ],
     imageSource: "https://esahubble.org/images/heic0604a/",
     credit:
       "NASA, ESA and the Hubble Heritage Team (STScI/AURA). Acknowledgment: J. Gallagher (University of Wisconsin), M. Mountain (STScI) and P. Puxley (NSF).",
@@ -181,6 +189,10 @@ export const galaxies = [
     source:
       "https://science.nasa.gov/asset/webb/stephans-quintet-nircam-and-miri-composite-image/",
     sourceLabel: "NASA/Webb · Stephan’s Quintet",
+    geometrySource: [
+      "Canada–France–Hawaii Telescope · Elliptical NGC 7317",
+      "https://www.cfht.hawaii.edu/en/news/StephansQuintetLSB/",
+    ],
     credit: "NASA, ESA, CSA, STScI",
     medium: "Webb NIRCam and MIRI composite",
   },
@@ -206,9 +218,10 @@ export const galaxies = [
   return {
     ...record,
     imageSource,
-    additionalSources: imageSource.startsWith("https://science.nasa.gov/")
-      ? []
-      : [license],
+    additionalSources: [
+      ...(imageSource.startsWith("https://science.nasa.gov/") ? [] : [license]),
+      ...(record.geometrySource ? [record.geometrySource] : []),
+    ],
     image: imageBase + ".webp",
     thumb: imageBase + "-thumb.webp",
   };
