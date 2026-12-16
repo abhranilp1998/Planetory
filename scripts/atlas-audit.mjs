@@ -20,6 +20,8 @@ import { stellarStyle } from "../dist/stellar-disc.js";
 import { atmosphereOf, stellarEnvelope } from "../dist/atmospheres.js";
 import { measurements, papers } from "../dist/planet-studies.js";
 import { exoplanetView } from "../dist/materials.js";
+import { moonRadii, moonNote, moonSources } from "../dist/moon-geometry.js";
+import { polarMoon } from "../dist/polar-surface.js";
 import { lensProfiles } from "../dist/volume-lensing.js";
 import { volumeIds } from "../dist/volume-models.js";
 import { tracedDisks } from "../dist/galaxy-morphology.js";
@@ -174,7 +176,21 @@ function inspect(n) {
       entry.geometry = globe ? "globe" : id === "mimas" ? "NASA mesh" : "ellipsoid";
       entry.texture = texture((globe ? "textures/" : "models/") + id);
       entry.surface = id === "earth" ? "base + tiles" : "mapped";
-      entry.identity = ["triton", "miranda"].includes(id) ? "P1 polar gaps" : "body map";
+      entry.identity = "body map";
+      if (moonRadii[id]) {
+        const evidence = moonSources(id);
+        assert.ok(evidence.length >= 2 && moonNote(id), id);
+        entry.science = "LUN-02 / " + evidence.at(-1)[0] + " (context)";
+        entry.texture += " VTAD";
+        entry.surface = id === "titan" ? "visible haze" : "variable source resolution";
+        entry.identity = "LUN-02 / " + moonNote(id);
+        if (polarMoon(id)) {
+          assert.match(n.medium, /PIA[0-9]{5}/);
+          entry.surface = "LUN-01 / smooth northern gap, gold guide";
+          if (id === "triton") entry.lighting = "LUN-03 / reduced exposure";
+          entry.loading = n.medium + " / separate photo";
+        }
+      }
     }
   }
   if (n.asteroid || ["phobos", "deimos"].includes(id)) {

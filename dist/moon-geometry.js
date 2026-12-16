@@ -26,18 +26,73 @@ export const shapeSource = [
   "JPL · Principal radii (PCK 11)",
   "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
 ];
+// The comparison mosaics document observation limits. The textures
+// themselves come from VTAD's packaged GLBs via scripts/moon-models.mjs.
+const coverage = {
+  io: [
+    "Galileo’s Io mosaic combines several orbits. Volcanic activity can change the surface.",
+    "Galileo’s Io mosaic", "photojournal/highest-resolution-mosaic-of-io",
+  ],
+  europa: [
+    "NASA’s Europa comparison sets close Galileo images within coarser Voyager coverage.",
+    "Europa at two resolutions", "science-research/europa-voyager-to-galileo-comparison",
+  ],
+  ganymede: [
+    "NASA’s Ganymede map combines Galileo and both Voyager missions. Detail varies across the globe.",
+    "Ganymede map", "photojournal/global-map-of-ganymede",
+  ],
+  callisto: [
+    "Galileo photographed a gap in Voyager’s coverage of Callisto’s trailing hemisphere.",
+    "Callisto coverage", "photojournal/view-of-callisto-from-voyager-and-galileo",
+  ],
+  mimas: [
+    "The shape, texture and lighting detail come from NASA’s Mimas model. Its normal map changes shading without adding measured elevations.",
+    "Cassini map of Mimas", "resource/mimas-global-map-june-2017",
+  ],
+  enceladus: [
+    "NASA’s 2008 map of Enceladus fills gaps between Cassini images with Voyager views.",
+    "Enceladus map", "photojournal/map-of-enceladus",
+  ],
+  dione: [
+    "NASA’s October 2010 map of Dione uses Voyager images where Cassini coverage was missing.",
+    "Dione map", "resource/map-of-dione-october-2010",
+  ],
+  rhea: [
+    "Six Voyager images fill gaps near Rhea’s north pole in NASA’s November 2009 map.",
+    "Rhea polar coverage", "resource/map-of-rhea-november-2009",
+  ],
+  titan: [
+    "The golden globe shows Titan’s visible haze. It obscures the terrain below.",
+    "Titan’s atmosphere", "resource/titan-complex-anti-greenhouse",
+  ],
+  iapetus: [
+    "NASA’s May 2008 map of Iapetus includes Voyager gap fills and areas lit by reflected light from Saturn.",
+    "Iapetus map", "resource/map-of-iapetus-may-2008",
+  ],
+  miranda: [
+    polarNote("miranda"), "Miranda’s southern hemisphere", "photojournal/miranda-highest-resolution-color-picture",
+  ],
+  triton: [
+    polarNote("triton"), "Voyager map of Triton", "resource/map-of-triton",
+  ],
+};
+export function moonSources(id) {
+  if (!moonRadii[id]) return [];
+  const [, title, path] = coverage[id];
+  return [
+    moonSource(id),
+    ...(id === "mimas" ? [] : [shapeSource]),
+    ["NASA · " + title, "https://science.nasa.gov/" + path + "/"],
+  ];
+}
 export function moonNote(id) {
   if (!moonRadii[id]) return "";
-  if (id === "mimas")
-    return "The 3D shape, crater relief and surface maps come from NASA’s Mimas model.";
-  return (
-    "The 3D model uses JPL radii and a NASA VTAD surface map." +
-    (polarNote(id)
-      ? " " + polarNote(id)
-      : id === "titan"
-        ? " Haze obscures the surface of Titan."
-        : " Map detail varies with spacecraft coverage.")
-  );
+  if (id === "mimas") return coverage[id][0];
+  const model = "The model uses JPL radii and a NASA VTAD texture. ";
+  const limit = polarNote(id)
+    ? " The boundary follows blank pixels in the texture and only approximates the imaging limit."
+    : id === "titan" ? "" : " The model has no measured relief.";
+  return model + coverage[id][0] + limit;
 }
 // Local coordinates are east, north and the reference meridian toward the
 // viewer. Rows map them to screen right, screen up and camera depth.

@@ -2,8 +2,7 @@ import { homePose } from "./orientation.js";
 import {
   moonRadii,
   moonNote,
-  moonSource,
-  shapeSource,
+  moonSources,
 } from "./moon-geometry.js";
 import {
   drawMoon,
@@ -42,7 +41,7 @@ export function smallNote(n) {
   );
 }
 export function smallSources(n) {
-  if (moonRadii[n.id]) return [moonSource(n.id), shapeSource];
+  if (moonRadii[n.id]) return moonSources(n.id);
   return rockModel(n) ? rockSources(n) : [];
 }
 export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false) {

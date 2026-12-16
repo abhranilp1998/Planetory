@@ -26,7 +26,8 @@ async function visit(page, prefix, id) {
   const body = objects.get(id);
   const hole = body.category === "black-holes";
   const snap = name => page.screenshot({ path: prefix + "-" + id + "-" + name + ".png" });
-  await page.goto(url + "/cosmos.html#" + id);
+  const route = url + "/cosmos.html#" + id;
+  if (page.url() !== route) await page.goto(route);
   await page.waitForFunction(name => document.querySelector("#sky-title")?.textContent === name &&
     !document.querySelector(".model-notice:not([hidden]), #sky-stage.flying"), body.name);
   await page.evaluate(() => document.fonts.ready);

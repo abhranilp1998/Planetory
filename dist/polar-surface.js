@@ -1,14 +1,15 @@
-// NASA VTAD mosaics contain uniform north-polar filler. Preserve every
-// photographed region and feather only the boundary against an illustration.
-// Coordinates remain on the body, including across the longitude seam.
+// The VTAD models contain a uniform placeholder along the north edge.
+// Its outline in this compressed texture is not a spacecraft footprint.
 const cache = new WeakMap();
 export function polarMoon(id) {
   return id === "miranda" || id === "triton";
 }
 export function polarNote(id) {
-  return polarMoon(id)
-    ? "Voyager 2 mapped the southern terrain. Shading in the unmapped north is illustrative."
-    : "";
+  if (id === "miranda")
+    return "Voyager 2 photographed Miranda’s south in 1986. The smooth, dark cap is illustrative. Gold dashes mark the map gap.";
+  if (id === "triton")
+    return "Voyager 2 imaged Triton in 1989. The smooth, dark cap is illustrative. Gold dashes mark the northern map gap.";
+  return "";
 }
 export function polarSurface(id, image) {
   if (!polarMoon(id)) return image;
@@ -19,76 +20,106 @@ export function polarSurface(id, image) {
   const ctx = canvas.getContext("2d");
   ctx.drawImage(image, 0, 0);
   const map = ctx.getImageData(0, 0, w, h);
-  shadeCap(id, map.data, w, h);
+  const cut = shadeCap(id, map.data, w, h);
+  if (cut) filterJoin(map.data, w, h, cut);
   ctx.putImageData(map, 0, 0);
   cache.set(image, canvas);
   return canvas;
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
-const field = new Float32Array(256 * 256);
-let seed = 71407;
-for (let i = 0; i < field.length; i++) {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  field[i] = seed / 2147483648 - 1;
-}
-function noise(u, v) {
-  const i = Math.floor(u),
-    j = Math.floor(v),
-    a = smooth(u - i),
-    b = smooth(v - j);
-  const x = i & 255,
-    y = (j & 255) * 256,
-    nx = (i + 1) & 255,
-    ny = ((j + 1) & 255) * 256;
-  return (
-    (1 - b) * ((1 - a) * field[x + y] + a * field[nx + y]) +
-    b * ((1 - a) * field[x + ny] + a * field[nx + ny])
-  );
-}
+const fade = (t) => smooth(Math.min(1, Math.max(0, t)));
+
+// Stop at the first differing texel in *any* channel, even when a pixel
+// farther down matches the fill. No fixed latitude or assumed terrain.
 export function shadeCap(id, pixels, w, h) {
-  const miranda = id === "miranda";
-  const base = miranda ? [99, 100, 104] : [149, 147, 156];
-  // Trace the contiguous blank area from the pole. Do not classify a
-  // measured pixel as missing just because it has the same grey level.
+  if (!polarMoon(id)) return;
   const cut = new Uint16Array(w);
-  const start = Math.floor(h * (miranda ? 0.485 : 0.18)),
-    end = Math.ceil(h * (miranda ? 0.65 : 0.37));
-  for (let i = 0; i < w; i++) {
-    let y = start;
-    for (; y < end; y++) {
-      const k = (y * w + i) * 4;
-      if (
-        Math.abs(pixels[k] - pixels[i * 4]) > 7 ||
-        Math.abs(pixels[k + 2] - pixels[i * 4 + 2]) > 7
-      )
-        break;
+  let limit = 0;
+  for (let x = 0; x < w; x++) {
+    let y = 0;
+    for (let k = 4 * x; y < h; k += 4 * w, y++) {
+      if (pixels[k] !== pixels[0] || pixels[k + 1] !== pixels[1] ||
+          pixels[k + 2] !== pixels[2]) break;
     }
-    cut[i] = y;
+    // Fail closed if the source is replaced by a map without the cap.
+    if (y < h / 10 || y === h) return;
+    cut[x] = y;
+    limit = Math.max(limit, y);
   }
-  const blend = Math.max(3, Math.round(0.022 * h));
-  for (let i = 0; i < w; i++) {
-    const theta = (2 * Math.PI * i) / w;
-    const c = Math.cos(theta),
-      s = Math.sin(theta);
-    const border = (cut[(i + w - 1) % w] + 2 * cut[i] + cut[(i + 1) % w]) / 4;
-    for (let j = 0; j < border + blend; j++) {
-      const r = (j + 0.5) / h;
-      const u = r * c,
-        v = r * s;
-      const large = noise(7 * u + 60, 7 * v + 20);
-      const medium = noise(u * 31 + large, v * 31);
-      const fine = noise(105 * u + medium, 105 * v - large);
-      const value =
-        12 * large +
-        9 * medium +
-        7 * fine +
-        5 * noise(290 * u, 290 * v) +
-        3 * noise(715 * u, 715 * v);
-      const a = smooth(Math.min(1, Math.max(0, (border + blend - j) / blend)));
-      const k = (j * w + i) * 4;
-      for (let ch = 0; ch < 3; ch++)
-        pixels[k + ch] += a * (base[ch] + value - pixels[k + ch]);
+  // A dark, featureless material distinguishes the gap from terrain.
+  // Keep a dashed map key just inside it, continuous at the longitude join.
+  const dash = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    const u = ((x + 0.5) * 48) / w;
+    dash[x] = fade((0.34 - Math.abs(u - Math.round(u))) * 10);
+  }
+  const line = Math.max(0.0037 * h, 1);
+  const blend = Math.max(2, h * 0.02);
+  // A soft inward edge absorbs the rectangular compression blocks. The
+  // shortest transition around each longitude can only shrink the mask.
+  const edge = Float32Array.from(cut);
+  for (let x = 0; x < w * 2; x++) {
+    const i = x % w, j = w - i - 1;
+    edge[i] = Math.min(edge[i], edge[(i + w - 1) % w] + 0.38);
+    edge[j] = Math.min(edge[j], edge[(j + 1) % w] + 0.38);
+  }
+  // Round corners in the inset guide without changing the data mask.
+  const band = Math.max(1, Math.round(blend / 2));
+  const softened = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let i = -band; i <= band; i++) sum += edge[(w + x + i) % w];
+    softened[x] = Math.min(cut[x], sum / (2 * band + 1));
+  }
+  const base = 58;
+  for (let y = 0; y < limit; y++) {
+    for (let x = 0, k = 4 * y * w; x < w; x++, k += 4) {
+      if (y >= softened[x]) continue;
+      const inset = softened[x] - y - 0.5;
+      const amount = fade(inset / blend);
+      const mark = dash[x] * fade(1 - Math.abs(inset - blend) / line);
+      pixels[k] += amount * (base + 115 * mark - pixels[k]);
+      pixels[k + 1] += amount * (base + 7 + 76 * mark - pixels[k + 1]);
+      pixels[k + 2] += amount * (base + 16 + 20 * mark - pixels[k + 2]);
+    }
+  }
+  return cut;
+}
+
+// The source longitude edges have narrow dark stripes (especially the
+// last column of Miranda). Interpolate across the four joining texels in
+// the display copy only. This is independent of the gap mask.
+function filterJoin(pixels, w, h, cut) {
+  const start = Math.max(cut[0], cut[1], cut[2], cut[w - 1], cut[w - 2], cut[w - 3]);
+  for (let y = start; y < h; y++) {
+    for (let channel = 0; channel < 3; channel++) {
+      const row = y * w * 4 + channel;
+      const left = pixels[row + 4 * (w - 3)], right = pixels[row + 8];
+      for (let dx = -2; dx < 2; dx++)
+        pixels[row + 4 * ((w + dx) % w)] = left + ((dx + 3) / 5) * (right - left);
+    }
+  }
+  // Around the south pole a longitude texel is much narrower than a
+  // latitude texel. Average a comparable physical width along each row.
+  // A sliding sum keeps the work linear even where longitudes converge.
+  const samples = new Uint8ClampedArray(w);
+  const rows = Math.min(Math.floor(h / 2), Math.ceil(h / 36));
+  for (let i = 0; i < rows; i++) {
+    const span = Math.round(0.5 / Math.sin((i + 0.5) * Math.PI / h));
+    const half = i ? span : w / 2;
+    const count = i ? 2 * half + 1 : w;
+    const mix = fade(2 * (1 - i / rows));
+    for (let channel = 0; channel < 3; channel++) {
+      const row = (h - i - 1) * w * 4 + channel;
+      for (let x = 0; x < w; x++) samples[x] = pixels[row + 4 * x];
+      let sum = 0;
+      for (let j = 0; j < count; j++) sum += samples[(w + j - half) % w];
+      for (let x = 0; x < w; x++) {
+        const start = w + x - half;
+        pixels[row + 4 * x] += mix * (sum / count - samples[x]);
+        sum += samples[(start + count) % w] - samples[start % w];
+      }
     }
   }
 }

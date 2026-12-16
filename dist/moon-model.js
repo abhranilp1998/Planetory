@@ -191,8 +191,10 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
   const key = id + "/" + lod;
   if (!useMesh && !meshes.has(key)) meshes.set(key, ellipsoid(id, lod));
   const mesh = useMesh || meshes.get(key);
-  const b = basis(pose),
-    gain = id === "miranda" ? 1.48 : id === "titan" ? 1 : 1.15;
+  // Display exposure, shared by both renderers. The generic gain clipped
+  // large patches of the bright southern ice in the Voyager mosaic.
+  const b = basis(pose);
+  const gain = id === "triton" ? 0.96 : id === "miranda" ? 1.48 : id === "titan" ? 1 : 1.15;
   const air = atmosphereOf(id);
   if (air?.strength) {
     const edge = ctx.createRadialGradient(x,y,r*.97,x,y,r*1.10);

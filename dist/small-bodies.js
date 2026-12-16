@@ -15,6 +15,19 @@ const sheets = {
   uranus: "uranian",
   neptune: "neptunian",
 };
+// The comparison image is separate from the resampled model texture.
+const voyagerPhotos = {
+  miranda: {
+    imageSource: "https://science.nasa.gov/photojournal/mirandas-icy-face/",
+    medium: "Voyager 2 · PIA18185",
+    evidence: "Full image shows the Voyager 2 narrow-angle view from 24 January 1986. Drag the model to compare its map with this photograph",
+  },
+  triton: {
+    imageSource: "https://science.nasa.gov/resource/global-color-mosaic-of-triton/",
+    medium: "Voyager 2 · PIA00317",
+    evidence: "Full image shows a reduced mosaic from the 1989 flyby. The orange, violet and ultraviolet filters are displayed as red, green and blue. These are synthesized colors",
+  },
+};
 function observation(id, mission, credit, source, archive) {
   const path = "./assets/bodies/" + id;
   return {
@@ -28,6 +41,7 @@ function observation(id, mission, credit, source, archive) {
       : source,
     evidence:
       "Drag to rotate the model. Full image opens the spacecraft observation at its original framing. The map enlarges small objects",
+    ...voyagerPhotos[id],
   };
 }
 function moon(
@@ -241,7 +255,6 @@ export const satellites = [
     "Voyager 2",
     "NASA/JPL-Caltech",
     "Ridges and deep canyons cut through Miranda’s patchwork terrain. Voyager 2 photographed this small moon during its 1986 flyby.",
-    "PIA18185",
   ),
   moon(
     "Triton",
