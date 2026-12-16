@@ -6,7 +6,9 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 ## Current review
 
-Starting with [08d074a](https://github.com/abhranilp1998/Planetory/commit/08d074a), the next P1 review covers [stellar identity](stellar.md), [74 transiting planets](exoplanets.md) and their 14 hosts, [galaxy morphology](galaxies.md) and [asteroid provenance](asteroids.md). See the [two-star view](evidence/p1-pair.png), [before and after](evidence/p1-models.png) and [field-specific study links](evidence/p1-planet-refs.png). Host inputs and radius errors were reconciled against the NASA composite rows. The orbital discrepancies remain open. All test counts refer to specific builds and environments.
+The [published application](https://abhranilp1998.github.io/Planetory/) at [73b7664](https://github.com/abhranilp1998/Planetory/commit/73b766483572703e3def44dacc726530132a8a93) passed the [public acceptance checks](verification.md#public-acceptance-of-the-catalog-build). The release archive remains at v1.2.0.
+
+Starting with [08d074a](https://github.com/abhranilp1998/Planetory/commit/08d074a), this P1 review covered [stellar identity](stellar.md), [74 transiting planets](exoplanets.md) and their 14 hosts, [galaxy morphology](galaxies.md) and [asteroid provenance](asteroids.md). See the [two-star view](evidence/p1-pair.png), [before and after](evidence/p1-models.png) and [field-specific study links](evidence/p1-planet-refs.png). Host inputs and radius errors were reconciled against the NASA composite rows. The orbital discrepancies remain open. All test counts refer to specific builds and environments.
 
 ## Evaluation criteria
 

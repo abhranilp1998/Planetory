@@ -116,3 +116,19 @@ node planet-studies.mjs chrome firefox webkit
 node profiles.mjs chrome firefox webkit
 node journey.mjs chrome firefox webkit
 ```
+
+### Public acceptance of the catalog build
+
+[73b7664](https://github.com/abhranilp1998/Planetory/commit/73b766483572703e3def44dacc726530132a8a93) passed [Actions and Pages](https://github.com/abhranilp1998/Planetory/actions/runs/49879899511). The remote Git tree matched the local tree. The deployment record identified the same SHA. The published `dist/` tree is `70defcf5435589b558fdc3cb5fd744c58a876c25`. All 1,171 normal GET requests matched the expected bytes for 1,056 files, the root and versioned URLs. This samples a single network location. It cannot rule out stale third-party caches.
+
+| Public check | Result and scope |
+|---|---|
+| Star info | 101 HIP entries opened in each of Chrome, Firefox and WebKit at 320 × 640. The 17 two-component notices, per-star links and overview width passed. Direct ESA service checks were separate. |
+| Planet info | 74 dialogs per engine at 360 × 740. Checked the summaries, displayed radius errors, citations and overflow. |
+| Navigation | Quick Jump, the Universe–Solar System–Sun–Earth–Moon trip, reverse path, all seven descent stops and return passed in each engine. |
+| Alpha Centauri | Both components remained in frame at 390 × 844 and 1280 × 800 on all three engines in WebGL and fallback modes. The tests activated the companion, and checked drag and reset on desktop. |
+| Cold and warm Earth | Chrome 159, 1280 × 720. In a single WebGL sample with normal data settings, the secondary dialog opened after 394 ms cold and 125 ms warm. Subresource transfers totaled 1,400,508 bytes cold and zero warm. Simulated data saving reduced the cold total to 816,726 bytes. The software fallback cold dialog took 975 ms at normal settings and 1,810 ms in the simulated data-saving run. Network conditions varied. Transfer sizes exclude the HTML document. These are individual runs, unsuitable as population estimates. |
+| Orbital controls | Local three-engine tests dragged and reset Earth, Mars, Jupiter, Saturn, Uranus and Neptune in WebGL and fallback modes. Each measured pixel changes, attached satellite motion and return to within two CSS pixels of the starting position. |
+| Failure handling | Isolated browser contexts on the same application files exercised interrupted atmosphere startup, restart, texture rejection, the 2048-pixel GPU limit and model retries. Tycho preview and automatic recovery were exercised separately. |
+
+GitHub Release remained v1.2.0. No tag or Release was created. The [register](register.csv) keeps uncertainty and unsupported conclusions visible even where the UI passed these checks.
