@@ -380,6 +380,7 @@ function navigation(n) {
     child = preferred(child);
   }
   const rail = $("#scale-path");
+  const firstView = !rail.childElementCount;
   rail.replaceChildren();
   for (const item of trail) {
     const a = link(labelFor(item), "#" + item.id);
@@ -394,9 +395,14 @@ function navigation(n) {
     rail.append(a);
   }
   const active = rail.querySelector("[aria-current]");
-  if (rail.scrollWidth > rail.clientWidth)
-    rail.scrollLeft =
-      active.offsetLeft - rail.clientWidth / 2 + active.offsetWidth / 2;
+  if (rail.scrollWidth > rail.clientWidth) {
+    const box = active.getBoundingClientRect();
+    const bounds = rail.getBoundingClientRect();
+    rail.scrollBy({
+      left: box.left - bounds.left + (box.width - bounds.width) / 2,
+      behavior: firstView || scene.reduced.matches ? "instant" : "smooth",
+    });
+  }
 }
 function relatedTo(n) {
   if (n.remnant || (n.id === "veil" && origins.get(n.id) === "supernovae")) return objects.get("supernovae").children;
@@ -543,6 +549,7 @@ function paintRoute(n) {
       : n.body?.letter
         ? exoplanetView(n.body).summary
         : n.description);
+  $("#sky-desc").scrollTop = 0;
   $("#mapped-side").hidden = !polarMoon(n.id);
   $("#sky-desc").hidden = chart && !tour;
   $("#tour-start").hidden = !chart || scene.night;

@@ -1,3 +1,4 @@
+import { wheelMotion, wheelPixels } from "./wheel.js";
 import { icon } from "./icons.js";
 import { modelNotice, showModelNotice } from "./model-loading.js";
 const { min, max, PI } = Math;
@@ -47,6 +48,7 @@ export function modelInspector({
     label(expand, "Expand 3D view", "expand");
     let previousScroll = 0;
     expand.onclick = () => {
+      wheel.cancel();
       const view = root.closest(".enc-view");
       const opening = !root.classList.contains("enc-expanded");
       if (opening && view) previousScroll = view.scrollTop;
@@ -94,6 +96,7 @@ export function modelInspector({
     request();
   });
   function stop() {
+    wheel.cancel();
     if (frame) cancelAnimationFrame(frame);
     observer.disconnect();
     image = null;
@@ -139,7 +142,13 @@ export function modelInspector({
     bar.append(button);
     return button;
   }
+  const wheel = wheelMotion((delta) => {
+    if (state !== "ready" || !root.isConnected) return wheel.cancel();
+    setZoom(pose.zoom * Math.exp(-delta * 0.0026));
+    if (minus.disabled || plus.disabled) wheel.cancel();
+  });
   function reset() {
+    wheel.cancel();
     Object.assign(pose, origin());
     clock = 0;
     setZoom(1);
@@ -168,8 +177,12 @@ export function modelInspector({
     );
     request();
   }
-  const minus = control("Zoom out", "minus", () => setZoom(pose.zoom / 1.25));
-  const plus = control("Zoom in", "plus", () => setZoom(pose.zoom * 1.25));
+  function increment(factor) {
+    wheel.cancel();
+    setZoom(pose.zoom * factor);
+  }
+  const minus = control("Zoom out", "minus", () => increment(1 / 1.25));
+  const plus = control("Zoom in", "plus", () => increment(1.25));
   const resetButton = control("Reset view", "scope", reset);
   const play = control(
     running ? "Pause motion" : "Play motion",
@@ -177,6 +190,7 @@ export function modelInspector({
     toggle,
   );
   function updateState(next) {
+    if (next !== "ready") wheel.cancel();
     state = next;
     canvas.setAttribute("aria-busy", String(next === "loading"));
     canvas.style.visibility = next === "ready" ? "visible" : "hidden";
@@ -232,6 +246,7 @@ export function modelInspector({
   };
   canvas.onpointerdown = (e) => {
     if (state !== "ready" || e.button !== 0 || fingers.size >= 2) return;
+    wheel.cancel();
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
   };
@@ -254,12 +269,14 @@ export function modelInspector({
   canvas.addEventListener(
     "wheel",
     (e) => {
-      if (state !== "ready") return;
+      if (state !== "ready" || fingers.size) return;
+      const delta = wheelPixels(e, canvas.clientHeight);
+      if (!delta) return;
+      // At either zoom limit, allow the inspector to scroll its text.
+      if (delta > 0 ? minus.disabled : plus.disabled) return;
       e.preventDefault();
       e.stopPropagation();
-      setZoom(
-        pose.zoom * Math.exp(-e.deltaY * (e.deltaMode === 0 ? 0.0026 : 0.06)),
-      );
+      wheel.push(delta);
     },
     { passive: false },
   );

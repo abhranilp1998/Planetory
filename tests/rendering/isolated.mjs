@@ -49,6 +49,12 @@ try {
     "texture-limits",
     "stellar-previews",
     "moon-detail",
+    "scroll-raster",
+    "scroll-explorer",
+    "scroll-deep",
+    "scroll-levels",
+    "panels-scroll",
+    "scroll-flight",
     ...(engines.includes("chrome") ? ["loading"] : []),
     "report",
   ]) {

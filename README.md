@@ -10,6 +10,8 @@ Open **Feedback** in either view to email Abhranil Paul, suggest a change or edi
 
 Aim at a planet, moon or host star and keep scrolling or spreading two fingers to approach it. Reverse the gesture to move back out. Drag to turn the view. In Explorer, **Orbits** controls the path and axis guides. In Deep Sky, use **Labels**. Open **Scale & tilt** to read the angle in three dimensions.
 
+Scroll over a description to read it, or over the exposed sky to zoom. Over a row of planets or scales, a vertical wheel moves along the row. You can also swipe sideways or focus a link and use ←, →, Home or End. During descent, pause between gestures to visit consecutive layers. Reverse to go back up. The [scrolling guide and tests](research/audit/scrolling.md) cover reduced motion and input handling.
+
 The [audit and issue register](research/audit/README.md) links the reproducible inventories, evidence and known limits. On browsers that report Data Saver, the Earth view skips night lights and the cloud image. Descent also skips that cloud image. The base map, zoom and controls remain available.
 
 ## Run locally

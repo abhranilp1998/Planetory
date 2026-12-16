@@ -322,6 +322,9 @@ function setHero({
   $("#hero-kicker").textContent = kicker;
   $("#hero-sub").textContent = sub;
   $("#hero-copy").textContent = copy;
+  // Each new reading starts at its first line on compact screens.
+  $("#hero-copy").scrollTop = 0;
+  heroFrame.scrollTop = 0;
   $("#hero-facts").innerHTML = facts.join("");
   $("#hero-action").innerHTML =
     icon(actionIcon) + "<span>" + action + "</span>";

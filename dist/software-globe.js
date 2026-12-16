@@ -80,9 +80,21 @@ export class SoftwareGlobe {
     const scatter = isEarth ? [41, 99, 194] : air?.rgb;
     const falloff = density && Math.min(air.falloff, Math.max(26, r * 0.66));
     const extent = outer ? outer + 0.03 : density ? 1.075 : 1.02;
-    const size = miniature
+    let size = miniature
       ? Math.min(360, Math.max(16, Math.ceil(r * extent * 0.38) * 8))
       : Math.min(600, Math.max(160, Math.ceil((r * extent) / 16) * 32));
+    // A whole disk at the same pose can be composited at nearby scales.
+    // Avoid a full CPU ray cast for each 32px step of a wheel gesture.
+    // The surface and angle keys below still invalidate changed geography.
+    if (!miniature && !close) {
+      const last = this.disk, now = performance.now();
+      if (last?.id === body.id) {
+        const until = Math.abs(r - last.r) > 0.2 ? now + 140 : last.until;
+        if (now < until && size <= last.size * 1.32 && size >= last.size * 0.76)
+          size = last.size;
+        this.disk = {id:body.id, r, size, until};
+      } else this.disk = {id:body.id, r, size, until:0};
+    } else this.disk = null;
     // Reproject a smaller window during a gesture, then refine at rest.
     let crop = null;
     if (close) {
@@ -115,7 +127,7 @@ export class SoftwareGlobe {
       height = crop?.height ?? size;
     const quantize = miniature
       ? Math.max(16, Math.min(200, size * 0.55))
-      : Math.max(240, r * 1.4);
+      : Math.max(240, close ? r * 1.4 : size * 0.7);
     const key = [
       body.id,
       size,

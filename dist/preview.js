@@ -34,6 +34,7 @@ export function installPreviews(openInfo, contextFacts) {
     active,
     held = false,
     blockedUntil = 0,
+    hoverAfter = 0,
     update = 0,
     position;
   document.body.append(popup);
@@ -104,7 +105,7 @@ export function installPreviews(openInfo, contextFacts) {
     if (n) openInfo(n.id);
   };
   function hover(e) {
-    if (held || e.pointerType !== "mouse" || e.buttons) return;
+    if (held || e.pointerType !== "mouse" || e.buttons || performance.now() < hoverAfter) return;
     const el = e.target.closest(selector);
     if (!el || el === over || el.closest(".flying") || !record(el)) return;
     clearTimeout(timer);
@@ -195,6 +196,13 @@ export function installPreviews(openInfo, contextFacts) {
     true,
   );
   document.addEventListener("pointercancel", hide);
+  // A stationary cursor is no longer pointing at the same feature as
+  // the scene or rail moves underneath it. Leave pinned touch cards alone.
+  document.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || event.metaKey || held) return;
+    hoverAfter = performance.now() + 180;
+    if (over || active) hide();
+  }, { capture: true, passive: true });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") hide();
   });

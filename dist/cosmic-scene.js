@@ -1,4 +1,5 @@
 import { polarMoon } from "./polar-surface.js";
+import { wheelMotion, wheelPixels } from "./wheel.js";
 import { drawOrbitGuide } from "./orbit-guides.js";
 import {
   figure,
@@ -200,10 +201,12 @@ export class CosmicScene {
       this.frameId = requestAnimationFrame(this.frame);
   }
   stop() {
+    this.cancelWheel();
     cancelAnimationFrame(this.frameId);
     this.frameId = 0;
   }
   center() {
+    this.cancelWheel();
     this.panX = this.panY = this.goalX = this.goalY = 0;
     this.zoom = this.goalZoom = 1;
     this.imageRoll = 0;
@@ -217,8 +220,6 @@ export class CosmicScene {
       : this.systemHome || homePose(node?.id);
     Object.assign(this, this.initialPose);
     this.orbitStamp = 0;
-    this.wheelOut = 0;
-    this.zoomIntent = null;
     this.approachPoint = null;
     this.zoomState(1, this.zoomLimit);
   }
@@ -230,6 +231,7 @@ export class CosmicScene {
       !Number.isFinite(v)
     )
       return;
+    this.cancelWheel();
     this.guide = { u: clamp(u), v: clamp(v) };
     this.goalZoom = 2.25;
     this.zoomState(this.goalZoom, 6);
@@ -238,6 +240,7 @@ export class CosmicScene {
     const { width: w, height: h } = this.stage.getBoundingClientRect();
     if (!w || !h) return;
     if (this.w === w && this.h === h) return;
+    this.cancelWheel();
     this.labelWidthsDirty = true;
     if (this.w && this.h) {
       if (this.approachPoint) {
@@ -797,6 +800,7 @@ export class CosmicScene {
       active =
         this.flight ||
         this.dragging ||
+        this.wheelPaint ||
         Math.abs(this.goalZoom - this.zoom) > 0.001;
     if (
       this.node &&
@@ -804,6 +808,7 @@ export class CosmicScene {
       dt >= (active ? 12 : this.reduced.matches ? 90 : 32)
     ) {
       this.tick = t;
+      this.wheelPaint = false;
       if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, 0.065);
       if (
         this.autoOrbit &&
@@ -1828,7 +1833,7 @@ export class CosmicScene {
   }
   // Use rendered geometry, not the nearest catalog name. Never send a
   // wheel gesture over empty space or a conjunction to an arbitrary body.
-  zoomTarget(from, pin) {
+  zoomTarget(from, pin, marker = false) {
     if (this.inspecting || this.polar || this.touring) return;
     if (pin && this.points.has(pin)) return pin;
     if (this.orbitScene) {
@@ -1842,6 +1847,17 @@ export class CosmicScene {
         Math.hypot(p.px - from.x, p.py - from.y) <= Math.max(14, p.size * 0.38)
       )
         return id;
+    } else if (marker && this.node.image) {
+      // These markers keep a six-pixel radius in the volume, even when
+      // magnified. Avoid selecting a landmark through empty sky.
+      let id;
+      for (const [key, p] of this.points) {
+        if (Math.hypot(p.px - from.x, p.py - from.y) <= 12) {
+          if (id) return;
+          id = key;
+        }
+      }
+      return id;
     }
   }
   get zoomLimit() {
@@ -1853,6 +1869,7 @@ export class CosmicScene {
       // Keep a small tail of the same gesture for the destination. A single
       // flick must not skip right through the planet into one of its moons.
       const f = this.flight;
+      if ((f.zoomTail - 1) * (factor - 1) < 0) f.zoomTail = 1;
       f.zoomTail = clamp((f.zoomTail || 1) * factor, 0.5, 1.7);
       return;
     }
@@ -1873,22 +1890,16 @@ export class CosmicScene {
         lock &&
         now - lock.time < 600 &&
         Math.hypot(from.x - lock.x, from.y - lock.y) < 12;
-      const id = this.zoomTarget(from, held ? lock.id : pin);
+      const id = this.zoomTarget(from, held ? lock.id : pin, px != null && !to);
       const point = this.points.get(id);
       if (point && Number.isFinite(point.px)) {
-        this.zoomIntent = { id, ...from, time: now };
-        // Snap near misses to the disk, while preserving a precise point
-        // on the surface during an anchored zoom or a two-finger twist.
-        if (
-          !to &&
-          !pin &&
-          !held &&
-          Math.hypot(from.x - point.px, from.y - point.py) >
-            (point.drawRadius ?? point.size / 2)
-        ) {
-          from.x = point.px;
-          from.y = point.py;
-        }
+        // A displaced callout is a handle for its disk. Keep that disk
+        // anchored for the entire gesture, even after the callout moves.
+        const outside = Math.hypot(from.x - point.px, from.y - point.py) >
+          (point.drawRadius ?? point.size / 2);
+        const snap = held ? lock.snap : outside ? { x: point.px, y: point.py } : null;
+        this.zoomIntent = { id, ...from, time: now, snap };
+        if (!to && snap) Object.assign(from, snap);
         if (before < 1.8 && next >= 1.8) this.prepare(objects.get(id), true);
         // Small targets need more magnification than large host stars.
         // Cross on sustained intent, before the previous hard 6× stop.
@@ -1905,19 +1916,23 @@ export class CosmicScene {
     this.zoomState(next, limit);
     const turnBy =
       (this.rotatable || this.node.image) && !this.inspecting ? angle : 0;
+    // If the cursor moved between zooming in and back out, rejoin the
+    // centered view over the last part of the return. A fixed cursor
+    // follows the same projection in both directions down to 1×.
+    const centerAt = !to && next < before ? Math.min(1.35, before) : 1;
     const p = anchorPan(
       focus,
       { x: this.goalX, y: this.goalY },
       from,
       to || from,
-      this.goalZoom / before,
+      Math.max(next, centerAt) / before,
       turnBy,
     );
-    this.goalX = p.x;
-    this.goalY = p.y;
+    const remaining = next < centerAt ? (next - 1) / (centerAt - 1) : 1;
+    this.goalX = p.x * remaining;
+    this.goalY = p.y * remaining;
     if (this.rotatable) this.roll -= turnBy;
     else this.imageRoll += turnBy;
-    if (this.goalZoom === 1 && before > 1 && !to) this.goalX = this.goalY = 0;
     this.constrainPan();
     if (to) {
       // Touch movement follows the fingers immediately, with no phase lag.
@@ -1938,11 +1953,18 @@ export class CosmicScene {
         (now - this.lastWheel < 270 ? this.wheelOut : 0) -
         Math.log(before * factor);
       this.lastWheel = now;
-      if (this.wheelOut > 0.22) {
+      if (this.wheelOut > 0.22 + 1e-8) {
         this.wheelOut = 0;
         this.travel(-1);
       }
     } else this.wheelOut = 0;
+  }
+  cancelWheel() {
+    this.wheel?.cancel();
+    this.wheeling = false;
+    this.wheelOut = 0;
+    this.zoomIntent = null;
+    if (this.flight) this.flight.zoomTail = 1;
   }
   bindGestures() {
     const stage = this.stage,
@@ -1963,25 +1985,47 @@ export class CosmicScene {
       e.target.closest(
         "button,input,section,nav,dialog,#credits,#tour-controls,#siblings,#image-tools",
       );
+    // The wheel integrator already eases each delta. Commit its projected
+    // position directly so the keyboard camera easing cannot add a second
+    // tail. A route change cancels the rest before another level is crossed.
+    this.wheel = wheelMotion((pixels, { x, y, pin, outward }) => {
+      const node = this.node;
+      // Let an outward notch end at 1×. Only new input at that scale
+      // should move to the parent. Keep the existing bounded flight tail.
+      const cross = pixels < 0 || outward || !!this.flight;
+      this.changeZoom(Math.exp(-pixels * 0.0022), x, y, cross, undefined, 0, pin);
+      if (this.node !== node || this.zoomArrival || this.flight) return;
+      this.panX = this.goalX;
+      this.panY = this.goalY;
+      this.zoom = this.goalZoom;
+      this.wheelPaint = true;
+    });
+    const interruptWheel = () => {
+      if (this.wheeling) this.cancelWheel();
+    };
+    document.addEventListener("pointerdown", interruptWheel, true);
+    document.addEventListener("keydown", interruptWheel, true);
+    window.addEventListener("blur", interruptWheel);
     stage.addEventListener(
       "wheel",
       (e) => {
+        const pixels = wheelPixels(e, this.h);
+        if (!pixels || !this.node || fingers.size) return;
         const pin = e.target.closest(".map-pin");
         if (!pin && onUI(e)) return;
         e.preventDefault();
         this.interrupt();
-        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.h : 1;
-        this.changeZoom(
-          Math.exp(-clamp(e.deltaY * unit, -250, 250) * 0.0022),
-          e.clientX,
-          e.clientY,
-          true,
-          undefined,
-          0,
-          e.target.closest(".pin-label, .pin-quick")
-            ? pin?.dataset.id
-            : undefined,
-        );
+        // Take over a key/button transition at its visible position.
+        if (!this.flight) {
+          this.goalZoom = this.zoom;
+          this.goalX = this.panX;
+          this.goalY = this.panY;
+        }
+        this.wheeling = true;
+        this.wheel.push(clamp(pixels, -250, 250), {
+          x: e.clientX, y: e.clientY, outward: this.zoom <= 1.001,
+          pin: e.target.closest(".pin-label, .pin-quick") ? pin?.dataset.id : undefined,
+        });
       },
       { passive: false },
     );

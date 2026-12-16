@@ -146,7 +146,10 @@ export function makeTransit(planet, system) {
   box.ontoggle = () => {
     if (!box.open) stop();
     else if (matchMedia("(min-width:550px) and (max-height:490px)").matches) {
-      box.scrollIntoView({ block: "start", behavior: "instant" });
+      box.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
     }
   };
   controls.append(play, scrub);

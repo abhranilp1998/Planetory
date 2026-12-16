@@ -1,3 +1,4 @@
+import "./native-scroll.js";
 import { chapters, collections, scaleStops, contentsPage, collectionsPage } from "./atlas-destinations.js";
 import { icon } from "./icons.js";
 

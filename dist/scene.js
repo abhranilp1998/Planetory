@@ -1,4 +1,5 @@
 import { figure, intersections, turn, homePose, ringTarget } from "./orientation.js";
+import { wheelMotion, wheelPixels } from "./wheel.js";
 import {
   modelNotice,
   showModelNotice,
@@ -111,6 +112,7 @@ export class Scene {
   }
   size() {
     const box = this.el.getBoundingClientRect();
+    this.wheel?.cancel();
     this.toolBounds = null;
     if (this.approachPoint && this.w && this.h) {
       this.approachPoint = {
@@ -149,6 +151,8 @@ export class Scene {
     );
   }
   setView(system, body, isMap, profile, shower = null) {
+    this.wheel?.cancel();
+    this.pull = 0;
     const different = system.id !== this.system.id;
     const changed = body.id !== this.body.id || different;
     const wasMap = this.target >= 0.53;
@@ -249,13 +253,17 @@ export class Scene {
     );
   }
   centerLens() {
+    this.wheel?.cancel();
+    this.pull = 0;
+    this.zoomIntent = null;
     this.approachPoint = null;
     this.close = this.targetClose = 1;
     this.shift = { x: 0, y: 0 };
     this.pan = { x: 0, y: 0 };
   }
-  zoom(delta, anchor = null, pointed = "") {
+  zoom(delta, anchor = null, pointed = "", allowExit = true) {
     if (this.inLibrary) return;
+    if (!anchor) this.wheel?.cancel();
     if (delta >= 0) this.zoomIntent = null;
     const map = this.target >= 0.53;
     if (
@@ -265,7 +273,7 @@ export class Scene {
       delta < 0
     )
       return;
-    if (this.targetClose <= 1.001 && delta > 0) {
+    if (allowExit && this.targetClose <= 1.001 && delta > 0) {
       const now = performance.now();
       // Require a fresh gesture after a flight so wheel momentum cannot
       // jump straight across the system. Explicit controls always work.
@@ -283,6 +291,7 @@ export class Scene {
       this.pull = (continued ? this.pull || 0 : 0) + delta;
       if (this.pull < (map ? 0.16 : 0.105)) return;
       this.pull = 0;
+      this.wheel?.cancel();
       if (map) {
         this.onZoom(2);
         return;
@@ -375,6 +384,7 @@ export class Scene {
     this.centerLens();
   }
   viewRings(mode) {
+    this.wheel?.cancel();
     const map = this.target >= 0.53,
       pose = map ? this.mapPose : this;
     const initial = map ? systemPose(this.system) : homePose(this.body.id);
@@ -397,27 +407,54 @@ export class Scene {
     this.targetClose = 1;
     this.pan = { x: 0, y: 0 };
   }
+  // A pinch or already eased wheel step follows the pointer on this frame.
+  // Applying the keyboard animation again here would lag behind by ~600 ms.
+  followLens() {
+    this.close = this.targetClose;
+    this.shift.x = this.pan.x;
+    this.shift.y = this.pan.y;
+    this.viewChanged = true;
+  }
   bind() {
     const el = this.el;
     const skip = (e) =>
       this.inLibrary ||
       e.target.closest(
-        ".zoom-choice,.hero button,.hero .object-scale,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
+        ".zoom-choice,.hero-frame.can-scroll,.hero button,.hero .object-scale,.hero .intro,#angle,#system-crumb,.scene-footer,.view-tools,.profile-extra,.library,.hero a,.orbit-actions,.model-notice",
       );
     const point = (e) => {
       const b = el.getBoundingClientRect();
       return { x: e.clientX - b.left, y: e.clientY - b.top };
     };
+    this.wheel = wheelMotion((pixels, { at, id, outward }) => {
+      if (this.inLibrary || document.querySelector("dialog:modal")) {
+        this.wheel.cancel();
+        return;
+      }
+      // The last fraction of a notch returning to 1× is still part of
+      // that notch. Only new input at the boundary may change levels.
+      this.zoom(pixels * 0.0018, at, id, outward);
+      this.followLens();
+    });
+    const interruptWheel = () => this.wheel.cancel();
+    document.addEventListener("pointerdown", interruptWheel, true);
+    document.addEventListener("keydown", interruptWheel, true);
+    window.addEventListener("blur", interruptWheel);
     el.addEventListener(
       "wheel",
       (e) => {
-        if (skip(e)) return;
+        const pixels = wheelPixels(e, this.h);
+        if (!pixels || skip(e) || this.pointers.size) return;
         e.preventDefault();
-        this.zoom(
-          limit(e.deltaY * (e.deltaMode === 1 ? 0.025 : 0.0018), -0.32, 0.32),
-          point(e),
-          this.pickObject(e.target, point(e)),
-        );
+        this.swing = null;
+        // Hand over from a key or button zoom at the visible pose.
+        this.targetClose = this.close;
+        this.pan.x = this.shift.x;
+        this.pan.y = this.shift.y;
+        const at = point(e);
+        this.wheel.push(limit(pixels, -180, 180), {
+          at, id: this.pickObject(e.target, at), outward: this.close <= 1.001,
+        });
       },
       { passive: false },
     );
@@ -434,7 +471,11 @@ export class Scene {
         trace: trailAt(this.trails, here, e.pointerType === "mouse" ? 8 : 17),
       });
       this.dragged = this.pointers.size > 1;
-      if (this.dragged) this.pinch = this.pinchDistance();
+      if (this.dragged) {
+        this.pinch = this.pinchDistance();
+        this.targetClose = this.close;
+        Object.assign(this.pan, this.shift);
+      }
       el.setPointerCapture(e.pointerId);
     });
     el.addEventListener("pointerleave", () => {
@@ -459,14 +500,16 @@ export class Scene {
       if (this.pointers.size === 2) {
         const d = this.pinchDistance(),
           [a, b] = this.pointers.values();
-        if (d > 0 && this.pinch > 0)
+        if (d > 0 && this.pinch > 0) {
           this.zoom(Math.log(this.pinch / d) / 1.06, {
-            x: (a.x + b.x) / 2,
-            y: (a.y + b.y) / 2,
+            x: (a.x + b.x - dx) / 2,
+            y: (a.y + b.y - dy) / 2,
           });
+        }
         this.pan.x += dx / 2;
         this.pan.y += dy / 2;
         this.boundPan();
+        this.followLens();
         this.pinch = d;
         return;
       }

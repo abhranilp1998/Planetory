@@ -1,3 +1,5 @@
+import { wheelMotion, wheelPixels } from "./wheel.js";
+
 // Equirectangular source, projected onto the view ray. The horizon and
 // directions are approximate, based on the contributor's camera heading.
 const vertex = `
@@ -49,6 +51,13 @@ export function photoRenderer(canvas, controls) {
   gl.enableVertexAttribArray(0);
   let texture, yaw, pitch, zoom, bearing;
   const fingers = new Map();
+  const buttons = controls.querySelectorAll("button");
+  const wheel = wheelMotion((delta) => {
+    if (!texture || !canvas.isConnected) return wheel.cancel();
+    zoom *= Math.exp(-delta * 0.002);
+    draw();
+    if (zoom <= 0.8 || zoom >= 3) wheel.cancel();
+  });
   function draw() {
     if (!texture || !canvas.clientWidth || !canvas.clientHeight) return;
     const ratio = Math.min(
@@ -65,6 +74,8 @@ export function photoRenderer(canvas, controls) {
     gl.viewport(0, 0, width, height);
     pitch = Math.min(1.53, Math.max(-1.53, pitch));
     zoom = Math.max(0.8, Math.min(3, zoom));
+    for (const button of buttons)
+      button.disabled = Number(button.dataset.zoom) < 1 ? zoom <= 0.8 : zoom >= 3;
     const half = 0.86 / zoom / Math.max(0.84, (width / height) * 0.69);
     gl.uniform2f(extent, (half * width) / height, half);
     gl.uniform2f(angles, yaw - bearing, pitch);
@@ -78,6 +89,8 @@ export function photoRenderer(canvas, controls) {
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   };
   canvas.onpointerdown = (e) => {
+    if (!texture || e.button !== 0 || fingers.size >= 2) return;
+    wheel.cancel();
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
   };
@@ -94,19 +107,24 @@ export function photoRenderer(canvas, controls) {
     } else if (before > 0) zoom *= span() / before;
     draw();
   };
-  canvas.onlostpointercapture = (e) => fingers.delete(e.pointerId);
+  canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel =
+    (e) => fingers.delete(e.pointerId);
   canvas.addEventListener(
     "wheel",
     (e) => {
+      if (!texture || fingers.size) return;
+      const delta = wheelPixels(e, canvas.clientHeight);
+      if (!delta) return;
+      if (delta > 0 ? zoom <= 0.8 : zoom >= 3) return;
       e.preventDefault();
-      zoom *= Math.exp(-e.deltaY * 0.002);
-      draw();
+      wheel.push(delta);
     },
     { passive: false },
   );
   canvas.onkeydown = (e) => {
     if (
-      !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "+", "-"].includes(
+      e.ctrlKey || e.metaKey || e.altKey ||
+      !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "+", "=", "-"].includes(
         e.key,
       )
     )
@@ -114,11 +132,15 @@ export function photoRenderer(canvas, controls) {
     e.preventDefault();
     yaw += e.key === "ArrowLeft" ? -0.15 : e.key === "ArrowRight" ? 0.15 : 0;
     pitch += e.key === "ArrowUp" ? 0.15 : e.key === "ArrowDown" ? -0.15 : 0;
-    zoom *= e.key === "+" ? 1.3 : e.key === "-" ? 1 / 1.3 : 1;
+    if (["+", "=", "-"].includes(e.key)) {
+      wheel.cancel();
+      zoom *= e.key === "-" ? 0.8 : 1.25;
+    }
     draw();
   };
-  for (const button of controls.querySelectorAll("button"))
+  for (const button of buttons)
     button.onclick = () => {
+      wheel.cancel();
       zoom *= Number(button.dataset.zoom);
       draw();
     };
@@ -130,6 +152,9 @@ export function photoRenderer(canvas, controls) {
         image.width > gl.getParameter(gl.MAX_TEXTURE_SIZE)
       )
         throw Error("Unsupported panorama");
+      wheel.cancel();
+      fingers.clear();
+      if (texture) gl.deleteTexture(texture);
       yaw = view.heading;
       pitch = view.pitch;
       zoom = 1;
@@ -152,6 +177,7 @@ export function photoRenderer(canvas, controls) {
       canvas.focus();
     },
     clear() {
+      wheel.cancel();
       resize.disconnect();
       fingers.clear();
       if (texture) gl.deleteTexture(texture);

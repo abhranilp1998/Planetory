@@ -1,5 +1,6 @@
 import { requestLocation } from "./device-location.js";
 import { kolkata, presetAt } from "./kolkata.js";
+import { wheelPixels } from "./wheel.js";
 import { surfaceControls } from "./surface.js";
 import { installSearch, panorama } from "./flight-places.js";
 import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
@@ -261,11 +262,16 @@ function draw(time) {
   // A global texture cannot resolve a street. If the tile provider is
   // unavailable, keep a regional locator instead of stretching a few texels
   // over the screen. Retain the selected layer, marker and Retry action.
-  const regional = !shells && !local && camera<701 && !maps.length &&
-    (!$("map-retry").hidden || Math.abs(target[0])>=mercatorLimit);
+  // Hold the regional locator while the first tile set is pending. Ease
+  // into the requested scale as that imagery becomes available.
+  const reveal = !maps.length ? 0 : maps.length === 1 ? fade : 1;
+  const regional = !shells && !local && camera < 1450 && reveal < 1;
+  const shown = regional
+    ? 1450 * Math.pow(camera / 1450, reveal * reveal * (3 - 2 * reveal))
+    : camera;
   $("altitude-label").textContent = regional ? "Layer altitude" : "Camera altitude";
   if (regional) $("height-reference").textContent="Regional view";
-  if (visibility<1) renderer?.draw({ latitude, longitude, altitude: regional ? 1450 : camera, index, shells, ions, orbit: shells ? orbit : 0,
+  if (visibility<1) renderer?.draw({ latitude, longitude, altitude: shown, index, shells, ions, orbit: shells ? orbit : 0,
     animate: !motion.matches, time, maps, blend, target });
 }
 function showReading(animate) {
@@ -340,7 +346,10 @@ async function travel(goal, [goalLat, goalLon] = target) {
   const token = ++journey;
   cancelAnimationFrame(frame);
   frame = 0;
-  await requestDetail();
+  const detail = requestDetail();
+  // Never block an atmospheric step on optional satellite downloads.
+  // At the two ground stops wait for the local mesh before descending.
+  if (isLocal()) await detail;
   if (token !== journey) return;
   if (isLocal() && !city) {
     altitude=Math.max(altitude,1.2);
@@ -389,13 +398,14 @@ async function travel(goal, [goalLat, goalLon] = target) {
 }
 // For long jumps, show each intermediate region as the field of view
 // shrinks. A new selection can interrupt at any point.
-let destination = index;
+let destination = index, wheelRun;
 function advance() {
   index += Math.sign(destination - index);
   showReading(true);
   travel(altitudeOf(index));
 }
-function select(next, stamp = true) {
+function select(next, stamp = true, fromWheel = false) {
+  if (!fromWheel) wheelRun = null;
   if (next < 0 || next >= flight.length || (next === index && destination === next && stamp)) return;
   surface.cancel();
   if(next<flight.length-2) surface.close();
@@ -408,6 +418,7 @@ function step(delta) { select(index + Math.sign(delta)); }
 $("ascend").onclick = () => step(-1);
 $("descend").onclick = () => step(1);
 $("shells").onclick = () => {
+  wheelRun = null;
   shells = !shells;
   resetDirection();
   if (shells) {
@@ -429,17 +440,24 @@ $("ionosphere").onclick = () => {
   draw(performance.now());
 };
 $("descent-retry").onclick = () => { renderer?.retry(); refresh(); };
-let wheelTime = -Infinity;
+// One intentional vertical gesture selects one layer. travel() already
+// eases the camera, so fresh input can redirect it without queuing flights
+// or waiting for a tile request. Ignore the same gesture's momentum tail.
 canvas.addEventListener("wheel", (event) => {
-  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.ctrlKey) return;
-  const now = performance.now();
-  const waiting = pending || frame || now - wheelTime < 180;
-  wheelTime = now;
-  const atEnd = index + Math.sign(event.deltaY) < 0 || index + Math.sign(event.deltaY) >= flight.length;
-  if (!waiting && atEnd) return;
+  const delta = wheelPixels(event, canvas.clientHeight);
+  if (!delta) return;
+  const direction = Math.sign(delta), next = index + direction;
+  if (next < 0 || next >= flight.length) return;
   event.preventDefault();
-  if (waiting) return;
-  step(event.deltaY);
+  const now = performance.now();
+  if (!wheelRun || wheelRun.direction !== direction || now - wheelRun.time > 150)
+    wheelRun = { direction, amount: 0, moved: false };
+  wheelRun.time = now;
+  if (wheelRun.moved) return;
+  wheelRun.amount += Math.abs(delta);
+  if (wheelRun.amount < 16) return;
+  wheelRun.moved = true;
+  select(next, true, true);
 }, { passive: false });
 let swipe, pinchDistance;
 const fingers = new Map();
@@ -449,6 +467,7 @@ function separation() {
 }
 canvas.onpointerdown = (event) => {
   if (event.button !== 0) return;
+  wheelRun = null;
   if (event.pointerType === "touch") {
     fingers.set(event.pointerId, {x:event.clientX, y:event.clientY});
     canvas.setPointerCapture(event.pointerId);
@@ -515,6 +534,7 @@ canvas.onkeydown = (event) => {
 };
 
 function aim(pair, label, sharePreset = false) {
+  wheelRun = null;
   surface.close();
   clearSearch();
   $("scene-data").open=false;

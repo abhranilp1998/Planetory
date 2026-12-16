@@ -1,5 +1,9 @@
 # Verification log · 16–17 December 2026
 
+## Scrolling and camera response
+
+The [scrolling review](scrolling.md) records the local timing method, browser matrix, six issues and remaining limits. The [69 image comparisons](scroll-levels.csv) check the rendered view on zoom and return. Timing and event handling were tested separately with motion enabled.
+
 ## Product assessment
 
 The atlas has strong Earth imagery and an unusually broad archive of small-body models. It still falls short of consistent scientific and visual quality at close range. A visitor can navigate to hundreds of objects yet see essentially the same surface treatment across a class. The strongest scientific work is often in Sources, several actions away from the model. The distinction between measured size and invented surface detail needs to survive every entry point. Initial route tests also let obstructed controls pass. The [issue register](README.md) records the fixes and outstanding risks.

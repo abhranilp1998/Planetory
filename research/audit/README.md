@@ -6,6 +6,8 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 ## Current review
 
+The [scrolling review](scrolling.md) covers camera response, reading panels, navigation, inspectors, atmospheric descent and the software renderer. It includes a [per-view comparison](scroll-levels.csv) and a compact landscape layout check. Physical trackpad and phone testing remain open.
+
 The [published application](https://abhranilp1998.github.io/Planetory/) through [f85d5fc](https://github.com/abhranilp1998/Planetory/commit/f85d5fc) revises [both black holes](black-holes.md), [nine showers](meteors.md) and [twelve outer moon models](moon-coverage.md). See the [local and public checks](verification.md#black-holes-showers-and-outer-moons). One transient Titan failure during rapid navigation remains under review in LOAD-02. The release archive remains at v1.2.0.
 
 The [earlier catalog review](verification.md#public-acceptance-of-the-catalog-build) covered [stellar identity](stellar.md), [74 transiting planets](exoplanets.md) and their 14 hosts, [galaxy morphology](galaxies.md) and [asteroid provenance](asteroids.md). See the [two-star view](evidence/p1-pair.png), [before and after](evidence/p1-models.png) and [field-specific study links](evidence/p1-planet-refs.png). Host inputs and radius errors were reconciled against the NASA composite rows. The orbital discrepancies remain open. All test counts refer to specific builds and environments.
@@ -47,6 +49,12 @@ Each record gives observed behavior and cause, required behavior and repair, the
 
 | ID | Priority and surface | Evidence and cause | Required change | State and limits |
 |---|---|---|---|---|
+| SCROLL-01 | P1 Explorer and Deep Sky | A notch took over 600 ms to settle on Earth. Camera easing continued into new input | Apply wheel motion once, keep the point under the pointer fixed and cancel on interruption | [Camera traces and return images](scrolling.md). Discrete changes of scale remain |
+| SCROLL-02 | P1 Deep Sky arrival | The page scaled during entry, displacing an early WebKit zoom by up to 7.35 px | Fade without moving the viewport | [Repeated arrivals](scrolling.md) stayed within 0.12 px in the sample |
+| SCROLL-03 | P1 reading and navigation | Vertical wheel did nothing on horizontal lists. Neptune text collapsed in landscape. Fractional travel rounded away | Route scrolling to the visible control, retain fractional input and reserve readable height | [Panels and keyboard](scrolling.md). Real mobile hardware open |
+| SCROLL-04 | P1 atmosphere | Tiny deltas changed layers and a pending map blocked a second gesture | Group one gesture per stop and let a new one redirect flight | [Delayed imagery test](scrolling.md). Ground detail still needs a local mesh |
+| SCROLL-05 | P1 inspectors and panorama | A single wheel event jumped directly to the next magnification | Ease the change, respect zoom limits and cancel outstanding input | [Rendered frames](scrolling.md). Panorama used a calibration pattern |
+| SCROLL-06 | P1 CPU globe | Reprojecting the surface for successive 32 px size steps slowed the fallback | Reuse a nearby projection while moving and refine at rest | [Raster comparison](scrolling.md). Temporary softness in motion is possible |
 | SCI-01 | P1 exoplanets | Kepler-32 c period and axis imply about 1.27 solar masses versus 0.58 adopted. Archive composites combine solutions | Disclose mixed inputs and limits on derived estimates, retain the measurements | [Disclosed and tested](science.md). [Two-body estimates](exoplanets.md) now accompany 18 conflicting orbits. No dynamical refit |
 | SCI-02 | P0 stars | HIP 24608 uses HYG M1 companion/composite text for the modeled Capella primary | Check suspect fields against spectroscopy and separate system and component | Five [profiles corrected](science.md), Info and Sources sampled. Remaining stars require individual literature checks |
 | SCI-03 | P1 exoplanets | Kepler-186 illumination used a different host combination and the planetary errors were absent | Apply one host per system and cite each column | [Verified against 74 NASA rows](exoplanets.md). Three browser engines checked the dialogs. Stellar solutions and transit timing can still disagree |

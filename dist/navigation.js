@@ -4,16 +4,20 @@ const stage = document.querySelector("#app,.observatory");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const deep = stage.classList.contains("observatory");
 const destination = new URL(deep ? "./" : "./cosmos.html", location.href);
-let departure;
+let arrival, departure;
 
 function enter() {
+  arrival?.cancel();
   departure?.cancel();
   departure = null;
   if (reduced.matches || !stage.animate) return;
-  stage.animate(
+  // Pointer events are in viewport pixels from the first frame. Scaling
+  // the document underneath them moved the anchor during an early zoom
+  // and could leave a projected canvas sized to a transient bounding box.
+  arrival = stage.animate(
     [
-      { opacity: 0.15, transform: deep ? "scale(.975)" : "scale(.99)" },
-      { opacity: 1, transform: "none" },
+      { opacity: 0.25 },
+      { opacity: 1 },
     ],
     { duration: 380, easing: "cubic-bezier(.18,.72,.19,1)" },
   );
@@ -48,10 +52,12 @@ document.addEventListener("click", (event) => {
   const href = link.href;
   event.preventDefault();
   if (departure) return;
+  const opacity = getComputedStyle(stage).opacity;
+  arrival?.cancel();
   departure = stage.animate(
     [
-      { opacity: 1, transform: "none" },
-      { opacity: 0.2, transform: "scale(.985)" },
+      { opacity },
+      { opacity: 0.2 },
     ],
     { duration: 155, easing: "ease-in", fill: "forwards" },
   );
