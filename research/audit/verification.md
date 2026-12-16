@@ -86,3 +86,9 @@ PAGES=1 node loading.mjs
 ```
 
 The session script uses Chrome diagnostics. Use isolated temporary copies for machines where Documents access is restricted. Synthetic browser profiles do not simulate a real iPhone, Android GPU, assistive technology, throttling or weak mobile reception.
+
+## 17 December 2026 IST · P1 follow-up
+
+[295d1e3](https://github.com/abhranilp1998/Planetory/commit/295d1e32e41ca40c65aff090e420302d3c1c47c5) passed 188 Node tests in an isolated index checkout. [Actions and Pages](https://github.com/abhranilp1998/Planetory/actions/runs/49876642592) succeeded. All 231 root, code and revision requests matched the deployed artifact. In Chrome, Firefox and WebKit, local and public runs checked all 74 phone-size exoplanet summaries, source links, fit errors and dialog overflow. They exercised both companion disks and their framing at 1280 × 800 and 390 × 844 with and without WebGL. The desktop checks included drag and reset before selection. Quick Jump passed locally on the three engines and on Pages in Chrome. Physical touch and independent verification of every paper remain open. See [stellar evidence](stellar.md) and [exoplanet evidence](exoplanets.md).
+
+The subsequent [asteroid review](asteroids.md) passed 190 Node tests in its own checkout. The local browser runs checked all 72 affected inspectors across three engines, plus model checks on 32, 181, 241, 346, 358, 366, 397 and 429. Some objects have both provenance and period flags.

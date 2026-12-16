@@ -4,6 +4,7 @@ import { modelAsset } from "./model-loading.js";
 import { viewVector } from "./orbit-camera.js";
 import { spectra } from "./belt-spectra.js";
 import { beltFits } from "./belt-fits.js";
+import { damitQuality } from "./damit-quality.js";
 import { damitCatalog } from "./damit-catalog.js";
 
 const tau = 2 * Math.PI;
@@ -103,14 +104,19 @@ export function rockNote(obj) {
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
   if (obj.diameterOnly && beltFits[obj.number]?.study)
     return "Diameter reference · The sphere shows the JPL effective diameter. Its round outline is a scale convention.";
-  if (beltFits[obj.number]) return beltFits[obj.number].note;
+  const hours = Math.abs(rotationHours(key, obj));
+  // Compare magnitudes. A negative Gaia period encodes retrograde rotation.
+  const comparison = obj.rotation > 0 && Math.abs(hours / obj.rotation - 1) > .01
+    ? " Model period " + hours + " h differs from JPL’s " + obj.rotation + " h." : "";
+  if (beltFits[obj.number]) return beltFits[obj.number].note + comparison;
   const fit = solution(key, obj);
   if (fit) {
     const alternatives = fit[3]?.length ? " Other pole solutions exist." : "";
-    const spin = obj.rotation && Math.abs(fit[1] / obj.rotation - 1) > .01
-      ? " Model spin " + fit[1] + " h differs from the JPL catalog period." : "";
-    return "DAMIT shape reconstructed from observations. The viewing angle is illustrative." +
-      alternatives + spin;
+    const flag = damitQuality[fit[0]];
+    const quality = flag == null ? "" : " Archive quality flag " + flag + "/5.";
+    const attribution = fit[2].length ? "" : " No study linked in the DAMIT record.";
+    return "DAMIT reconstruction. The viewing angle is illustrative." +
+      quality + alternatives + comparison + attribution;
   }
   if (Object.hasOwn(studies, key))
     return (
@@ -137,7 +143,8 @@ export function rockSources(obj) {
       ...(model[3] || []).map(id => [
         "Alternative " + id, damitBase + "asteroid_models/view/" + id,
       ]),
-      ["Ďurech et al. (2010)", "https://doi.org/10.1051/0004-6361/200912693"],
+      ...(damitQuality[model[0]] == null ? [] : [["Quality flags", damitBase + "pages/documentation"]]),
+      ["DAMIT database · Ďurech et al. (2010)", "https://doi.org/10.1051/0004-6361/200912693"],
       ["DAMIT · CC BY 4.0", damitBase + "pages/about_damit"],
     ];
   return [

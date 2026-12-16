@@ -12,6 +12,7 @@ import { moonOrbits, bodyFrame, spinYaw } from "../dist/planet-frames.js";
 import { belt, beltPosition } from "../dist/small-encounters.js";
 import { rockSources, previewSpin } from "../dist/rocks.js";
 import { spectra } from "../dist/belt-spectra.js";
+import { damitQuality } from "../dist/damit-quality.js";
 import { damitCatalog } from "../dist/damit-catalog.js";
 import { beltFits } from "../dist/belt-fits.js";
 import { stellarStyle } from "../dist/stellar-disc.js";
@@ -276,6 +277,9 @@ export async function buildAudit() {
       assert.ok(r >= b.a * (1 - b.e) && r <= b.a * (1 + b.e), name);
     }
     const hours = beltFits[number]?.hours || damitCatalog[number]?.[1] || rotation;
+    const mismatch = Math.abs(Math.abs(hours / rotation) - 1) > 0.01;
+    const solution = damitCatalog[number];
+    const quality = solution && damitQuality[solution[0]];
     const alias = overrides.get(number);
     const routes = beltLink(number);
     rows.push({
@@ -290,13 +294,15 @@ export async function buildAudit() {
       surface: "Gaia tint",
       orbit: "two-body",
       camera: poseCheck(name.toLowerCase()),
-      spin: hours + " h" + (Math.abs(Math.abs(hours / rotation) - 1) > 0.01 ? " P1 check period" : ""),
+      spin: hours + " h" + (mismatch ? " / JPL " + rotation + " h P1 SPIN" : ""),
+      science: quality == null ? undefined : "DAMIT quality " + quality + "/5",
       scale: diameter + " km",
       info: reference,
       source,
       identity: [
         method,
         alias && "same as " + alias,
+        solution && !solution[2].length && "P1 SRC-02 no linked study",
         beltFits[number] && "P1 fitted shape",
         damitCatalog[number]?.[3]?.length && "alternate poles",
       ]
