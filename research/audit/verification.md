@@ -1,5 +1,29 @@
 # Verification log · 16–17 December 2026
 
+## Asteroid close-ups and final model sweep
+
+[6600891](https://github.com/abhranilp1998/Planetory/commit/6600891946dcb4d40d99c5faf6b14269fc603b6a) passed syntax checks, 254 local Node tests and [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49913850033). Pages deployment 8614502679 reported success at 21:52:15 UTC on 16 December, 03:22:15 IST on 17 December. The dist tree was `a3eb9d65d3c0ddc347e6b821aa1e1e9891924dfe`. The [public site](https://abhranilp1998.github.io/Planetory/) matched all 248 code and revision checks. A separate full check matched all 1,183 responses across 1,062 files, the root and revision URLs (55,445,121 decoded bytes with duplicates). The latest GitHub Release remained [v1.2.0](https://github.com/abhranilp1998/Planetory/releases/tag/v1.2.0).
+
+* [ROCK-05 and ROCK-08](rock-quality.md) passed on Pages. Chrome returned an exact byte match to the [488-row register](rock-quality.csv). Chrome, WebKit and Firefox found zero isolated transparent pixels across the 96 poses each of Prymno and Modestia. The measured before counts were 32 and one. Firefox ran with WebGL disabled. All three browsers exercised the two inspectors on the public site.
+* Separate local and Pages Chrome runs opened all 480 belt inspectors. Each set of three batches of 160 matched the catalog order with no duplicate IDs. The keyboard and control checks sampled the resulting pixels. Chrome touch emulation exercised the expanded inspectors at 360 × 740, 390 × 844, 820 × 1180, 900 × 1200 and 1024 × 768, including 2.4× pinch, drag, geometry mode and sampled reset. The eight dedicated rock views, twelve mapped moons and both orbit viewers passed the public input tests. No physical phone or tablet was used.
+* Both public Chrome configurations passed all 292 [destinations](model-quality.md). The first full comparison against the updated local captures matched 876 of 876 luminance hashes without WebGL and 874 with Metal. The exceptions were the first two Sun views. An independent repeat matched all 15 frames on the Sun, Vega, Crab pulsar, Solar System and Earth.
+* On Pages, Chrome wheel tests measured an image change and return at 23 destinations. The Deep Sky sample took eight visible steps over 190 ms with at most 0.07 px of anchor drift. Reduced motion took one step. The rounds included Galaxies to Whirlpool and back, M87 to M87* and back, and Solar System to Earth to Moon and back. Explorer passed reversal, reset, line and page units, Earth round trip and optional descent with and without WebGL. The panel tests covered wheel, fine input and reduced motion. These timings describe this browser session. They do not certify every gesture or device.
+
+### QA-05 · P2 · Tiny orbital previews
+
+Comparing the saved Sun JPEGs localized the difference to 25 and 39 pixels respectively at a maximum channel difference of at least 16. Delaying only Mercury’s miniature by 700 ms reproduced both original mismatches exactly. The small planet was pending while the star was already visible. The loading label deliberately skips radii below five pixels. The test had relied on that label.
+
+The test now observes the real miniature load and decode callbacks and requires the Mercury draw in both first views. No app assets, loading order or orbital positions were changed for this check. Chrome, WebKit and Firefox passed the injected delay locally. This tests the settled scene. The tiny preview may appear later than the primary model during progressive loading.
+
+The complete public Metal sweep with the injected Mercury delay then passed all 292 routes and matched all 876 corresponding local luminance hashes. Alongside the separate WebGL-disabled run, this accounts for 1,752 sampled frames. Matching hashes show repeatability at the chosen poses. They do not establish physical accuracy, unique measured surfaces or visual quality at all angles.
+
+```sh
+ONLY='^sun$' DELAY_MERCURY=1 node tests/rendering/quality.mjs chrome
+ONLY='^sun$' DELAY_MERCURY=1 node tests/rendering/quality.mjs webkit
+ONLY='^sun$' DELAY_MERCURY=1 CPU=1 node tests/rendering/quality.mjs firefox
+PAGES=1 DELAY_MERCURY=1 node tests/rendering/quality.mjs chrome
+```
+
 ## Moon gallery and asset residency
 
 [11da7ee](https://github.com/abhranilp1998/Planetory/commit/11da7ee8cb5429b3dde9e2e25e41b4fbdb38a5d1) passed 253 local tests and [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49911039372). Pages deployment 8614164420 succeeded at 21:38:00 UTC on 16 December, 03:08 IST on 17 December. All 1,183 public responses for 1,062 files, the root and revision URLs matched the checkout (55,440,343 decoded bytes). The dist tree was `f7c97795cdac9ee7a93f7d42a0fcd25c3252abfa`.

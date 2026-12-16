@@ -16,6 +16,30 @@ assert.ok(ids.length);
 await mkdir(out,{recursive:true});
 const {url,close} = live ? {url:"https://abhranilp1998.github.io/Planetory", close(){}} : await serve({cache:true});
 
+// paintModelNotice intentionally emits no label under five pixels. Follow
+// actual miniature loads through the application's async decode callback,
+// without requesting, preloading or substituting any image.
+function observeMiniatures() {
+  const proto = HTMLImageElement.prototype;
+  const src = Object.getOwnPropertyDescriptor(proto,"src");
+  const pending = window.pendingMiniatures = new Set();
+  Object.defineProperty(proto,"src",{...src,set(path) {
+    const loaded = this.onload;
+    if (typeof loaded === "function" && /-small\.webp(?:\?|$)/.test(path)) {
+      pending.add(this);
+      this.addEventListener("error",()=>{
+        pending.delete(this);
+        throw Error("Miniature failed: "+path);
+      },{once:true});
+      this.onload = async function(event) {
+        try { await loaded.call(this,event); }
+        finally { pending.delete(this); }
+      };
+    }
+    src.set.call(this,path);
+  }});
+}
+
 async function observe() {
   const {objects} = await import("./cosmic-objects.js");
   const {CosmicScene} = await import("./cosmic-scene.js");
@@ -42,6 +66,8 @@ async function observe() {
     const paint = type.prototype.draw;
     type.prototype.draw = function(...args) {
       const result = paint.apply(this,args);
+      if (calls && result !== false && type === SoftwareGlobe && args[1]?.id === "mercury")
+        calls.push("mercury");
       if (calls && result !== false && (name!=="software" || args[1]?.id===scene.node.id))
         calls.push(name);
       return result;
@@ -75,7 +101,7 @@ async function observe() {
     pending=new Set();
     try {
       scene.draw(performance.now());
-      return !pending.size;
+      return !pending.size && !window.pendingMiniatures.size;
     } finally {pending=null;}
   }
   const sleep = ms => new Promise(done => setTimeout(done,ms));
@@ -170,6 +196,8 @@ async function observe() {
       try { scene.draw(performance.now()); } finally { scene.background.draw=back; }
       const path = calls;
       calls=null;
+      if (id==="sun" && i<2 && !path.includes("mercury"))
+        errors.push("Mercury missing in solar view "+i);
       crop(view,scene.canvas);
       if (n.body && scene.globes.gl && !scene.glCanvas.hidden) crop(view,scene.glCanvas);
       if (scene.overlay) crop(view,scene.front.canvas);
@@ -228,6 +256,16 @@ const browser = await launch(engine,cpu);
 try {
   const page = await browser.newPage({viewport:{width:1080,height:720},reducedMotion:"reduce"});
   const errors=await configure(page,engine,cpu,url);
+  await page.addInitScript(observeMiniatures);
+  let delayed = false;
+  if (process.env.DELAY_MERCURY === "1") {
+    assert.ok(ids.includes("sun"));
+    await page.route(url+"/assets/models/mercury-small.webp",async route=>{
+      delayed = true;
+      await new Promise(done=>setTimeout(done,700));
+      await route.continue();
+    });
+  }
   page.on("pageerror",err=>console.error("page",String(err).slice(0,240)));
   // Include stylesheets. A healthy canvas can outlive a failed CSS load.
   function networkError(message) {
@@ -283,5 +321,6 @@ try {
     }
   }
   assert.deepEqual(errors,[]);
+  if (process.env.DELAY_MERCURY === "1") assert.ok(delayed,"Mercury was not requested");
   assert.deepEqual(rows.filter(r=>r.errors.length).map(r=>r.id),[]);
 } finally {await browser.close();close()}
