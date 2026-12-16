@@ -307,6 +307,47 @@ kbd {
     ),
     linear-gradient(90deg, #020408da, rgba(2, 5, 10, 0.64) 23%, transparent 51%);
 }
+/* Keep the stellar surface clear between the navigation and the reading
+   area. At high magnification it can otherwise fill the entire viewport. */
+.scene-matte::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  --shade-rise: clamp(22px, 30vh - 110px, 90px);
+  background:
+    linear-gradient(#03060b70, #03060bb5 calc(var(--mast) + 30px), transparent calc(var(--mast) + 48px + 9vh)),
+    linear-gradient(to top, #03060b50, #03060ba8 calc(var(--foot) + var(--shade-rise)), transparent calc(var(--foot) + var(--shade-rise) + 13vh)),
+    linear-gradient(to right, transparent 8%, #03060b9c 39%, transparent 56%);
+}
+.stellar-close .scene-matte::after {
+  opacity: 1;
+}
+@media (max-aspect-ratio: 113/100) {
+  .scene-matte::after {
+    background: linear-gradient(#03060b60, #03060bb8 calc(var(--mast) + 36px), transparent calc(var(--mast) + 86px));
+  }
+  #subject {
+    isolation: isolate;
+  }
+  #subject::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -78px 0 calc(-1 * var(--foot) - 60px) calc(-1 * var(--edge));
+    width: 100vw;
+    background: linear-gradient(transparent, #03060bc2 78px, #03060b80 68%, transparent);
+    opacity: 0;
+  }
+  .stellar-close #subject::before {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-matte::after, #subject::before {
+    transition: opacity 180ms ease;
+  }
+}
 #subject {
   position: absolute;
   left: var(--edge);

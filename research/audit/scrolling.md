@@ -44,6 +44,23 @@ Meteor and asteroid inspectors and the street panorama now ease wheel changes, y
 
 At a stable pose the software globe can reuse a nearby whole-disk projection during zoom instead of ray casting a new disk at each 32 px step. It can appear temporarily softer. Changes of surface or viewing angle still invalidate the projection. The raster test starts at 416 px, checks reuse in motion, then compares the settled result to a fresh render. Earth reached 512 px and Saturn reached 480 px with zero final pixel difference on all three engines. The existing 220-object renderer sample also ran with WebGL enabled and disabled in each engine.
 
+## High refresh displays · SCROLL-07
+
+The input integrator passed its simulated timing tests, but Deep Sky still checked for at least 12 ms between draws. At 90, 120 and 144 Hz, the [camera scheduler test](../../tests/deep-zoom.test.mjs) reproduced six draws for twelve successive changes. At 60 Hz it drew all twelve. The test supplies timestamps to the production frame method and counts draw calls for both pinch and wheel input.
+
+An updated pan or magnification from either gesture now marks the next frame for drawing. Multiple events delivered before that frame share one draw. The flag clears on draw. With no further input the scene keeps its previous idle interval. The test observes all twelve changes at each of the four frequencies and verifies that an idle frame at 10 ms is skipped. It cannot establish whether a physical display showed every frame.
+
+## Reading over bright stars · SCROLL-08
+
+The Sun at 16× exposed a failure missed by the hit-box checks. In Deep Sky the stellar surface could fill the screen behind bright labels. Starting at 1.6× the shading now follows the reading area in portrait and protects the outer controls in landscape. The middle of the view remains open. Reset removes the additional shading.
+
+| At 16× without WebGL | Before | After |
+|---|---|---|
+| Chrome 320 × 640 | ![Scale label lost over the Sun](evidence/scroll-chrome-320-sun-before.png) | ![Readable scale and description](evidence/scroll-chrome-320-sun-after.png) |
+| Firefox 844 × 390 | ![Star counter lost in bright granulation](evidence/scroll-firefox-844-sun-before.png) | ![Counter and description over shaded edges](evidence/scroll-firefox-844-sun-after.png) |
+
+In these PNGs the median luma of the 80 × 18 px scale region at (16, 315) fell from 185 to 54. In the 60 × 15 px counter region at (566, 68) it fell from 230 to 80. Values include lettering and background, using 0.213 R + 0.715 G + 0.072 B on a 0–255 scale. The [automated check](../../tests/rendering/approach.mjs) uses the current text bounds, checks for a median below 110 and verifies removal of the shade on reset. This detects washout. Individual glyph contrast, other stellar surfaces and physical displays need separate accessibility review.
+
 ## Reproduction and limits
 
 From the repository root, with the [browser test dependencies](../../tests/rendering/) installed, run these checks. Add PAGES=1 to the individual browser commands for the public site except scroll-raster, which is local. SOFTWARE=1 selects the fallback in scroll-deep. The Explorer suite runs both paths by default.
@@ -57,6 +74,7 @@ node scroll-levels.mjs chrome webkit firefox
 node panels-scroll.mjs chrome webkit firefox
 node scroll-flight.mjs chrome webkit firefox
 node scroll-raster.mjs chrome webkit firefox
+node approach.mjs chrome webkit firefox
 ```
 
-The 222 unit tests include simulated animation clocks from 30 to 144 Hz. Headless browsers ran on macOS. The browser runs combine real wheel input through automation, scripted bursts and mobile viewport emulation. Chrome also exercised touch swipe and pinch through its automation protocol. Actual phone, tablet, precision trackpad, low-end hardware and sustained high-refresh frame pacing still need device checks. The tests sample representative destinations. They cannot certify every zoom position, model or device.
+The 223 unit tests include simulated animation clocks from 30 to 144 Hz. Headless browsers ran on macOS. The browser runs combine real wheel input through automation, scripted bursts and mobile viewport emulation. Chrome also exercised touch swipe and pinch through its automation protocol. Actual phone, tablet, precision trackpad, low-end hardware and sustained high-refresh frame pacing still need device checks. The tests sample representative destinations. They cannot certify every zoom position, model or device.

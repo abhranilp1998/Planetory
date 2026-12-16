@@ -154,3 +154,48 @@ test("Zoom buttons can pass 6x without changing the focused Earth or Sun", () =>
     assert.equal(scene.goalZoom,1);
   }
 });
+
+test("Deep Sky paints wheel and pinch updates on each available frame and idles afterwards", t => {
+  const target = { addEventListener() {} };
+  for (const [name, value] of Object.entries({
+    document: { ...target, hidden: false },
+    window: target,
+    // Deliver each wheel step synchronously to isolate the paint scheduler.
+    matchMedia: () => ({ matches: true }),
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else delete globalThis[name];
+    });
+  }
+  const counts = [];
+  for (const hz of [60, 90, 120, 144]) {
+    for (const kind of ["wheel", "pinch"]) {
+      const scene = view("venus");
+      const samples = [];
+      Object.assign(scene, {
+        tick: 0, clock: 0, reduced: { matches: false }, dragging: kind === "pinch",
+        resume() {}, showApproach() {}, draw() { samples.push(this.zoom); },
+      });
+      scene.stage.addEventListener = target.addEventListener;
+      scene.bindGestures();
+      const { x, y } = scene.focus;
+      for (let i = 1; i <= 12; i++) {
+        if (kind === "wheel") scene.wheel.push(-4, { x, y });
+        else scene.changeZoom(1.01, x, y, false, { x, y });
+        scene.frame(i * 1000 / hz);
+      }
+      counts.push([hz, kind, samples.length]);
+      assert.ok(samples.every((z, i) => z > (samples[i - 1] ?? 1)));
+      scene.dragging = false;
+      const last = scene.tick;
+      scene.frame(last + 10);
+      assert.equal(scene.tick, last, "idle render loop stayed at input speed");
+      scene.frame(last + 33);
+      assert.equal(scene.tick, last + 33);
+    }
+  }
+  assert.deepEqual(counts, counts.map(([hz, kind]) => [hz, kind, 12]));
+});

@@ -77,6 +77,7 @@ const scene = new CosmicScene(
   travel,
   () => endTour(),
   (zoom, limit) => {
+    stage.classList.toggle("stellar-close", !!current?.starType && zoom >= 1.6);
     $("#wider").disabled = !current?.parent && zoom <= 1;
     $("#closer").disabled = zoom >= limit;
     $("#photo-smaller").disabled = zoom <= 1;

@@ -2,7 +2,17 @@
 
 ## Scrolling and camera response
 
-The [scrolling review](scrolling.md) records the local timing method, browser matrix, six issues and remaining limits. The [69 image comparisons](scroll-levels.csv) check the rendered view on zoom and return. Timing and event handling were tested separately with motion enabled.
+The [scrolling review](scrolling.md) records the local timing method, browser matrix, eight issues and remaining limits. The [69 image comparisons](scroll-levels.csv) check the rendered view on zoom and return. Timing and event handling were tested separately with motion enabled.
+
+### First public scrolling build
+
+[c9cd25d](https://github.com/abhranilp1998/Planetory/commit/c9cd25d9ff4e535e3455e2399b63ad62a201c7b5) passed [Actions](https://github.com/abhranilp1998/Planetory/actions/runs/49893734958) and Pages deployment 8612072855. All 242 public code checks matched the checkout, including versioned URLs and the root document. The command was `node scripts/verify-pages.mjs --code`. The unchanged texture and mesh archive was outside this comparison.
+
+- Chrome, Firefox and WebKit passed the public Explorer, Deep Sky, scrolling panel and flight suites. Explorer ran with and without WebGL. WebKit fallback simulated a failed WebGL context. The live Earth wheel step settled in 149, 163 and 150 ms with WebGL respectively. Each returned to the same starting view. All three engines passed the reduced-motion checks.
+- The live Chrome image comparison repeated all 23 cases. Maximum mean absolute RGB change on return was 0.51 of 255 in the Solar System. The 69-row CSV records the original local run.
+- A separate Chrome session retained normal caching. Each of the four app documents loaded one copy of each shared scrolling module. On the second Earth visit the three shared modules reported zero transferred bytes. Scrolling worked on first and repeated visits to Earth, an expanded Contents chapter, the Deep Sky scale bar, the atmospheric reading area and the standalone image credits. The latter is script-free and uses native scrolling.
+- The first cache probe tried to scroll a collapsed Contents page whose height equaled the viewport and a scale bar already at its right edge. The repeat measured the available range. Expanding the chapter made a 740 px document 1190 px tall. At 620 px wide the restored scale bar moved from 50 px back to zero. At 530 px that row is intentionally hidden.
+- With a 1280 × 760 viewport, Chrome accepted 360 scripted wheel events per view on Earth and Venus. Each run used twelve alternating 30-frame bursts of 7 px separated by 270 ms. Both ended at 1× and kept the route. The 95th percentile interval between animation callbacks was 16.7 ms. GPU presentation and physical input latency were outside this measurement.
 
 ## Product assessment
 

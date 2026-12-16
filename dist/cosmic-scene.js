@@ -800,15 +800,16 @@ export class CosmicScene {
       active =
         this.flight ||
         this.dragging ||
-        this.wheelPaint ||
         Math.abs(this.goalZoom - this.zoom) > 0.001;
+    // The 12 ms animation gate would drop alternate input frames above
+    // 83 Hz. Paint a new gesture pose once, then resume the usual cadence.
     if (
       this.node &&
       this.w &&
-      dt >= (active ? 12 : this.reduced.matches ? 90 : 32)
+      (this.zoomChanged || dt >= (active ? 12 : this.reduced.matches ? 90 : 32))
     ) {
       this.tick = t;
-      this.wheelPaint = false;
+      this.zoomChanged = false;
       if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, 0.065);
       if (
         this.autoOrbit &&
@@ -1934,12 +1935,7 @@ export class CosmicScene {
     if (this.rotatable) this.roll -= turnBy;
     else this.imageRoll += turnBy;
     this.constrainPan();
-    if (to) {
-      // Touch movement follows the fingers immediately, with no phase lag.
-      this.panX = this.goalX;
-      this.panY = this.goalY;
-      this.zoom = this.goalZoom;
-    }
+    if (to) this.followZoom();
     if (
       cross &&
       factor < 1 &&
@@ -1958,6 +1954,13 @@ export class CosmicScene {
         this.travel(-1);
       }
     } else this.wheelOut = 0;
+  }
+  followZoom() {
+    if (this.panX !== this.goalX || this.panY !== this.goalY || this.zoom !== this.goalZoom)
+      this.zoomChanged = true;
+    this.panX = this.goalX;
+    this.panY = this.goalY;
+    this.zoom = this.goalZoom;
   }
   cancelWheel() {
     this.wheel?.cancel();
@@ -1995,10 +1998,7 @@ export class CosmicScene {
       const cross = pixels < 0 || outward || !!this.flight;
       this.changeZoom(Math.exp(-pixels * 0.0022), x, y, cross, undefined, 0, pin);
       if (this.node !== node || this.zoomArrival || this.flight) return;
-      this.panX = this.goalX;
-      this.panY = this.goalY;
-      this.zoom = this.goalZoom;
-      this.wheelPaint = true;
+      this.followZoom();
     });
     const interruptWheel = () => {
       if (this.wheeling) this.cancelWheel();

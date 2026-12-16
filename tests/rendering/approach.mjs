@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { PNG } from "pngjs";
 import { launch, configure, probe } from "./browsers.mjs";
 import { serve } from "./server.mjs";
 const out = resolve(process.env.RESULTS || "test-results");
@@ -166,7 +167,25 @@ try {
         );
       });
       assert.ok(visible, "navigation covered by suggestion");
-      await shot("sun");
+      const sun = PNG.sync.read(await shot("sun"));
+      // Bright granules once obscured the text even with perfect hit boxes.
+      // Sample the rendered background and glyphs together. This checks
+      // washout and is not a substitute for a full contrast audit.
+      for (const selector of ["#sky-scale summary", "#sky-desc", "#related-count"]) {
+        const rect = await page.locator(selector).boundingBox();
+        if (!rect && selector === "#related-count") continue;
+        assert.ok(rect, selector);
+        const light = [];
+        for (let y = Math.ceil(rect.y); y < Math.min(sun.height, rect.y + rect.height); y++)
+          for (let x = Math.ceil(rect.x); x < Math.min(sun.width, rect.x + rect.width); x++) {
+            const i = (y * sun.width + x) * 4;
+            light.push(0.213 * sun.data[i] + 0.715 * sun.data[i+1] + 0.072 * sun.data[i+2]);
+          }
+        light.sort((a,b) => a-b);
+        const median = light[Math.floor(light.length / 2)];
+        console.log(label, selector, "median luma", Math.round(median));
+        assert.ok(median < 110, selector + " washed out by the surface");
+      }
       await open.click();
       const guide = page.locator("dialog.air-guide");
       for (const layer of [
@@ -191,6 +210,7 @@ try {
       await page.locator("#wider").click();
       assert.equal(await choice.isVisible(), false);
       await page.locator("#center").click();
+      await page.locator("#sky-stage.stellar-close").waitFor({state:"detached"});
       await page.goto(url + "/");
       const explorer = page.locator("#zoom-in");
       await zoom(explorer, 7);
