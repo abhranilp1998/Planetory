@@ -1,0 +1,444 @@
+// Offline only. Evaluate the same ES modules the application uses.
+// Assertions guard bookkeeping and model inputs, never the quality of a frame.
+import assert from "node:assert/strict";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { objects, sourceFileFor, galaxyIds } from "../dist/cosmic-objects.js";
+import { factsFor, referencesFor, relatedObjects } from "../dist/object-details.js";
+import { scaleFor } from "../dist/object-scale.js";
+import { SOURCES, PLANETS, METEOR_SHOWERS, orbitalPosition, exoplanetPosition } from "../dist/astronomy.js";
+import { zoomLimit } from "../dist/close-view.js";
+import { figure, homePose, turn } from "../dist/orientation.js";
+import { moonOrbits, bodyFrame, spinYaw } from "../dist/planet-frames.js";
+import { belt, beltPosition } from "../dist/small-encounters.js";
+import { rockSources, previewSpin } from "../dist/rocks.js";
+import { spectra } from "../dist/belt-spectra.js";
+import { damitCatalog } from "../dist/damit-catalog.js";
+import { beltFits } from "../dist/belt-fits.js";
+import { stellarStyle } from "../dist/stellar-disc.js";
+import { atmosphereOf, stellarEnvelope } from "../dist/atmospheres.js";
+import { exoplanetView } from "../dist/materials.js";
+import { volumeIds } from "../dist/volume-models.js";
+import { galaxyGuide } from "../dist/galaxy-guide.js";
+import { clusters } from "../dist/cluster-catalog.js";
+import { labels, figures, borders } from "../dist/constellation-data.js";
+import { redshiftFields, redshiftPositions } from "../dist/redshift-field.js";
+import { flight, ionosphere, layerSources } from "../dist/atmosphere-data.js";
+import { kolkata } from "../dist/kolkata.js";
+import {
+  deepSky,
+  explorer,
+  earthDescent,
+  beltLink,
+  chapters,
+  collections,
+  scaleStops,
+} from "../dist/atlas-destinations.js";
+import { searchAtlas } from "../dist/atlas-search.js";
+
+const site = new URL("../dist/", import.meta.url);
+const directory = new URL("../research/audit/", import.meta.url);
+const epoch = Date.UTC(2026, 11, 12);
+function asset(path) {
+  const url = new URL(path, site);
+  assert.ok(url.href.startsWith(site.href) && statSync(url).size > 0, path);
+  return url;
+}
+
+// Only read dimensions from the first WebP chunk. Decoding is a browser check.
+function texture(path) {
+  const data = readFileSync(asset("assets/" + path + ".webp"));
+  const tag = data.toString("ascii", 12, 16);
+  if (tag === "VP8X") return [24, 27].map((i) => data.readUIntLE(i, 3) + 1).join("×");
+  if (tag === "VP8L") return [0, 14].map((s) => ((data.readUInt32LE(21) >>> s) & 16383) + 1).join("×");
+  assert.equal(tag, "VP8 ", path);
+  return [26, 28].map((i) => data.readUInt16LE(i) & 16383).join("×");
+}
+
+function figureForRock(body) {
+  const { number, name } = body;
+  const fit = beltFits[number];
+  const solution = damitCatalog[number];
+  if (fit && !fit.mesh) {
+    const axes = fit.components?.flat() ?? fit.axes;
+    assert.ok(axes.length >= 3 && axes.every((axis) => axis > 0), name);
+    return [fit.components ? "binary ellipsoids" : "ellipsoid", fit.note.split(" · ")[0].split(". ")[0]];
+  }
+  const slug = solution
+    ? "damit-" + number
+    : number === 92
+      ? "survey-92"
+      : fit
+        ? "sphere-" + number
+        : name.toLowerCase();
+  asset("assets/rocks/" + slug + ".js");
+  return [slug, solution ? "DAMIT " + solution[0] : fit ? "reconstruction" : "spacecraft shape"];
+}
+
+function length({ x, y, z }) {
+  return Math.hypot(x, y, z);
+}
+
+function poseCheck(id) {
+  const start = homePose(id);
+  const pose = turn(turn(start, 0.41, 0), -0.41, 0);
+  for (const axis of ["yaw", "lat", "roll"]) {
+    assert.ok(Math.abs(Math.sin(pose[axis]) - Math.sin(start[axis])) < 1e-7, id);
+    assert.ok(Math.abs(Math.cos(pose[axis]) - Math.cos(start[axis])) < 1e-7, id);
+  }
+  return "yaw inverse";
+}
+
+function inspect(n) {
+  const { id, parent, body, children } = n;
+  const name = n.displayName || n.name;
+  const local = PLANETS.some((p) => p.id === id);
+  const facts = factsFor(n);
+  const refs = referencesFor(n);
+  const scale = scaleFor(n);
+  assert.ok(n.description && n.evidence && facts.length && facts.every(([k, v]) => k && v), id);
+  assert.ok(!parent || objects.get(parent)?.children.includes(id), id);
+  for (const child of [...children, ...relatedObjects(n)]) assert.ok(objects.has(child), child);
+  for (const [, url] of refs) {
+    if (url.startsWith("./")) asset(url);
+    else assert.equal(new URL(url).protocol, "https:", id);
+  }
+  if (n.image) {
+    assert.ok(n.credit && n.imageSource, id);
+    asset(n.image);
+  }
+  if (n.thumb) asset(n.thumb);
+  if (scale) assert.ok(scale.km > 0 && Number.isFinite(scale.km), id);
+  const destinations = [deepSky(id)];
+  if (body && !n.satellite) destinations.push(explorer("planet/" + id));
+  if (body || n.satellite || n.starType) destinations.push(explorer("local/" + id));
+  if (n.system) destinations.push(explorer("system/" + id));
+  if (id === "earth") destinations.push(explorer());
+  const hit = searchAtlas(name).find((row) => destinations.includes(row.href));
+  const entry = {
+    id,
+    name,
+    kind: n.kind,
+    routes: destinations.join(" "),
+    file: sourceFileFor(n),
+    parent,
+    surroundings: children.length,
+    info: facts.length + " facts",
+    source: n.source,
+    scale: scale && scale.label + " " + Number(scale.km.toPrecision(6)) + " km",
+    loading: n.image ? "photo present" : "",
+    search: hit?.href,
+    geometry: "diagram",
+    identity: "schematic",
+    texture: "",
+    surface: "",
+  };
+  const frame = bodyFrame(id, epoch);
+  if (frame) {
+    assert.ok(
+      [frame.x, frame.y, frame.z].every((v) => Math.abs(length(v) - 1) < 1e-8),
+      id,
+    );
+    assert.ok(Math.abs(spinYaw(id, 60000)) > 0, id);
+    entry.spin = "epoch pole";
+  }
+  if (local || n.satellite || body?.letter) {
+    const orbit = moonOrbits.get(id);
+    if (n.satellite) assert.equal(orbit.parent, parent);
+    for (const t of [epoch, epoch + 86400000]) {
+      const point = orbit ? orbit.position(t) : local ? orbitalPosition(id, t) : exoplanetPosition(body, t);
+      assert.ok(length(point) > 0 && Number.isFinite(length(point)), id);
+      if (body?.letter) assert.ok(Math.abs(length(point) - body.distanceAU) < 1e-8, id);
+    }
+    entry.orbit = orbit ? "mean period" : local ? "JPL elements" : "circular";
+    entry.air = atmosphereOf(id)?.headline;
+    if (body?.letter) {
+      entry.geometry = "radius globe";
+      entry.texture = "512×256 generated";
+      entry.surface = exoplanetView(body).label;
+      entry.identity = "P1 unresolved surface";
+    } else if (!["phobos", "deimos"].includes(id)) {
+      const globe = local || id === "moon";
+      entry.geometry = globe ? "globe" : id === "mimas" ? "NASA mesh" : "ellipsoid";
+      entry.texture = texture((globe ? "textures/" : "models/") + id);
+      entry.surface = id === "earth" ? "base + tiles" : "mapped";
+      entry.identity = ["triton", "miranda"].includes(id) ? "P1 polar gaps" : "body map";
+    }
+  }
+  if (n.asteroid || ["phobos", "deimos"].includes(id)) {
+    [entry.geometry, entry.identity] = figureForRock(n);
+    entry.surface = "illustrated detail";
+  } else if (n.starType) {
+    const style = stellarStyle(n);
+    assert.ok(style.ratio > 0 && style.rgb.every(Number.isFinite), id);
+    entry.geometry = n.companion ? "pair" : style.ratio < 1 ? "oblate star" : "stellar disk";
+    entry.surface = style.color + " simulated";
+    entry.air = stellarEnvelope(n);
+    entry.spin ||= "illustrative";
+    entry.identity = "P1 shared stellar shader";
+  } else if (n.system) {
+    entry.geometry = "system map";
+    entry.identity = "compressed orbits";
+    assert.ok(children.includes(n.starId) && n.system.planets.every((p) => children.includes(p.id)), id);
+  } else if (n.remnant) {
+    for (const suffix of ["", "-preview"]) asset("assets/remnants/" + id + suffix + ".js");
+    entry.geometry = "sampled volume";
+    entry.identity = "research/remnants.md";
+  } else if (n.cluster) {
+    entry.geometry = "projected members";
+    entry.identity = ["m13", "r136"].includes(id) ? "P1 modeled depth" : "mixed distances";
+  } else if (volumeIds.has(id)) {
+    entry.geometry = redshiftFields[id] ? "redshift field" : "particle volume";
+    entry.identity = redshiftFields[id] ? "exaggerated width" : "P1 illustrative depth";
+  } else if (n.category === "black-holes") {
+    entry.geometry = "Schwarzschild";
+    entry.identity = "P1 shared disk model";
+  }
+  if (entry.geometry !== "diagram") {
+    entry.zoom = "cap " + zoomLimit(n);
+    entry.camera = poseCheck(id);
+  }
+  const { inner, outer } = figure(id);
+  if (outer) {
+    assert.ok(outer > inner && inner > 1, id);
+    entry.geometry += local ? " + rings" : " + debris";
+  }
+  return entry;
+}
+
+const columns = [
+  "id",
+  "name",
+  "kind",
+  "routes",
+  "file",
+  "search",
+  "science",
+  "geometry",
+  "texture",
+  "surface",
+  "lighting",
+  "air",
+  "spin",
+  "orbit",
+  "parent",
+  "surroundings",
+  "scale",
+  "zoom",
+  "camera",
+  "pointer",
+  "loading",
+  "info",
+  "source",
+  "identity",
+  "crossScreen",
+];
+function csv(keys, rows) {
+  function quote(value) {
+    const s = String(value ?? "");
+    return /[",\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
+  }
+  return (
+    keys.join(",") + "\n" + rows.map((row) => keys.map((k) => quote(row[k])).join(",")).join("\n") + "\n"
+  );
+}
+
+export async function buildAudit() {
+  const rows = [...objects.values()].map(inspect);
+  const samples = [];
+  const sample = (parent, key, name, note) => samples.push({ parent, key, name, note });
+  const overrides = new Map([...objects.values()].filter((n) => n.asteroid).map((n) => [n.number, n.id]));
+  for (const b of belt) {
+    const { name, number, rotation, diameter } = b;
+    const [geometry, method] = figureForRock(b);
+    const [reference, source] = rockSources(b)[0];
+    assert.ok(diameter > 0 && spectra[number].every(Number.isFinite), name);
+    assert.ok(previewSpin(b).seconds > 0, name);
+    for (const t of [epoch, epoch + 86400000]) {
+      const r = length(beltPosition(b, t));
+      assert.ok(r >= b.a * (1 - b.e) && r <= b.a * (1 + b.e), name);
+    }
+    const hours = beltFits[number]?.hours || damitCatalog[number]?.[1] || rotation;
+    const alias = overrides.get(number);
+    const routes = beltLink(number);
+    rows.push({
+      id: "belt-" + number,
+      name: number + " " + name,
+      kind: "belt",
+      parent: "sol",
+      routes,
+      search: searchAtlas(number + " " + name).find((r) => r.href === routes)?.href,
+      file: "belt-data.js",
+      geometry,
+      surface: "Gaia tint",
+      orbit: "two-body",
+      camera: poseCheck(name.toLowerCase()),
+      spin: hours + " h" + (Math.abs(Math.abs(hours / rotation) - 1) > 0.01 ? " P1 check period" : ""),
+      scale: diameter + " km",
+      info: reference,
+      source,
+      identity: [
+        method,
+        alias && "same as " + alias,
+        beltFits[number] && "P1 fitted shape",
+        damitCatalog[number]?.[3]?.length && "alternate poles",
+      ]
+        .filter(Boolean)
+        .join(" / "),
+    });
+  }
+  for (const shower of METEOR_SHOWERS) {
+    const { id, name, ra, dec, speedKmS, zhr } = shower;
+    assert.ok(ra >= 0 && ra <= 360 && Math.abs(dec) <= 90 && speedKmS > 0 && zhr > 0, id);
+    const routes = explorer("shower/" + id);
+    rows.push({
+      id: "shower-" + id,
+      name,
+      routes,
+      kind: "meteor shower",
+      file: "astronomy.js",
+      search: searchAtlas(name).find((r) => r.href === routes)?.href,
+      parent: "earth",
+      geometry: "simulated event",
+      info: shower.radiant,
+      scale: speedKmS + " km/s",
+      source: SOURCES.showers,
+      identity: "P1 shared meteor illustration",
+    });
+  }
+  for (const layer of flight) {
+    rows.push({
+      id: "flight-" + layer.id,
+      name: layer.name,
+      parent: "earth",
+      kind: "descent",
+      routes: earthDescent + "#" + layer.id,
+      file: "atmosphere-data.js",
+      geometry: layer.tag,
+      scale: layer.altitude + " km",
+      source: layer.high ? layerSources[0][1] : "assets/kolkata/credits.txt",
+      identity: layer.high ? "illustrative layers" : "P1 estimated heights",
+    });
+  }
+  sample("earth", "ionosphere", "Ionosphere", ionosphere.low + "–" + ionosphere.high + " km overlap");
+  for (const place of kolkata) {
+    rows.push({
+      id: "place-" + (place.model || "bowbazar"),
+      name: place.name,
+      kind: "surface",
+      parent: "earth",
+      routes: earthDescent + (place.model ? "?kolkata=" + place.model : "") + "#surface",
+      file: "kolkata.js",
+      geometry: place.model || "streets",
+      source: place.reference,
+      identity: place.note,
+    });
+  }
+  const endpoints = new Set();
+  for (const [code, , a, b, c, d] of figures) {
+    assert.ok([a, b, c, d].every(Number.isFinite), code);
+    endpoints.add([a, b].join("/"));
+    endpoints.add([c, d].join("/"));
+  }
+  assert.ok(borders.every((b) => b.length % 2 === 0 && b.every(Number.isFinite)));
+  for (const [code, parts] of Object.entries(Object.groupBy(labels, ([code]) => code))) {
+    const count = figures.filter(([c]) => c === code).length;
+    rows.push({
+      id: "sky-" + code,
+      name: parts.map((p) => p[1]).join(" / "),
+      kind: "constellation",
+      parent: "star-chart",
+      routes: deepSky("star-chart") + " " + deepSky("night-sky"),
+      file: "constellation-data.js",
+      geometry: count + " figure segments",
+      source: "Skymap / IAU OAE",
+      identity: count ? "overlay" : "P2 no figure strokes",
+    });
+  }
+  for (const id of Object.keys(clusters)) {
+    const { members } = await import("../dist/assets/clusters/" + id + ".js");
+    for (const [key, name, x, y, z, mag, , ra, dec, distance, depth, band] of members) {
+      assert.ok(
+        [x, y, z, mag, ra, dec].every(Number.isFinite) &&
+          ra >= 0 &&
+          ra <= 360 &&
+          Math.abs(dec) <= 90 &&
+          (!distance || distance > 0) &&
+          band &&
+          depth,
+        key,
+      );
+      sample(id, key, name, depth);
+    }
+  }
+  for (const id of Object.keys(redshiftFields)) {
+    for (const { name, ra, dec, x, y, z, depth } of redshiftPositions(id)) {
+      assert.ok(
+        [ra, dec, x, y, z, depth].every(Number.isFinite) &&
+          ra >= 0 &&
+          ra <= 360 &&
+          Math.abs(dec) <= 90 &&
+          z > 0,
+        name,
+      );
+      sample(id, name, "", "z=" + z);
+    }
+  }
+  for (const id of galaxyIds) {
+    const { features, focus } = galaxyGuide(id);
+    features.forEach(([name, copy], i) => {
+      assert.ok(copy && focus[i].every((v) => v >= 0 && v <= 1), name);
+      sample(id, "focus-" + i, name, "image guide");
+    });
+  }
+  // These short lists are private to UI modules. Read names only, no DOM/eval.
+  for (const [parent, file, pattern] of [
+    ["night-sky", "night-controls.js", /^  \["([^"]+)", [-\d]/gm],
+    ["sun", "solar-layers.js", /^    "([^"]+)",\n    "[^"]+",\n    "[^"]+",/gm],
+  ]) {
+    const matches = [...readFileSync(asset(file), "utf8").matchAll(pattern)];
+    assert.ok(matches.length, file);
+    matches.forEach((m, i) => sample(parent, file + "-" + i, m[1], "preset"));
+  }
+  const direct = new Set(
+    [
+      ...chapters.flatMap((c) => c.entries),
+      ...scaleStops.flatMap((s) => s[1]),
+      ...collections.flatMap((c) => c[2]),
+    ].map((item) => item.href),
+  );
+  for (const row of rows) {
+    for (const href of row.routes.split(" ")) direct.add(href);
+    for (const field of ["science", "lighting", "zoom", "camera", "pointer", "loading", "crossScreen"])
+      row[field] ||= "?";
+  }
+  for (const id of ["systems", "phenomena"]) direct.add(explorer(id));
+  direct.add("./");
+  direct.add("./assets/textures/credits.html");
+  direct.add(earthDescent + "?from=globe#exosphere");
+  direct.add("./contents.html");
+  direct.add("./contents.html#collections");
+  assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
+  assert.equal(new Set(samples.map((s) => s.parent + "/" + s.key)).size, samples.length);
+  return {
+    rows,
+    samples,
+    endpoints: endpoints.size,
+    files: {
+      "register.csv": csv(columns, rows),
+      "samples.csv": csv(["parent", "key", "name", "note"], samples),
+      "routes.txt": [...direct].sort().join("\n") + "\n",
+    },
+  };
+}
+if (import.meta.main) {
+  const audit = await buildAudit();
+  for (const [name, content] of Object.entries(audit.files)) writeFileSync(new URL(name, directory), content);
+  console.log(
+    audit.rows.length,
+    "rows,",
+    audit.samples.length,
+    "subentries,",
+    audit.endpoints,
+    "figure endpoints",
+  );
+}
