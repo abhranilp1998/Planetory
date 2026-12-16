@@ -16,10 +16,11 @@ const knownSpacecraft = new Map([
 ]);
 
 // The atlas allows a 15-minute reception delay for a one-minute product.
+export const MAX_OBSERVATION_AGE = 15 * MINUTE;
 export function observationStatus(observation, now = Date.now()) {
   if (observation?.status === "archived") return "archived";
   const age = now - Date.parse(observation?.measuredAt);
-  return age >= -MINUTE && age <= 15 * MINUTE ? "recent" : "delayed";
+  return age >= -MINUTE && age <= MAX_OBSERVATION_AGE ? "recent" : "delayed";
 }
 
 export function parseSolarWind(records, now = Date.now()) {
@@ -70,6 +71,7 @@ export function parseSolarWind(records, now = Date.now()) {
 export async function fetchSolarWind({ signal } = {}) {
   const response = await fetch(SOLAR_WIND_FEED, {
     signal,
+    cache: "no-store",
     credentials: "omit",
     referrerPolicy: "no-referrer",
   });

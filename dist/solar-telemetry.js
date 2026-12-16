@@ -1,6 +1,7 @@
 import {
   fetchSolarWind,
   observationStatus,
+  MAX_OBSERVATION_AGE,
   ARCHIVED_SOLAR_WIND,
   SOLAR_WIND_FEED,
   SOLAR_WIND_SOURCE,
@@ -23,7 +24,9 @@ function cachedObservation() {
     const v = JSON.parse(localStorage.getItem(cacheKey));
     if (
       v &&
+      v.status !== "archived" &&
       Number.isFinite(Date.parse(v.measuredAt)) &&
+      Date.parse(v.measuredAt) <= Date.now() + 60000 &&
       Number.isFinite(v.speedKms) &&
       v.speedKms > 0 &&
       Array.isArray(v.history) &&
@@ -62,12 +65,29 @@ export class SolarTelemetry {
   }
   stop() {
     clearTimeout(this.timer);
+    clearTimeout(this.expiry);
     this.controller?.abort();
     this.controller = null;
+  }
+  // A suspended tab can resume after the sample has aged out. The badge
+  // must also expire while a replacement request is still in flight.
+  checkAge() {
+    clearTimeout(this.expiry);
+    if (this.state !== "Live") return;
+    const now = Date.now();
+    if (observationStatus(this.obs, now) === "recent") {
+      const remaining = Date.parse(this.obs.measuredAt) + MAX_OBSERVATION_AGE - now;
+      this.expiry = setTimeout(() => this.checkAge(), remaining + 1);
+    } else {
+      this.state = "Delayed";
+      this.paint();
+      this.updatePanel();
+    }
   }
   start(force = false) {
     clearTimeout(this.timer);
     if (document.hidden || !this.awake || this.controller) return;
+    this.checkAge();
     const wait = Math.max(0, this.lastCheck + 60000 - Date.now());
     if (wait && !force) {
       this.timer = setTimeout(() => this.start(), wait);
@@ -83,6 +103,11 @@ export class SolarTelemetry {
     try {
       const v = await fetchSolarWind({ signal: controller.signal });
       if (this.controller !== controller) return;
+      if (this.obs && this.obs.status !== "archived" &&
+          Date.parse(this.obs.measuredAt) > Date.parse(v.measuredAt)) {
+        this.state = "Cached";
+        return;
+      }
       this.obs = v;
       this.state = observationStatus(v) === "recent" ? "Live" : "Delayed";
       try {
@@ -160,9 +185,9 @@ export class SolarTelemetry {
         ["Last request", this.lastCheck ? utc(this.lastCheck) : "—"],
       ],
       note: {
-        Live: "A quality-checked observation received within the last 15 minutes.",
+        Live: "A quality-checked observation measured within the last 15 minutes.",
         Delayed:
-          "The latest valid observation returned by NOAA is more than 15 minutes old.",
+          "The last valid NOAA measurement falls outside the 15-minute live window.",
         Cached:
           "The last successful observation is shown while a newer reading is unavailable.",
         Archive:

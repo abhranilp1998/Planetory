@@ -16,6 +16,7 @@ import {
   defaultPeer,
   comparisonRows,
   comparisonText,
+  orbitCaveat,
   orbitReading,
 } from "./object-details.js";
 
@@ -382,6 +383,8 @@ export class ObjectInfo {
     if (n.body?.letter)
       this.content.append(makeTransit(n.body, byId(n.parent).system));
     if (n.body && !n.satellite) this.sunlight(n);
+    const caveat = orbitCaveat(n);
+    if (caveat) this.content.append(node("p", "oi-caption", caveat));
     if (n.system) {
       const lineup = node("div", "oi-lineup");
       lineup.append(

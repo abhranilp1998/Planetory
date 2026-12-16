@@ -109,10 +109,65 @@ export const moreSystems = measurements.map(
   },
 );
 
+// Some HYG spectral fields describe a companion or a composite spectrum.
+// Retain the catalog's astrometry and photometry. Identify the subject of
+// each single-disk illustration separately, keyed by Hipparcos number.
+const bsc = (hr) => [
+  "Yale Bright Star Catalog · HR " + hr,
+  "https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/bsc5p.html",
+];
+const doubleStars = [
+  "The Evening Sky Map · Telescopic doubles",
+  "https://nightsky.jpl.nasa.gov/media/documents/attachments/tesmn16031.pdf#page=2",
+];
+const giantProfiles = {
+  24608: {
+    kind: "Pair of giants",
+    spectrum: "G8 III + G0 III",
+    intro: "Capella’s two bright giants circle each other in about 104 days. The illustration shows the cooler giant alone. The chart combines their light.",
+    reference: [
+      "Torres et al. · Capella’s binary orbit",
+      "https://doi.org/10.1088/0004-637X/700/2/1349",
+    ],
+  },
+  54061: {
+    kind: "K giant",
+    spectrum: "K0 IIIa",
+    intro: "Dubhe marks a corner of the Big Dipper’s bowl. Trace a line from Merak through Dubhe and continue toward Polaris. The disk illustrates the bright giant in the system.",
+    reference: bsc(4301),
+    guide: ["NASA · Pointer stars", "https://nightsky.jpl.nasa.gov/news/236/"],
+  },
+  9640: {
+    kind: "Bright giant",
+    spectrum: "K3− IIb",
+    intro: "Almach’s warm hue comes from the bright giant Gamma¹ Andromedae. This view isolates that star from its bluer neighbor Gamma² Andromedae.",
+    reference: bsc(603),
+    guide: doubleStars,
+  },
+  72105: {
+    kind: "K giant",
+    spectrum: "K0− II–III",
+    intro: "The orange point of light called Izar in Boötes includes a cooler giant and a hotter companion. The illustration shows the giant alone.",
+    reference: bsc(5506),
+    guide: doubleStars,
+  },
+  39429: {
+    kind: "O supergiant",
+    spectrum: "O4 I(n)fp",
+    intro: "Changes in the brightness of Naos, also called Zeta Puppis, trace the link between its hot surface and its powerful stellar wind.",
+    reference: [
+      "Ramiaramanantsoa et al. · Zeta Puppis",
+      "https://doi.org/10.1093/mnras/stx2671",
+    ],
+  },
+};
+
 // Preserve the detailed profiles for seven stars already in the atlas.
 export const chartStars = starData.map(
-  ([name, hip, con, spectrum, ly, mag, ci, ra, dec]) => {
+  ([name, hip, con, catalogSpectrum, ly, mag, ci, ra, dec]) => {
     const id = name.toLowerCase().replaceAll(" ", "-");
+    const profile = giantProfiles[hip];
+    const spectrum = profile?.spectrum ?? catalogSpectrum;
     const color =
       ci < -0.15
         ? "#a8c8ff"
@@ -127,11 +182,12 @@ export const chartStars = starData.map(
                 : ci < 1.5
                   ? "#ffbf8b"
                   : "#ffa679";
-    const type = /I[ab]|III|II(?!I)/.test(spectrum) ? "giant" : "star";
+    const type = profile || /I[ab]|II/.test(spectrum) ? "giant" : "star";
     return {
       id,
       name,
-      kind: spectrum + " star",
+      kind: profile?.kind ?? spectrum + " star",
+      profileIntro: profile?.intro,
       starType: type,
       color,
       hip,
@@ -164,6 +220,8 @@ export const chartStars = starData.map(
       source: "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + hip,
       sourceLabel: "SIMBAD · HIP " + hip,
       additionalSources: [
+        ...(profile ? [profile.reference] : []),
+        ...(profile?.guide ? [profile.guide] : []),
         [
           "HYG v4.0 · David Nash",
           "https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT",

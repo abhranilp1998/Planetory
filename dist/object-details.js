@@ -241,8 +241,26 @@ export function factsFor(n) {
   }
   return rows;
 }
+// NASA's composite table can combine different stellar and orbital fits.
+// See research/audit/science.md for the mass consistency check.
+export function orbitCaveat(n) {
+  const host = n.body?.letter ? n.parent : n.system ? n.id : null;
+  if (!host || host === "sol") return "";
+  const mixed = ["kepler-186", "kepler-32", "kepler-90"].includes(host);
+  const provenance = mixed
+    ? "The catalog combines different studies. The periods and orbit sizes here imply different masses for the same star."
+    : "The catalog may combine measurements from different studies.";
+  return provenance + (n.body
+    ? " Light time and starlight estimates use the listed semimajor axis."
+    : " Circular orbits illustrate the timing. Transit times are approximate.");
+}
 export function referencesFor(n) {
   const refs = [[n.sourceLabel, n.source], ...(n.additionalSources || [])];
+  if (orbitCaveat(n))
+    refs.push([
+      "NASA Exoplanet Archive · Combining measurements",
+      "https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html",
+    ]);
   if (physical[n.id])
     refs.push(
       ["NASA · Planetary fact sheet", SOURCES.facts],
@@ -300,6 +318,8 @@ export function referencesFor(n) {
 export function notesFor(n) {
   const method = smallNote(n) || volumeNote(n);
   const notes = [...(method ? [method] : []), n.evidence + "."];
+  const caveat = orbitCaveat(n);
+  if (caveat) notes.push(caveat);
   if (physical[n.id]) {
     notes.push(
       "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
@@ -319,7 +339,7 @@ export function notesFor(n) {
     notes.push(
       "" +
         exoplanetView(n.body).note +
-        " Diameter uses the catalog radius in Earth units. Light time uses the orbital semimajor axis. The transit model compares the area of the planet with that of the star, assuming a central crossing and uniform stellar brightness.",
+        " Diameter uses the catalog radius in Earth units. The transit model compares the area of the planet with that of the star, assuming a central crossing and uniform stellar brightness.",
     );
   if (n.system)
     notes.push(

@@ -31,13 +31,13 @@ These captures use simulated viewports. No screen reader or physical phone was e
 
 ## Priorities and progress
 
-Each record gives observed behavior and cause, required behavior and repair, then implementation, verification and residual risk. See the object tables for evidence at catalog granularity.
+Each record gives observed behavior and cause, required behavior and repair, then implementation, verification and residual risk. See the [object inventory](inventory.md) for evidence at catalog granularity.
 
 | ID | Priority and surface | Evidence and cause | Required change | State and limits |
 |---|---|---|---|---|
-| SCI-01 | P1 exoplanets | Kepler-32 c period and axis imply about 1.27 solar masses versus 0.58 adopted. Archive composites combine solutions | Disclose mixed inputs and limits on derived estimates, retain the measurements | Open. Not a dynamical fit |
-| SCI-02 | P0 stars | HIP 24608 uses HYG M1 companion/composite text for the modeled Capella primary | Check suspect fields against spectroscopy and separate system and component | Open. Remaining stars require individual literature checks |
-| OBS-01 | P1 solar wind | Live state changes only after fetch. Resuming a hidden tab can display old data as current | Reclassify before network response | Open. Remote feed availability varies |
+| SCI-01 | P1 exoplanets | Kepler-32 c period and axis imply about 1.27 solar masses versus 0.58 adopted. Archive composites combine solutions | Disclose mixed inputs and limits on derived estimates, retain the measurements | [Disclosed and tested](science.md). No dynamical refit |
+| SCI-02 | P0 stars | HIP 24608 uses HYG M1 companion/composite text for the modeled Capella primary | Check suspect fields against spectroscopy and separate system and component | Five [profiles corrected](science.md), Info and Sources sampled. Remaining stars require individual literature checks |
+| OBS-01 | P1 solar wind | Live state changes only after fetch. Resuming a hidden tab can display old data as current | Reclassify before network response | Expiry and cache regression tested. Remote feed availability varies |
 | GPU-01 | P0 Earth and descent | 3072-wide imagery exceeds a 2048 texture limit. Successful JS return does not establish upload | Respect reported maximum and handle failures | Open. Need constrained context test |
 | GPU-02 | P1 Deep Sky | Earth detail eviction depends on subsequent planet draws | Release the atlas on leaving globe views | Open. Resource delete calls cannot prove physical RAM reclamation |
 | CAM-01 | P1 Explorer | Jupiter at 01:00 UTC, 16 Dec, 1300 × 800. Europa overlap selected Callisto. Catalog paint order and nearest-center picks disagree with depth | Match visible foreground to pick, hover and zoom | Open. Test overlap and reverse camera |

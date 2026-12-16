@@ -213,6 +213,7 @@ export const fieldIds = fields.map((f) => f.id);
 // The edit link should open the source record, including for objects
 // that are assembled into the map from several different catalogs.
 export function sourceFileFor(record) {
+  if (record.profileIntro) return "discoveries.js";
   if (record.cluster) return "cluster-catalog.js";
   if (record.asteroid || (record.satellite && record.id !== "moon"))
     return "small-bodies.js";
@@ -689,7 +690,7 @@ add({
 });
 for (const id of starIds) {
   const star = at(id);
-  star.description = starIntro(star);
+  star.description = star.profileIntro ?? starIntro(star);
   star.additionalSources = [
     ...(star.additionalSources || []),
     ...stellarReferences(star),
