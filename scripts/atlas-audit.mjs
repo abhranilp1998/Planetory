@@ -20,6 +20,7 @@ import { stellarStyle } from "../dist/stellar-disc.js";
 import { atmosphereOf, stellarEnvelope } from "../dist/atmospheres.js";
 import { measurements, papers } from "../dist/planet-studies.js";
 import { exoplanetView } from "../dist/materials.js";
+import { lensProfiles } from "../dist/volume-lensing.js";
 import { volumeIds } from "../dist/volume-models.js";
 import { tracedDisks } from "../dist/galaxy-morphology.js";
 import { galaxyGuide } from "../dist/galaxy-guide.js";
@@ -233,8 +234,18 @@ function inspect(n) {
       entry.identity = model + " / illustrative depth";
     }
   } else if (n.category === "black-holes") {
-    entry.geometry = "Schwarzschild";
-    entry.identity = "P1 shared disk model";
+    const profile = lensProfiles[id];
+    const facts = new Map(n.facts);
+    assert.ok(profile && n.ringError > 0 && facts.get("Ring diameter").includes("±"), id);
+    assert.ok(facts.get("Model axis at reset").startsWith(profile.tilt + "°"), id);
+    entry.science = "EHT April 2017 / " + facts.get("Ring diameter");
+    entry.geometry = "Schwarzschild / thin disk";
+    entry.texture = "simulated emissivity";
+    entry.surface = "no solid surface";
+    entry.lighting = "Doppler approximation";
+    entry.spin = "non-spinning metric / gas motion illustrative";
+    entry.identity = "BH-01 / " + profile.tilt + "° display tilt / " +
+      (id === "sgr-a" ? "rapid patchy flow" : "slower southern arc");
   }
   if (entry.geometry !== "diagram") {
     entry.zoom = "cap " + zoomLimit(n);

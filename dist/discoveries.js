@@ -323,12 +323,13 @@ export const blackHoles = [
     name: "Sagittarius A*",
     parent: "galactic-center",
     mass: 4,
-    size: 52,
+    size: 51.8,
+    ringError: 2.3,
     host: "Milky Way",
     distance: "≈27,000 light-years",
     year: 2022,
     description:
-      "At the center of the Milky Way, glowing plasma surrounds a dark shadow. The gas changes in minutes, so the EHT combined many reconstructions.",
+      "Gas around our galaxy’s black hole changes in minutes. The EHT averaged many reconstructions to reveal a thick, uneven ring.",
     imageSource: "https://www.eso.org/public/images/eso2208-eht-mwa/",
     source: "https://www.eso.org/public/news/eso2208-eht-mw/",
   },
@@ -338,11 +339,12 @@ export const blackHoles = [
     parent: "m87",
     mass: 6500,
     size: 42,
+    ringError: 3,
     host: "Messier 87",
     distance: "≈55 million light-years",
     year: 2019,
     description:
-      "The first black hole imaged by the EHT powers a jet in the Virgo Cluster. Its shadow looks nearly as large as our own galaxy’s from Earth.",
+      "In the 2017 EHT image, the ring glows more brightly to the south. A year later the brightest patch had shifted by about 30°.",
     imageSource: "https://www.eso.org/public/images/eso1907a/",
     source: "https://www.eso.org/public/news/eso1907/",
   },
@@ -353,20 +355,24 @@ export const blackHoles = [
   children: [],
   image: "./assets/deep-sky/" + n.id + ".jpg",
   thumb: "./assets/deep-sky/" + n.id + ".jpg",
-  medium: "EHT · radio observation",
+  medium: "EHT · April 2017 radio reconstruction",
   credit: "EHT Collaboration",
   sourceLabel: "ESO · Event Horizon Telescope",
   evidence:
-    "Full image shows a radio reconstruction from April 2017 at 1.3 mm. Orange encodes brightness. In the model, the approaching gas brightens through Doppler beaming. Gravitational lensing brings the far side into view above and below the disk",
+    "Full image shows the EHT reconstruction from April 2017 at 1.3 mm. Orange represents radio brightness. The model illustrates light bending and Doppler brightening around a non-spinning mass. " +
+    (n.id === "sgr-a"
+      ? "The real flow varies within an hour. Individual bright knots and their motion in this animation are speculative"
+      : "Gas near M87* can take days to weeks to orbit. The slower animation compresses that time. The starting tilt assumes alignment with the jet"),
   facts: [
     ["Distance from Earth", n.distance],
     ["Mass", n.mass === 4 ? "≈4 million Suns" : "≈6.5 billion Suns"],
     ["Host galaxy", n.host],
-    ["Ring diameter", "≈" + n.size + " microarcseconds"],
+    ["Ring diameter", n.size + " ± " + n.ringError + " microarcseconds"],
     ["Observed", "April 2017"],
     ["Image released", String(n.year)],
     ["Wavelength", "1.3 mm"],
     ["For a non-spinning hole", "Shadow diameter ≈2.60 horizon diameters"],
+    ["Model axis at reset", (n.id === "sgr-a" ? "49°" : "17°") + " from the line of sight"],
     ["Disk angle control", "Illustrative view ≈6° above the disk"],
   ],
   additionalSources: [
@@ -376,6 +382,17 @@ export const blackHoles = [
         ? "https://arxiv.org/abs/2311.08680"
         : "https://arxiv.org/abs/1906.11238",
     ],
+    ...(n.id === "m87-star" ? [
+      [
+        "EHT · Changes between 2017 and 2018",
+        "https://eventhorizontelescope.org/M87-one-year-later-proof-of-a-persistent-black-hole-shadow",
+      ],
+      [
+        "Walker et al. · Jet inclination",
+        "https://www.aoc.nrao.edu/~cwalker/M87/Walker_etal_2018_M87_ApJ_855_128.pdf",
+      ],
+      ["ESO · Comparing orbital times", "https://www.eso.org/public/news/eso2208-eht-mw/"],
+    ] : []),
     [
       "Image license · CC BY 4.0",
       "https://creativecommons.org/licenses/by/4.0/",

@@ -2,11 +2,12 @@
 // fields in the two real sources are not reconstructed by this model.
 // https://science.nasa.gov/universe/black-holes/anatomy/
 // https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/
-// M87 jet viewing angle https://www.eso.org/public/archives/releases/sciencepapers/eso2305/eso2305a.pdf
+// Jet inclination only. https://www.aoc.nrao.edu/~cwalker/M87/Walker_etal_2018_M87_ApJ_855_128.pdf
 const { PI, sin, cos, atan2, sqrt, max, min, abs } = Math;
 const tau = PI * 2,
   steps = 384,
-  samples = 2048,
+  // One row at zero impact plus 2,047 samples fit a 2,048 texture limit.
+  samples = 2047,
   limit = 12;
 const arcSteps = steps * 2 + 1;
 let paths;
@@ -51,31 +52,64 @@ export function inverseRadius(impact, angle) {
   );
 }
 
+// Display parameters, not estimated spins or orbital periods. The jet
+// suggests a low viewing angle for M87*. Both disks are schematic. Use
+// different time compression for the two masses so both flows can be seen.
+// https://arxiv.org/abs/1906.11238 and https://arxiv.org/abs/2311.08680
+export const lensProfiles = {
+  "m87-star": {
+    roll: 1.31, tilt: 17, inner: 1.59, beaming: 0.99, seconds: 46,
+    tones: [0.41, 1.81, 6.84],
+  },
+  "sgr-a": {
+    roll: -0.24, tilt: 49, inner: 1.52, beaming: 0.29, seconds: 10,
+    tones: [0.28, 1.04, 3.67],
+  },
+};
+
+// A deterministic, continuous noise field. Sample on a circle so the
+// 0/360 degree texture seam stays closed at every spatial frequency.
+function noise(x, y) {
+  function value(i, j) {
+    let h = Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca77);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    return (h ^ (h >>> 15)) / 2147483648;
+  }
+  const i = Math.floor(x), j = Math.floor(y);
+  const dx = x - i, dy = y - j;
+  const u = dx * dx * (3 - 2 * dx), v = dy * dy * (3 - 2 * dy);
+  return (
+    (value(i, j) * (1 - u) + value(i + 1, j) * u) * (1 - v) +
+    (value(i, j + 1) * (1 - u) + value(i + 1, j + 1) * u) * v
+  );
+}
 const patterns = new Map();
 export function gasPattern(m87) {
   if (patterns.has(m87)) return patterns.get(m87);
-  // Logarithmic shear and correlated turbulence in the disk's own plane.
   const values = new Float32Array(512 * 256);
   for (let j = 0; j < 256; j++) {
-    const s = j / 256;
+    const s = j / 255;
+    const shear = Math.log1p(5 * s) * (m87 ? 4.1 : 1.35);
+    const r = 1.85 + 5 * s;
+    // A compact, relatively steady crescent for M87*. Sgr A* has broader
+    // patches at multiple radii. No knot is an identified physical feature.
+    // Taper the inner edge of the illustrated flow. Some emission is
+    // inside the last stable orbit, representing plunging plasma.
+    const rise = min(1, j / (m87 ? 8 : 14));
+    const envelope = (1 - s) ** (m87 ? 7.4 : 4.9) * rise * rise * (3 - 2 * rise);
     for (let i = 0; i < 512; i++) {
       const a = (i * tau) / 512;
-      const w =
-        s * (m87 ? 44 : 31) +
-        1.6 * sin(3 * a - 10 * s) +
-        0.55 * cos(8 * a + 9 * s);
-      const spiral = a + 0.123 * w + 0.45 * sin(w * 0.7 - 3 * a);
-      const gas =
-        sin(w + spiral) +
-        0.69 * cos(w * 2.37 - spiral * 4) +
-        0.37 * sin(w * 5 + spiral * 11) +
-        0.23 * cos(w * 10 + 17 * spiral);
-      const eddies = m87
-        ? 0.28 * cos(2 * a + 8 * s)
-        : 0.52 * sin(3 * a - 8 * s) + 0.21 * cos(7 * a + 17 * s);
-      const body = max(0.04, 0.9 + 0.31 * gas + eddies);
-      const envelope = (1 - s) ** (m87 ? 3.6 : 3.2) * min(1, 0.022 * j + 0.53);
-      values[j * 512 + i] = body ** 2 * envelope;
+      const swirl = noise(1.8 * cos(a), 1.8 * sin(a) + 6 * s);
+      const q = a + shear + (m87 ? 0.10 : 0.21) * swirl;
+      const x = r * cos(q), y = r * sin(q);
+      const eddies = noise(x, y);
+      const cloud = noise(x * 2.7, y * 2.7);
+      const wisps = noise(x * 6 + cloud, y * 6) + 0.52 * noise(x * 13, y * 13);
+      const arc = sin(102 * s + 2 * a + 2.2 * eddies + cloud);
+      const body = m87
+        ? 0.95 + 0.43 * eddies + 0.32 * cloud + 0.28 * wisps + 0.14 * arc
+        : 0.91 + 0.64 * eddies + 0.51 * cloud + 0.41 * wisps + 0.17 * swirl;
+      values[j * 512 + i] = max(0.07, body) ** 2 * envelope;
     }
   }
   patterns.set(m87, values);
@@ -94,27 +128,25 @@ export function orientation(m, roll, inc) {
     c = cos(inc),
     d = sin(inc);
   const normal = rotate(-b * d, a * d, c);
+  // east × north must equal the normal even for a tilted disk.
   const east = rotate(a, b, 0),
-    north = rotate(-c * b, c * a, d);
+    north = rotate(-c * b, c * a, -d);
   return { normal, east, north };
 }
 function lensGeometry(id, m, n, cache, area) {
   const { height = n, u = -1, v = 1, du = 2, dv = 2 } = area;
   const pixels = n * height;
-  const m87 = id === "m87-star",
-    pitch = ((m87 ? 17 : 49) * PI) / 180;
+  const { roll, tilt, inner, beaming } = lensProfiles[id];
   const {
     normal: [nx, ny, nz],
     east,
     north,
-  } = orientation(m, m87 ? 1.31 : -0.24, pitch);
-  const close = m87 ? 2.92 : 2.68;
+  } = orientation(m, roll, tilt * PI / 180);
   const angleWidth = (11 * du) / n;
   // Cache the two intersections and beaming factors for one camera angle.
   // Swirling emissivity then animates without re-integrating or re-projecting.
   const map = cache.map || (cache.map = new Float32Array(pixels * 6));
   map.fill(0);
-  cache.ring.fill(0);
   cache.shadow.fill(0);
   const direction = nz < 0 ? -1 : 1;
   const opening = max(abs(nz), 0.0025);
@@ -134,40 +166,39 @@ function lensGeometry(id, m, n, cache, area) {
         vy = py / impact;
       const lateral = direction * (vx * nx + vy * ny);
       const a = atan2(opening, -lateral);
-      const norm = 1 / sqrt(opening * opening + lateral * lateral);
       const ex = (vx * east[0] + vy * east[1]) * opening - lateral * east[2],
         ey = (vx * north[0] + vy * north[1]) * opening - lateral * north[2];
       const angle = (atan2(ey, ex) * 512) / tau;
-      const approach = (nx * vy - ny * vx) * opening * norm;
+      // The signed projected impact is constant along a ray, including
+      // its far-side crossing. Use a bounded Doppler approximation.
+      const approach = (nx * py - ny * px) * beaming;
       for (let k = 0; k < 2; k++) {
         const u = inverseRadius(impact, a + k * PI);
-        if (u <= 1 / 10.4 || u >= 1 / close) continue;
+        if (u <= 1 / 10.4 || u >= 1 / inner) continue;
         const r = 1 / u;
         const offset = index + k * 3;
-        const row = ((r - close) * 255) / (10.4 - close);
-        const boost = 1 / (1 - approach * sqrt(u * 0.84) * (k ? -1 : 1));
+        const row = ((r - inner) * 255) / (10.4 - inner);
+        const boost = 1 / (1 - min(0.62, approach * u * sqrt(u / 2)));
         map[offset] = angle + 256 * k;
         map[offset + 1] = row;
         // The same ray changes between first and second crossings when the
         // sightline passes through the disk. Blend their weights at the edge-on view.
-        map[offset + 2] = (2.085 + (k ? -1 : 1) * 0.745 * side) * boost ** 4;
+        map[offset + 2] = (1.62 + (k ? -1 : 1) * 0.48 * side) * boost ** 4;
       }
       const edge = impact - 2.598076211;
-      const ring = 0.032 / (0.004 + edge * edge * 23);
-      const halo = 0.017 / (0.21 + edge * edge);
-      // The critical curve is circular in a Schwarzschild spacetime.
-      cache.ring[index / 6] = ring + halo;
+      // Captured background rays are dark. Only foreground gas can
+      // brighten them. No luminous overlay is painted on the shadow.
       cache.shadow[index / 6] = min(1, max(0, 0.5 - edge / angleWidth));
     }
   }
 }
 function texture(gas, x, row) {
-  const i = (row | 0) * 512;
+  const i = min(254, row | 0) * 512;
   const phase = (x | 0) & 511,
     dx = x - (x | 0);
   const left = i + phase,
     right = i + ((phase + 1) & 511),
-    dy = row - (row | 0);
+    dy = row - i / 512;
   return (
     (gas[left] * (1 - dx) + gas[right] * dx) * (1 - dy) +
     (gas[left + 512] * (1 - dx) + gas[right + 512] * dx) * dy
@@ -181,8 +212,8 @@ function light(map, index, gas, a, b, w) {
   const rate = 1 / (1 + row * 0.013);
   return (
     weight *
-    (texture(gas, angle + a * rate, row) * w +
-      texture(gas, angle + b * rate, row) * (1 - w))
+    (texture(gas, angle - a * rate, row) * w +
+      texture(gas, angle - b * rate, row) * (1 - w))
   );
 }
 export function lensPixels(id, m, n, out, clock = 0, cache = {}, area = {}) {
@@ -193,7 +224,6 @@ export function lensPixels(id, m, n, out, clock = 0, cache = {}, area = {}) {
     cache.id = id;
     cache.gas = gasPattern(m87);
     cache.map = null;
-    cache.ring = new Float32Array(pixels);
     cache.shadow = new Float32Array(pixels);
     cache.key = null;
   }
@@ -202,9 +232,10 @@ export function lensPixels(id, m, n, out, clock = 0, cache = {}, area = {}) {
     lensGeometry(id, m, n, cache, area);
     cache.key = key;
   }
-  const { map, gas, ring, shadow } = cache;
+  const { map, gas, shadow } = cache;
+  const { seconds, tones } = lensProfiles[id];
   // Two overlapping flow cycles bound the shear at large elapsed times.
-  const phase = (clock * (m87 ? 32 : 57)) % 512;
+  const phase = ((clock / seconds) % 1) * 512;
   const a = phase - 256,
     b = ((phase + 256) % 512) - 256,
     w = 0.5 - 0.5 * cos((phase * tau) / 512);
@@ -213,11 +244,10 @@ export function lensPixels(id, m, n, out, clock = 0, cache = {}, area = {}) {
       p = i * 4;
     const flux =
       light(map, dot, gas, a, b, w) +
-      light(map, dot + 3, gas, a, b, w) +
-      ring[i];
-    const red = flux / (0.29 + flux),
-      green = flux / ((m87 ? 1.25 : 1.02) + flux),
-      blue = flux / ((m87 ? 4.97 : 2.94) + flux);
+      light(map, dot + 3, gas, a, b, w);
+    const red = flux / (tones[0] + flux),
+      green = flux / (tones[1] + flux),
+      blue = flux / (tones[2] + flux);
     const alpha = max(red, shadow[i]);
     const power = 255 / (alpha + 0.00001);
     out[p] = power * red;

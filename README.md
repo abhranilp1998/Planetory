@@ -134,7 +134,7 @@ Choose **Earth surface** from Contents or Quick jump, then **Explore surface**. 
 
 Open [Supernovae](https://abhranilp1998.github.io/Planetory/cosmos.html#supernovae) in Telescope or Contents. Rotate the NASA-derived volumes of Cassiopeia A, the Crab, Tycho and SN 1987A, or explore the illustrated Veil filaments. **Explosion** plays five time-compressed stages from the progenitor to the remnant. Drag the timeline to pause, rotate and inspect any stage. Reduced motion starts paused. **Full image** opens a separate telescope observation. See the [model notes and publication procedure](research/remnants.md) for provenance, sampling and limitations.
 
-[Sagittarius A* and M87*](https://abhranilp1998.github.io/Planetory/cosmos.html#black-holes) use the same Schwarzschild light paths in WebGL and software. The accretion disks are illustrations. Choose **Disk angle** to see how the far side of a disk bends into view. The EHT reconstructions are available through **Full image** or the optional close-up shortcut.
+[Sagittarius A* and M87*](https://abhranilp1998.github.io/Planetory/cosmos.html#black-holes) use the same Schwarzschild light paths in WebGL and software. The [illustrated accretion disks](research/audit/black-holes.md) show a faster, uneven flow around Sagittarius A* and a steadier southern arc around M87*. Playback speeds and viewing angles are illustrative. **Sources** gives the measured ring diameters and their uncertainties. Choose **Disk angle** to see how the far side of a disk bends into view. The EHT reconstructions are available through **Full image** or the optional close-up shortcut.
 
 ## Audit and regression evidence
 

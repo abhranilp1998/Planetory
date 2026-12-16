@@ -34,8 +34,10 @@ export function volumeNote(node) {
     return "NASA geometry sampled in three dimensions. Colors and brightness are modeled and change with the projected density";
   if (node.id === "veil")
     return "Illustrated depth in one patch of the Cygnus Loop. Full image shows the Hubble observation";
-  if (hole(node.id))
-    return "Schwarzschild light bending · illustrative gas, color and speed";
+  if (node.id === "sgr-a")
+    return "This Schwarzschild model uses a tilted, patchy disk. Its tilt, colors and rapid changes are illustrative. The EHT image averages many reconstructions.";
+  if (node.id === "m87-star")
+    return "The bright southern arc recalls the 2017 EHT image. The Schwarzschild model illustrates a slower flow. It omits the jet and does not measure the spin.";
   if (redshiftCount(node.id))
     return (
       redshiftCount(node.id) +
