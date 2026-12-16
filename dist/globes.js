@@ -315,7 +315,8 @@ export class Globes {
     this.detailActive = false;
     this.earthView = null;
   }
-  start(w, h, ratio) {
+  start(w, h, ratio, moving = false) {
+    this.moving = moving;
     // Discard offscreen image data after leaving the close view.
     if (this.detail && performance.now() - this.detailTime > 5000)
       this.releaseDetail();
@@ -455,6 +456,8 @@ export class Globes {
           slopes,
           relief,
         ],
+        false,
+        this.moving,
       );
       return "ready";
     }

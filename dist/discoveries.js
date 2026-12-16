@@ -1,7 +1,7 @@
 import { hipparcos } from "./hipparcos-flags.js";
 import { skyPairs, radiusPairs } from "./stellar-companions.js";
 import measurements from "./measured-systems.js";
-import starData from "./bright-stars.js";
+import { alphaCentauriSource, chartDirections } from "./chart-directions.js";
 
 const descriptions = {
   "TOI-700":
@@ -234,7 +234,7 @@ function chartTint(index) {
 }
 
 // Preserve the detailed profiles for seven stars already in the atlas.
-export const chartStars = starData.map(
+export const chartStars = chartDirections.map(
   ([name, hip, con, catalogSpectrum, ly, mag, ci, ra, dec]) => {
     const id = name.toLowerCase().replaceAll(" ", "-");
     const profile = giantProfiles[hip];
@@ -306,6 +306,7 @@ export const chartStars = starData.map(
         ...(flag ? [["ESA · Hipparcos solution types and quality",
           "https://hipparcos-tools.cosmos.esa.int/pstex/sect2_01.pdf#page=24"]] : []),
         ...(pair ? [
+          alphaCentauriSource,
           ["Kervella et al. · VLTI radii", "https://arxiv.org/abs/1610.06185"],
           ["ESO · Alpha Centauri family", "https://www.eso.org/public/news/eso0307/"],
         ] : []),
@@ -325,7 +326,7 @@ export const chartStars = starData.map(
         (two ? " The 1997 Hipparcos entry used two components (fit quality " + flag[2] +
           "). This fit alone does not establish a bound pair or count every member." : "") +
         (radiusPair ? " Deep Sky preserves the published radius ratio. Spacing, depth, surface detail, tints and motion are illustrative. A single portrait stands for the system elsewhere." : "") +
-        (pair ? " The J2000 chart uses rounded HYG directions. The pair’s separation is schematic and the chart is unsuitable for astrometry." : ""),
+        (pair ? " The chart uses approximate J2000 positions from the orbit fitted by Akeson et al. The rounded HYG positions differed by about 15–18 arcseconds. The two-disk comparison compresses their separation. The chart is unsuitable for astrometry." : ""),
     };
   },
 );

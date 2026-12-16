@@ -59,7 +59,7 @@ function sample(map, u, v, color) {
   }
 }
 export class SoftwareGlobe {
-  draw(context, body, geometry, maps, miniature = false) {
+  draw(context, body, geometry, maps, miniature = false, moving = false) {
     const [x, y, r, lon, lat, opacity, roll = 0] = geometry;
     const close = !miniature && r > 305;
     const surface = bitmap(maps[0], close ? 3072 : 1024);
@@ -99,6 +99,9 @@ export class SoftwareGlobe {
         this.disk = {id:body.id, r, size, until};
       } else this.disk = {id:body.id, r, size, until:0};
     } else this.disk = null;
+    // Bound the rotating CPU raster only. Keep the uncapped disk size in
+    // the zoom cache so the first resting draw can restore the full map.
+    if (moving && !miniature && !close) size = Math.min(size, outer ? 384 : 272);
     // Reproject a smaller window during a gesture, then refine at rest.
     let crop = null;
     if (close) {
@@ -122,7 +125,7 @@ export class SoftwareGlobe {
         y,
         r * extent,
         r * extent,
-        now < this.movingUntil ? 220000 : 1000000,
+        moving ? 96000 : now < this.movingUntil ? 220000 : 1000000,
         1.5,
       );
     }

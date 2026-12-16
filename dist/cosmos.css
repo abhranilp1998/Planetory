@@ -754,12 +754,17 @@ kbd {
 #scale-path {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
   min-width: 0;
   gap: 0;
   position: relative;
 }
 #scale-path a {
+  /* Preserve long names at compact widths. Scroll the path instead of
+     shrinking links below their contents and overlapping adjacent stops. */
+  flex: 0 0 max-content;
   position: relative;
   display: grid;
   justify-content: center;
@@ -1255,8 +1260,6 @@ dialog dd {
     justify-content: start;
     justify-self: center;
     max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   #scale-path a {
     padding: 5px;

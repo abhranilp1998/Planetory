@@ -9,6 +9,7 @@ import {
 import { exoplanetView } from "./materials.js";
 import { satellites, asteroids } from "./small-bodies.js";
 import { blackHoles, chartStars, moreSystems } from "./discoveries.js";
+import { alphaCentauriSource } from "./chart-directions.js";
 import { galaxies } from "./galaxies.js";
 import { stars } from "./stars.js";
 import { redshiftFields, redshiftCount } from "./redshift-field.js";
@@ -613,13 +614,14 @@ add({
       "Catalog extract · CC BY-SA 4.0",
       "https://creativecommons.org/licenses/by-sa/4.0/",
     ],
+    alphaCentauriSource,
     [
       "Reading an equatorial chart",
       "https://en.wikipedia.org/wiki/Equatorial_coordinate_system",
     ],
   ],
   evidence:
-    "Selected HYG v4.0 data by David Nash · CC BY-SA 4.0. Positions use the J2000 epoch. Flare size approximates apparent brightness. This chart shows the whole sky independent of your location",
+    "Selected HYG v4.0 data by David Nash · CC BY-SA 4.0. Positions use the J2000 epoch. Alpha Centauri A and B use approximate positions from the orbit fitted by Akeson et al. Flare size approximates apparent brightness. This chart shows the whole sky independent of your location",
 });
 add({
   id: "night-sky",
@@ -654,13 +656,14 @@ add({
   additionalSources: [
     [at("star-chart").sourceLabel, at("star-chart").source],
     at("star-chart").additionalSources[0],
+    alphaCentauriSource,
     [
       "Twilight definitions · US Naval Observatory",
       "https://aa.usno.navy.mil/faq/RST_defs",
     ],
   ],
   evidence:
-    "Calculated for a level horizon at sea level with standard refraction. The Sun’s geometric altitude sets the light level. Targets above the horizon may be hidden by daylight, terrain, weather or light pollution. Ringed dots mark Solar System objects. Symbols are enlarged. Stars use HYG v4.0 J2000 directions rotated to the time of observation, without individual proper motions. The atlas keeps your chosen location in this tab until reload",
+    "Calculated for a level horizon at sea level with standard refraction. The Sun’s geometric altitude sets the light level. Targets above the horizon may be hidden by daylight, terrain, weather or light pollution. Ringed dots mark Solar System objects. Symbols are enlarged. Stars use HYG v4.0 directions except Alpha Centauri A and B, whose positions come from the orbit fitted by Akeson et al. All stellar directions are approximate J2000 positions rotated to the observation time, without individual proper motions. The atlas keeps your chosen location in this tab until reload",
 });
 for (const id of starIds) {
   const star = at(id);

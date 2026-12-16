@@ -218,7 +218,7 @@ const entries = {
     parent: "universe",
     children: [],
     description:
-      "As space expands, radiation spreads out and its wavelengths stretch. In this model, doubling the distance between two markers takes four times the cosmic age.",
+      "As space expands, radiation spreads out and its wavelengths stretch. In this model, the distance between markers doubles as the universe grows four times as old. Try moving model time from 0.25 to 1.00.",
     facts: [
       ["Scale factor", "a ∝ √t"],
       ["Expansion", "Decelerating"],

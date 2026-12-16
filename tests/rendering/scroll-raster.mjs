@@ -28,9 +28,9 @@ async function compare() {
       ? [map(id),map("earth-clouds"),map("earth-night")]
       : [map(id),null,null,map("saturn-ring")]);
     const pose = homePose(id);
-    const render = (globe, radius, angle=pose.yaw) => {
+    const render = (globe, radius, angle=pose.yaw, inMotion=false) => {
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      if (!globe.draw(ctx,source,[300,290,radius,angle,pose.lat,1,pose.roll],maps))
+      if (!globe.draw(ctx,source,[300,290,radius,angle,pose.lat,1,pose.roll],maps,false,inMotion))
         throw Error(id+" failed");
       return globe.canvas.width;
     };
@@ -39,7 +39,7 @@ async function compare() {
     const base = render(globe,r);
     const zoom = render(globe,r*1.22);
     const moving = pixels();
-    render(globe,r*1.22,pose.yaw+0.6);
+    const rotation = render(globe,r*1.22,pose.yaw+0.6,true);
     const rotated = pixels();
     await new Promise(resolve=>setTimeout(resolve,180));
     const settled = render(globe,r*1.22);
@@ -51,7 +51,7 @@ async function compare() {
       changed += Math.abs(moving[i]-rotated[i]);
       drift += Math.abs(before[i]-after[i]);
     }
-    rows.push({id,base,zoom,settled,fresh,changed,drift});
+    rows.push({id,base,zoom,rotation,settled,fresh,changed,drift});
   }
   return rows;
 }
@@ -67,6 +67,7 @@ try {
       for(const row of rows) {
         assert.equal(row.base,row.zoom,row.id);
         assert.ok(row.changed>100000,row.id+" did not turn");
+        assert.ok(row.rotation < row.settled,row.id+" retained full raster during motion");
         assert.ok(row.settled > row.zoom,row.id+" did not refine");
         assert.equal(row.settled,row.fresh);
         assert.equal(row.drift,0,row.id+" settled image mismatch");

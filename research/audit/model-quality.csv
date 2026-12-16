@@ -25,7 +25,7 @@ cartwheel,volume,illustrative particle depth,sheet-0.jpg,23,120894,7,20.3442,43.
 stephans-quintet,volume,illustrative particle depth,sheet-0.jpg,24,65586,194,14.7668,49.7218,142724,4.849,42f00608,9ef6d928,5c8fcb20,64996,176,14.6914,49.4878,141950,4.847,4290bf26,75b7bf6,10e8d683
 ngc-1300,volume,illustrative particle depth,sheet-1.jpg,1,93072,10,19.4011,38.6078,116994,6.32,b688c4ff,8166dc19,5aed684f,92316,6,19.2705,38.4408,116525,6.318,626c7637,f1877bb0,89b9e46b
 stars,chart,navigation or sky chart / no solid model,sheet-1.jpg,2,33616,0,,15.1454,25224,2.617,66fd7af4,66fd7af4,8d7b1a60,33577,0,,15.0774,25201,2.596,ca4ea0f,ca4ea0f,c506b7b2
-sun,star,dwarf / simulated photosphere,sheet-1.jpg,3,82049,0,4.1582,103.3516,230399,6.208,79b5a050,e7ff47b6,a2e4cb1e,81553,0,3.8667,101.8188,230400,6.412,17c54fbf,dc7da225,720907b8
+sun,star,dwarf / simulated photosphere,sheet-1.jpg,3,82012,0,4.1607,103.3514,230399,6.208,b3418536,b4cd56cf,67805a6f,81515,0,3.8671,101.8183,230400,6.413,4bc18c7,a324c9eb,bca16165
 proxima-centauri,star,dwarf / simulated photosphere,sheet-1.jpg,4,222273,0,11.5532,79.2576,230400,7.877,30dd5f0f,bf521c9b,c077e0d4,222017,0,10.685,77.4666,230400,7.569,7cfec2ea,e5fadb65,8af253b
 barnards-star,star,dwarf / simulated photosphere,sheet-1.jpg,5,222273,0,11.7541,84.0673,230400,7.521,8e2e60f8,1382789b,3ebd6f59,222017,0,10.7831,82.5888,230400,7.11,10c0c717,c6dfdd0d,7b9469b0
 sirius,star,binary / simulated photosphere,sheet-1.jpg,6,156287,0,4.3869,129.2744,230400,3.651,37e3cee,c5f6ea0b,82cbcae0,155727,0,4.2372,128.8914,230400,3.711,55915d59,3015f360,94821aa7
@@ -146,8 +146,8 @@ veil,volume,illustrative particle depth,sheet-5.jpg,24,67589,0,9.4871,49.9374,20
 fields,chart,navigation or sky chart / no solid model,sheet-6.jpg,1,39609,0,,19.11,48341,4.415,5eec0d13,5eec0d13,86985dcb,39160,0,,18.9514,47566,4.447,b7777690,b7777690,df308945
 solar-neighborhood,chart,navigation or sky chart / no solid model,sheet-6.jpg,2,23617,0,,11.2371,9972,18.308,5de69683,5de69683,42e33008,23487,0,,11.1219,9939,18.062,ea0d8a4e,ea0d8a4e,26df4631
 galactic-center,volume,illustrative particle depth,sheet-6.jpg,3,168523,63,12.0031,65.7317,230377,8.865,c7e7ea2b,3e8002b3,d4a7bab1,167431,57,11.9129,65.531,230372,8.857,8c4d3939,3fa81ce3,d0f615c7
-sol,system,host and 8 planets / compressed orbits,sheet-6.jpg,4,14572,0,2.8392,9.2962,32145,10.808,acaca968,bbf7e503,e602ae52,14412,0,2.6958,9.2113,32325,10.346,8be138f1,1219d40b,d868a58e
-mercury,planet,mapped globe / finite resolution,sheet-6.jpg,5,78413,0,3.387,54.8124,228858,2.322,63d5029e,b53dec40,3b4407fc,78517,0,3.1912,54.3854,228828,2.214,6c1b2ef,5ecd4661,336501ab
+sol,system,host and 8 planets / compressed orbits,sheet-6.jpg,4,14575,0,2.8422,9.2935,32146,10.812,55e65ba3,93d6284c,76024a7b,14400,0,2.6972,9.2109,32331,10.359,394ada0a,ed268585,d307e3a5
+mercury,planet,mapped globe / finite resolution,sheet-6.jpg,5,78336,0,3.3886,54.8029,228851,2.321,b516dc69,9000f9f0,7c515963,78444,0,3.1923,54.3756,228848,2.214,a18aefb1,9beb56ca,2b348344
 venus,planet,mapped globe / finite resolution,sheet-6.jpg,6,82296,0,3.242,79.4199,230220,0.397,c32db949,abc167dd,cec26562,82238,0,3.2589,79.165,230073,0.385,935b91f8,6ff61569,9438a7be
 earth,planet,map and local tiles / finite coverage,sheet-6.jpg,7,68754,199,9.189,44.6892,220158,4.063,cb946f56,c8fbbded,ddb0215d,68899,173,9.0946,44.5973,220005,3.932,99e7f609,df7e65da,8aa8476c
 mars,planet,map and MOLA slope shading / fixed silhouette,sheet-6.jpg,8,48991,88,4.5092,38.8717,229235,2.145,ae3071b,ecc45a2b,9870409d,48910,172,4.4825,38.2947,229315,2.127,53b27754,3589e38d,674ddc95
@@ -289,5 +289,5 @@ pleiades,cluster,catalog points / depth partly modeled,sheet-11.jpg,23,19341,0,4
 hyades,cluster,catalog points / depth partly modeled,sheet-11.jpg,24,6931,0,2.2452,6.676,14476,21.761,8a8289f0,d35a67b3,7de6b139,6622,0,2.184,6.5699,13547,22.575,728b8687,fb9c9666,2af99c48
 m13,cluster,catalog points / depth partly modeled,sheet-12.jpg,1,30164,0,7.8946,17.4058,73837,18.317,f4713cac,4fd1d039,258eaaa0,28811,0,7.6746,16.8617,69340,19.048,3955b6f0,e8070e8a,4a87cfe1
 r136,cluster,catalog points / depth partly modeled,sheet-12.jpg,2,29185,0,7.3059,13.2579,54564,16.736,11105811,81145377,363e111a,27576,0,7.0298,12.8883,51354,17.382,71926319,caad9c6e,ee50d647
-star-chart,chart,navigation or sky chart / no solid model,sheet-12.jpg,3,99026,44,,11.9795,169173,4.115,97400207,97400207,17b391ff,98773,60,,11.4709,169007,3.777,2a6bbafc,2a6bbafc,4af27e9f
+star-chart,chart,navigation or sky chart / no solid model,sheet-12.jpg,3,99026,44,,11.9796,169173,4.115,358b3341,358b3341,17b391ff,98773,60,,11.471,169007,3.777,f0829cc5,f0829cc5,4af27e9f
 night-sky,chart,navigation or sky chart / no solid model,sheet-12.jpg,4,77856,26,,28.6783,196293,3.768,3ba46f97,3ba46f97,423c0425,77690,32,,28.2301,196191,3.479,36542b68,36542b68,78e424f3

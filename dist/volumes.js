@@ -202,7 +202,7 @@ export class Volumes {
         ? 118000
         : 745000
       : moving
-        ? 215000
+        ? 144000
         : 1850000;
     const area = rasterWindow(ctx, x, y, width / 2, width / 2, budget);
     if (!area) return true;

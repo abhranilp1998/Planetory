@@ -382,7 +382,7 @@ export class StellarDisc {
     this.u.sites = gl.getUniformLocation(program, "sites[0]");
     this.gl = gl;
   }
-  draw(c, n, x, y, r, t, yaw, lat, roll = 0) {
+  draw(c, n, x, y, r, t, yaw, lat, roll = 0, moving = false) {
     const { gl, u, canvas } = this;
     const {
       phase,
@@ -402,7 +402,7 @@ export class StellarDisc {
     } = stellarStyle(n);
     const angle = yaw + t * speed;
     if (!gl) {
-      drawSoftwareStar(c, n, x, y, r, angle, lat, roll, t);
+      drawSoftwareStar(c, n, x, y, r, angle, lat, roll, t, 0, moving);
       return true;
     }
     // Draw the portion of the projected disk visible on screen. Even when
@@ -547,12 +547,12 @@ function surfaceFor(style, small, size, slot = 0) {
   return surface;
 }
 
-function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, haloExtent = 0) {
+function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, haloExtent = 0, moving = false) {
   const small = haloExtent > 0;
   const style = stellarStyle(n);
   const size = small
     ? Math.min(224, Math.max(16, Math.ceil((r * 2.8) / 16) * 16))
-    : Math.min(448, Math.max(192, Math.ceil((r * 2.45) / 64) * 64));
+    : Math.min(moving ? 320 : 448, Math.max(192, Math.ceil((r * 2.45) / 64) * 64));
   const surface =
     typeof document !== "undefined" && c.drawImage
       ? surfaceFor(style, small, size, n.pairSlot)
@@ -588,7 +588,7 @@ function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, haloExtent = 0) {
       y,
       radius,
       radius,
-      now < surface.movingUntil ? 190000 : 1050000,
+      moving ? 108000 : now < surface.movingUntil ? 190000 : 1050000,
       1.6,
     );
     if (!box) return;

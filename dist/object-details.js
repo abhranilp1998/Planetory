@@ -305,6 +305,7 @@ function orbitSensitivity(n) {
     "–" + edge(massHigh, periodHigh) + " AU. This sensitivity check excludes planet mass, " +
     "mutual interactions and alternative stellar fits. It gives no confidence interval.";
 }
+const planetSheet = id => SOURCES.facts + id + "fact.html";
 export function referencesFor(n) {
   const refs = [[n.sourceLabel, n.source], ...studiesFor(n), ...(n.additionalSources || [])];
   if (orbitCaveat(n))
@@ -323,9 +324,21 @@ export function referencesFor(n) {
   }
   if (physical[n.id])
     refs.push(
+      ["NASA · " + n.name + " dimensions and sidereal orbit", planetSheet(n.id)],
       ["NASA · Planetary fact sheet", SOURCES.facts],
       ["JPL · Planet positions", SOURCES.orbits],
     );
+  if (n.id === "mercury")
+    refs.push(["JPL · Equatorial and mean radii", "https://ssd.jpl.nasa.gov/planets/phys_par.html"]);
+  if (n.id === "sol")
+    refs.push(
+      ["NASA · Mercury’s sidereal orbit", planetSheet("mercury")],
+      ["NASA · Neptune’s sidereal orbit", planetSheet("neptune")],
+    );
+  if (n.id === "sun" || n.id === "neptune")
+    refs.push(["JPL · Rotation model", "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc"]);
+  if (n.id === "neptune")
+    refs.push(["Karkoschka · Neptune’s rotation", "https://www.sciencedirect.com/science/article/abs/pii/S0019103511001783"]);
   if (n.id === "mars")
     refs.push(["NASA PDS · Smith and the MOLA team, Mars topography", "https://doi.org/10.17189/1z1b-kv84"]);
   if (["saturn", "uranus", "neptune", "jupiter"].includes(n.id))
@@ -387,10 +400,15 @@ export function notesFor(n) {
     notes.push("NASA Exoplanet Archive composite values checked " + retrieved +
       ". The host uses the innermost planet’s catalog entry." +
       (n.body?.letter ? " Catalog errors follow the cited fits. Starlight is estimated from stellar radius, temperature and orbital distance." : ""));
-  if (physical[n.id]) {
+  if (physical[n.id] || n.id === "sol")
     notes.push(
-      "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
+      "Orbital periods are sidereal years, measured against the stars. Semimajor axes use JPL’s J2000 elements rounded to 0.001 AU. The model calculates distances at the displayed time using a fit for 1800–2050. One AU is about 149.6 million km.",
     );
+  if (physical[n.id]) {
+    if (n.id === "mercury")
+      notes.push("JPL gives an equatorial radius of 2,440.53 km and a mean radius of 2,439.4 km. The globe uses a rounded equatorial diameter of 4,881 km and NASA’s flattening of 0.0009.");
+    if (n.id === "neptune")
+      notes.push("NASA’s 16.1-hour rotation estimate comes from Voyager radio measurements. The globe follows JPL’s reference meridian, about 15.97 hours per turn. The deep interior’s rotation remains uncertain.");
     if (["saturn", "uranus", "neptune", "jupiter"].includes(n.id))
       notes.push(
         "The rings share the planet’s equator. Drag to change your viewing angle. The model shows the main bands and enhances faint rings for visibility. Lighting and starting angle are illustrative.",
@@ -404,6 +422,8 @@ export function notesFor(n) {
         "Giant planets have no solid surface. Atmospheric temperature and effective gravity are given at a pressure of one bar.",
       );
   }
+  if (n.id === "sun")
+    notes.push("Solar plasma turns in about 25 days at the equator and 36 days at the poles. The globe uses one reference rotation of about 25.4 days.");
   if (n.body?.letter)
     notes.push(
       "" +
@@ -609,7 +629,9 @@ export function comparisonText(a, b) {
       ratio(big.body.diameterKm, small.body.diameterKm) +
       " times the diameter of " +
       small.name +
-      "."
+      (physical[a.id] || physical[b.id]
+        ? ". Solar System planets use equatorial diameters and sidereal orbital periods."
+        : ".")
     );
   }
   if (a.system) {

@@ -203,3 +203,51 @@ test("Deep Sky paints wheel and pinch updates on each available frame and idles 
   }
   assert.deepEqual(counts, counts.map(([hz, kind]) => [hz, kind, 12]));
 });
+
+test("manual drag, flight, auto-rotation and replay draw every refresh, with idle throttling", async t => {
+  const { Scene } = await import("../dist/scene.js");
+  let modal = false;
+  const originalDoc = globalThis.document, originalFrame = globalThis.requestAnimationFrame;
+  globalThis.document = {hidden:false, querySelector:()=>modal};
+  globalThis.requestAnimationFrame = () => 1;
+  t.after(()=>{
+    if (originalDoc) globalThis.document = originalDoc;
+    else delete globalThis.document;
+    if (originalFrame) globalThis.requestAnimationFrame = originalFrame;
+    else delete globalThis.requestAnimationFrame;
+  });
+  for (const hz of [60,90,120,144]) {
+    const times = Array.from({length:12},(_,i)=>1000*(i+1)/hz);
+    for (const mode of [{dragging:true},{flight:{}},{autoOrbit:true},{blast:{playing:true}},
+      {goalX:4},{goalZoom:1.5},{touring:true}]) {
+      const scene = view("earth");
+      let draws = 0;
+      Object.assign(scene,{tick:0, clock:0, reduced:{matches:false},
+        resume(){}, showApproach(){}, draw(){draws++}},mode);
+      const yaw = scene.yaw;
+      for (const time of times) scene.frame(time);
+      assert.equal(draws,12,JSON.stringify({hz,mode}));
+      if (mode.autoOrbit) {
+        assert.notEqual(scene.yaw,yaw);
+        const stopped = scene.yaw;
+        modal = true;
+        scene.frame(times.at(-1)+8);
+        scene.frame(times.at(-1)+35);
+        assert.equal(draws,13);
+        assert.equal(scene.yaw,stopped);
+        modal = false;
+      }
+    }
+    for (const mode of [{target:1},{targetClose:2},{entry:0},{pan:{x:5,y:0}},
+      {pointers:new Set([1]),dragged:true}]) {
+      const timesDrawn = [];
+      const scene = Object.assign(Object.create(Scene.prototype),{
+        w:800,h:600, prevFrame:0,z:0,target:0,entry:1,close:1,targetClose:1,pointers:new Set(),
+        reduced:{matches:false},shift:{x:0,y:0},pan:{x:0,y:0},
+        paintFrame(now,dt,moving){timesDrawn.push(now);assert.ok(moving)},
+      },mode);
+      for (const time of times) scene.frame(time);
+      assert.deepEqual(timesDrawn,times);
+    }
+  }
+});

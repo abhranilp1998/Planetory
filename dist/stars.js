@@ -10,7 +10,7 @@ export const stars = [
       "Deep in the Sun’s core, hydrogen nuclei fuse into helium. Light from its surface takes just over eight minutes to reach Earth.",
     facts: [
       ["Mean distance from Earth", "≈8.3 light-minutes"],
-      ["Age", "≈4.5 billion years"],
+      ["Age", "≈4.6 billion years"],
       ["Core temperature", "≈15 million °C"],
     ],
     source: "https://science.nasa.gov/sun/facts/",

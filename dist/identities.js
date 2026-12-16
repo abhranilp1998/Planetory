@@ -1,4 +1,4 @@
-import chart from "./bright-stars.js";
+import { chartDirections as chart } from "./chart-directions.js";
 import { EXOPLANET_SYSTEMS } from "./astronomy.js";
 import { systemPose } from "./orbit-camera.js";
 import { sampleOrbits, projectOrbits } from "./deep-projection.js";
@@ -326,7 +326,7 @@ export function paletteColor(body) {
 }
 
 // For stars without a longer individual profile, give an observing comparison
-// based on HYG v4.0. The angle is on the J2000 sky, not a physical separation.
+// using the same J2000 directions as the chart. Angles describe the sky.
 const rad = Math.PI / 180;
 function separation(a, b) {
   const dy = (a[8] - b[8]) * rad,

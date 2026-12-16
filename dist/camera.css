@@ -538,3 +538,36 @@
     max-width: calc(100% - 230px);
   }
 }
+
+/* On short phones a second action row lifts the title into the solar disk. */
+@media (max-width: 380px) and (max-height: 720px) {
+  .scene .hero-frame .hero {
+    width: calc(100% - 2 * var(--gutter));
+  }
+  .scene .hero-frame .hero .hero-actions {
+    gap: 5px;
+  }
+  .scene .hero-frame .hero .hero-actions .action {
+    padding-inline: 6px;
+  }
+  .scene .hero-frame .hero .hero-actions i {
+    display: none;
+  }
+}
+
+/* Keep the toolbar beside the planet in phone landscape. */
+@container (min-width: 600px) and (min-height: 230px) and (max-height: 450px) {
+  .scene.profile-mode .view-tools {
+    grid-auto-flow: row;
+    top: 60px;
+    right: var(--gutter);
+  }
+  .scene.profile-mode .view-tools button + button {
+    border-left: none;
+    border-top: 1px solid #ffffff19;
+  }
+  .scene.profile-mode #camera-value {
+    top: 50%;
+    right: calc(100% + 6px);
+  }
+}

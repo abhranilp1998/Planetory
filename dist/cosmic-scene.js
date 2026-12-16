@@ -819,28 +819,25 @@ export class CosmicScene {
   frame(t) {
     this.frameId = 0;
     if (document.hidden) return;
-    const dt = t - this.tick,
-      active =
-        this.flight ||
-        this.dragging ||
-        Math.abs(this.goalZoom - this.zoom) > 0.001;
-    // The 12 ms animation gate would drop alternate input frames above
-    // 83 Hz. Paint a new gesture pose once, then resume the usual cadence.
+    const dt = t - this.tick;
+    const rotating = this.autoOrbit && !this.dragging && !this.inspecting &&
+      !this.flight && !document.querySelector("dialog[open]");
+    const moving = !!(this.flight || this.dragging || rotating ||
+      (this.touring && !this.reduced.matches) ||
+      Math.abs(this.goalZoom - this.zoom) > .001 ||
+      Math.abs(this.goalX - this.panX) > .1 || Math.abs(this.goalY - this.panY) > .1);
+    // A display callback already limits the active frame rate. Throttle
+    // only passive updates, including when an open panel pauses the camera.
     if (
       this.node &&
       this.w &&
-      (this.zoomChanged || dt >= (active ? 12 : this.reduced.matches ? 90 : 32))
+      (moving || this.zoomChanged || this.blast?.playing || dt >= (this.reduced.matches ? 90 : 32))
     ) {
       this.tick = t;
+      this.cameraMoving = moving || (this.zoomChanged && !this.reduced.matches);
       this.zoomChanged = false;
       if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, 0.065);
-      if (
-        this.autoOrbit &&
-        !this.dragging &&
-        !this.inspecting &&
-        !this.flight &&
-        !document.querySelector("dialog[open]")
-      ) {
+      if (rotating) {
         const step = Math.min(dt, 65) * 0.00027;
         Object.assign(this, turn(this, step, 0));
       }
@@ -1073,7 +1070,7 @@ export class CosmicScene {
           this.surfacePose(n, this),
           clock,
           true,
-          this.dragging || Math.abs(this.goalZoom - this.zoom) > .001,
+          this.cameraMoving,
         );
       else if (hasVolume(n)) {
         if (n.remnant) modelState = remnantAsset(n.id).state;
@@ -1348,7 +1345,7 @@ export class CosmicScene {
       pole = projectStellarPoint(view, 0.39 / norm, 0.92 / norm, 0);
       paintPulsarBeam(c, pole, x, y, r, this.roll, false);
     }
-    if (!this.star?.draw(c, n, x, y, r, t, yaw, this.lat, this.roll))
+    if (!this.star?.draw(c, n, x, y, r, t, yaw, this.lat, this.roll, this.cameraMoving))
       drawStellarMini(c, n, x, y, r, { yaw, lat: this.lat, roll: this.roll }, t);
     if (pole) paintPulsarBeam(c, pole, x, y, r, this.roll, true);
     if (dusty) this.debris(c, n, x, y, r, true);
@@ -1363,7 +1360,7 @@ export class CosmicScene {
   }
   renderPlanet(c, alpha) {
     if (this.globes) {
-      this.globes.start(this.w, this.h, this.dpr);
+      this.globes.start(this.w, this.h, this.dpr, this.cameraMoving);
       return this.globes.render(
         c,
         this.node.body,

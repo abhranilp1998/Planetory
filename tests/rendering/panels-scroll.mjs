@@ -46,9 +46,11 @@ async function check(engine) {
     await region.evaluate((el, horizontal) => {
       const values = [], start = performance.now();
       const read = () => horizontal ? el.scrollLeft : el.scrollTop;
-      window.scrollProbe = { from: read(), values };
+      window.scrollProbe = { from: read(), values, extent: horizontal ? [el.scrollWidth,el.clientWidth] : [el.scrollHeight,el.clientHeight] };
       window.addEventListener("wheel", event => {
         window.scrollProbe.canceled = event.defaultPrevented;
+        window.scrollProbe.target = event.target.id || event.target.parentElement.id || event.target.tagName;
+        window.scrollProbe.lag = Math.round(performance.now() - start);
         window.scrollProbe.delta = [event.deltaX, event.deltaY, event.deltaMode];
       }, { once: true, passive: true });
       function sample() {
@@ -63,9 +65,16 @@ async function check(engine) {
     data[key] = await page.evaluate(() => window.scrollProbe);
     const { from, values } = data[key];
     console.log(engine, key, JSON.stringify(data[key]));
+    if (key === "scales" && !baseline) {
+      const clipped = await region.evaluate(el => [...el.children]
+        .filter(link => link.scrollWidth > link.clientWidth + 1)
+        .map(link => link.textContent));
+      assert.deepEqual(clipped, [], "overlapping scale labels");
+      await page.screenshot({path: prefix + "-scales.png"});
+    }
     if (!baseline) {
       assert.ok((values.at(-1) - from) * dy > 0, key);
-      if (["planets","jump","systems","contents","atmosphere"].includes(key))
+      if (["planets","jump","systems","contents","atmosphere","scales"].includes(key))
         assert.ok(values.length >= 3, "missing intermediate frames for " + key);
     }
   }

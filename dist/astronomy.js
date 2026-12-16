@@ -42,7 +42,10 @@ function planet(
   };
 }
 
-// Equatorial diameters; mean solar day and signed sidereal rotation in hours.
+// Equatorial diameters in km. Mean solar day and signed sidereal rotation in hours.
+// Use the "Sidereal orbit period" row of each NASA <planet>fact.html in days.
+// The summary table mixes in tropical years. Semimajor axes are rounded to
+// 0.001 AU from the same JPL J2000 elements used below for the moving orbits.
 // Gravity is effective equatorial gravity, at the 1-bar level for giant planets.
 export const PLANETS = [
   planet(
@@ -50,8 +53,8 @@ export const PLANETS = [
     "Mercury",
     "Terrestrial planet",
     "#bdaea1",
-    4879,
-    87.97,
+    4881,
+    87.969,
     4222.6,
     1407.6,
     3.7,
@@ -64,7 +67,7 @@ export const PLANETS = [
     "Terrestrial planet",
     "#ebc289",
     12104,
-    224.7,
+    224.701,
     2802,
     -5832.5,
     8.9,
@@ -103,7 +106,7 @@ export const PLANETS = [
     "Gas giant",
     "#e1b998",
     142984,
-    4331,
+    4332.589,
     9.9,
     9.9,
     23.1,
@@ -116,11 +119,11 @@ export const PLANETS = [
     "Gas giant",
     "#dfcb99",
     120536,
-    10747,
+    10755.699,
     10.7,
     10.7,
     9.0,
-    9.58,
+    9.537,
     "Countless pieces of water ice orbit Saturn in thin rings. Moons open gaps in the rings and send waves through them, leaving patterns that trace their gravitational pull.",
   ),
   planet(
@@ -129,11 +132,11 @@ export const PLANETS = [
     "Ice giant",
     "#9edcde",
     51118,
-    30589,
+    30685.4,
     17.2,
     -17.2,
     8.7,
-    19.2,
+    19.189,
     "Uranus rolls around the Sun on its side. Near each solstice, one pole faces the Sun while the other lies in darkness for years. Methane gives the atmosphere its blue-green tint.",
   ),
   planet(
@@ -142,11 +145,11 @@ export const PLANETS = [
     "Ice giant",
     "#78a0e8",
     49528,
-    59800,
+    60189.018,
     16.1,
     16.1,
     11.0,
-    30.05,
+    30.07,
     "Winds whip bright clouds across this cold world at the edge of the planetary system. Sunlight takes over four hours to reach Neptune.",
   ),
 ];

@@ -52,7 +52,7 @@ export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false, moving
     return state;
   }
   if (!pose) pose = homePose(n.id);
-  if (moon) drawMoon(c, n.id, x, y, r, pose, detail);
+  if (moon) drawMoon(c, n.id, x, y, r, pose, detail, moving);
   else rocks.draw(c, n, x, y, r, pose, clock, moving);
   return "ready";
 }

@@ -296,7 +296,7 @@ function pass() {
   }
   return gpu;
 }
-export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
+export function drawMoon(ctx, id, x, y, r, pose, detail = false, inMotion = false) {
   if (r < 0.5) return;
   const large = detail || r > 74;
   if (moonStatus(id, large) !== "ready") return false;
@@ -367,12 +367,12 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
         Math.abs(pose.roll - last.roll)) > 1
     );
     const until = moving ? now + 155 : last?.until;
-    area = rasterWindow(ctx, x, y, radius, radius, now < until ? 230000 : 1000000);
+    area = rasterWindow(ctx, x, y, radius, radius, inMotion ? 86000 : now < until ? 230000 : 1000000);
     if (!area) return true;
     cache ??= {};
     cache.view = { id, x, y, r, yaw: pose.yaw, lat: pose.lat, roll: pose.roll, until };
   }
-  const size = area?.width ?? Math.max(24, Math.ceil(pixelSize / 8) * 8);
+  const size = area?.width ?? Math.max(24, Math.ceil(Math.min(pixelSize, inMotion ? 256 : Infinity) / 8) * 8);
   const height = area?.height ?? size;
   const k = Math.max(20, size * 0.77, close ? r * 1.5 : 0),
     stamp = [

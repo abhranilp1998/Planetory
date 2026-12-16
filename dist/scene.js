@@ -103,7 +103,13 @@ export class Scene {
     this.shower = null;
     this.dragged = false;
     this.size();
-    new ResizeObserver(() => this.size()).observe(el);
+    new ResizeObserver(() => {
+      // The observer runs after animation callbacks, before compositing.
+      // Resize and repaint all three layers together even at reduced motion.
+      if (this.size() && this.w > 1 && this.h > 1 && !document.hidden)
+        this.paintFrame(performance.now(), 0, false);
+    }).observe(el);
+    document.fonts.ready.then(() => { this.toolBounds = null; });
     this.bind();
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -113,6 +119,9 @@ export class Scene {
   }
   size() {
     const box = this.el.getBoundingClientRect();
+    const ratio = Math.min(window.devicePixelRatio || 1,
+      box.width < 600 ? 1.75 : 2, 2200 / Math.max(1, box.width));
+    if (this.w === box.width && this.h === box.height && this.ratio === ratio) return false;
     this.wheel?.cancel();
     this.toolBounds = null;
     if (this.approachPoint && this.w && this.h) {
@@ -123,11 +132,7 @@ export class Scene {
     }
     this.w = Math.max(1, box.width);
     this.h = Math.max(1, box.height);
-    this.ratio = Math.min(
-      window.devicePixelRatio || 1,
-      this.w < 600 ? 1.75 : 2,
-      2200 / this.w,
-    );
+    this.ratio = ratio;
     this.canvas.width = Math.round(this.w * this.ratio);
     this.canvas.height = Math.round(this.h * this.ratio);
     this.front.canvas.width = this.canvas.width;
@@ -150,6 +155,7 @@ export class Scene {
       0,
       0,
     );
+    return true;
   }
   setView(system, body, isMap, profile, shower = null) {
     this.clearPreview?.();
@@ -534,6 +540,7 @@ export class Scene {
         this.pan.x += dx;
         this.pan.y += dy;
         this.boundPan();
+        this.followLens();
       } else {
         const scale =
           1 /
@@ -655,6 +662,11 @@ export class Scene {
         ? Math.min(this.w * 0.226, this.h * 0.32)
         : Math.min(this.w * 0.197, this.h * 0.367);
     const { outer } = figure(this.body.id);
+    // A short phone puts the toolbar across the top 51px. Fit a
+    // full-size disk between the rail and the start of the description.
+    const disk = mobile && this.h <= 460
+      ? Math.min(r, Math.max(this.h * 0.12, this.h * 0.252 - 54))
+      : r;
     const shortWide = !mobile && this.h < 380 && this.w / this.h > 1.6;
     // Reserve room for the full ring ellipse, even at polar inclinations.
     const span = mobile
@@ -679,7 +691,7 @@ export class Scene {
                 : 0.495) +
         this.shift.y,
       r:
-        (this.body.starType ? r * 0.64 : outer ? span / outer : r) *
+        (this.body.starType ? r * 0.64 : outer ? span / outer : disk) *
         this.close *
         ({
           mars: 0.85,
@@ -854,12 +866,24 @@ export class Scene {
         bounds(this.el.querySelector("#angle")),
         digits && bounds(this.zoomLabel),
       ].filter(Boolean);
+      this.copyBounds = [];
+      if (this.w <= 540 || this.h < 380) {
+        for (const selector of ["#hero-kicker","#hero-scale summary","#hero-title","#hero-copy"]) {
+          const el = this.el.querySelector(selector);
+          if (!el) continue;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = bounds(range);
+          if (box) this.copyBounds.push(box);
+        }
+      }
     }
     return this.toolBounds;
   }
   moonLabels(g) {
     if (!this.tracks.length) return;
     const rail = this.measureTools();
+    const obstacles = [...this.extraControls, ...this.copyBounds];
     const used = [];
     for (const m of this.tracks) {
       const body = objects.get(m.id),
@@ -892,6 +916,7 @@ export class Scene {
       if (underRail(y)) x = Math.max(minX, rail.x - width - 3);
       // Find a nearby row clear of other labels and the visible moons.
       const initialY = y;
+      let placed = false;
       for (let i = 0; i <= Math.ceil((bottom - 38) / 20) + 2; i++) {
         const candidate =
           i === 0
@@ -901,8 +926,10 @@ export class Scene {
               : initialY - (i - Math.floor((bottom - initialY) / 21)) * 21;
         if (candidate < top) break;
         if (underRail(candidate)) continue;
-        if (this.extraControls.some(box => x + width > box.x && x < box.x + box.w &&
+        if (obstacles.some(box => x + width > box.x && x < box.x + box.w &&
             candidate + 12 > box.y && candidate - 12 < box.y + box.h)) continue;
+        if (mobile && Math.hypot(limit(g.x, x, x + width) - g.x,
+            Math.max(0, Math.abs(candidate - g.y) - 10)) < g.r) continue;
         if (
           used.some(
             (q) =>
@@ -922,8 +949,11 @@ export class Scene {
         )
           continue;
         y = candidate;
+        placed = true;
         break;
       }
+      // Crowded phone views retain selectable disks and the object index.
+      if (!placed && (mobile || this.h < 380)) continue;
       used.push({ x, y, width });
       const side = x > m.x ? x : x + width;
       if (invisible || Math.hypot(side - m.x, y - m.y) > m.radius + 14) {
@@ -1164,22 +1194,26 @@ export class Scene {
       pose.roll = roll + delta * k;
       if (k === 1) this.swing = null;
     }
-    const moving =
+    const moving = !!(
       this.swing ||
       Math.abs(this.z - this.target) > 0.001 ||
-      this.pointers.size ||
+      (this.pointers.size && this.dragged) ||
+      Math.abs(this.shift.x - this.pan.x) > .1 ||
+      Math.abs(this.shift.y - this.pan.y) > .1 ||
       Math.abs(this.close - this.targetClose) > 0.001 ||
-      this.entry < 1;
-    // Match Deep Sky's idle cadence. Leave a little headroom for jitter
-    // so two near-16.7 ms callbacks do not routinely cost a third refresh.
+      this.entry < 1);
+    // Keep flights and drags synchronized with high-refresh displays.
     if (
-      !this.viewChanged && now - this.prevFrame <
-      (moving ? 14 : this.inLibrary ? 180 : this.reduced.matches ? 185 : 32)
+      !moving && !this.viewChanged && now - this.prevFrame <
+      (this.inLibrary ? 180 : this.reduced.matches ? 185 : 32)
     )
       return;
     const dt = Math.min(90, now - this.prevFrame);
     this.viewChanged = false;
     this.prevFrame = now;
+    this.paintFrame(now, dt, moving);
+  }
+  paintFrame(now, dt, moving) {
     const factor = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0073);
     const flight = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0048);
     this.z = mix(this.z, this.target, flight);
@@ -1217,7 +1251,7 @@ export class Scene {
       this.flyIn && !this.flyIn.reverse ? 1 : 0.2 + 0.8 * phase;
     this.used = new Set();
     ctx.clearRect(0, 0, this.w, this.h);
-    this.globes.start(this.w, this.h, this.ratio);
+    this.globes.start(this.w, this.h, this.ratio, moving);
     if (this.simulation.rate !== 0) this.skyTime += dt;
     drawStarField(this, t, this.skyTime);
     if (!this.inLibrary && this.body.id === "earth" && t < 0.7)
@@ -1358,6 +1392,7 @@ export class Scene {
           this.yaw + rotation,
           this.lat,
           this.roll,
+          moving,
         );
       } else if (smallModel(this.body)) {
         modelState = drawSmall(

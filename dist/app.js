@@ -85,6 +85,7 @@ let routeSerial = 0,
 const simulation = new SimulationClock();
 const heroFrame = $(".hero-frame");
 const heroSize = new ResizeObserver(() => {
+  scene.toolBounds = null;
   heroFrame.classList.toggle(
     "can-scroll",
     heroFrame.scrollHeight > heroFrame.clientHeight + 1,
@@ -470,11 +471,11 @@ function renderUI(v) {
       copy: polarNote(body.id) || body.description,
       facts: body.satellite
         ? [
-            fact("Diameter", fmt(body.sizeKm) + " km"),
+            fact("Mean diameter", fmt(body.sizeKm) + " km"),
             fact("Orbit period", fmt(body.period, 3) + " days"),
           ]
         : body.id === "sun"
-          ? [fact("Age", "≈4.6 billion yr"), fact("Axial tilt", "7.25°")]
+          ? [fact(...body.facts.find(([key]) => key === "Age")), fact("Axial tilt", "7.25°")]
           : body.facts.slice(0, 2).map(([label, value]) => fact(label, value)),
       action: body.satellite ? "Moon profile" : "Star profile",
     });
@@ -509,9 +510,9 @@ function renderUI(v) {
           ? copy
           : body.description || copy,
       facts: [
-        fact(exo ? "Est. diameter" : "Diameter", fmt(body.diameterKm) + " km"),
+        fact(exo ? "Est. diameter" : "Equatorial diameter", fmt(body.diameterKm) + " km"),
         fact(
-          "Orbit period",
+          exo ? "Orbit period" : "Sidereal orbit",
           fmt(body.periodDays, body.periodDays < 100 ? 2 : 1) + " days",
         ),
       ],

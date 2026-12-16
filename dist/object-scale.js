@@ -28,7 +28,12 @@ export function scaleFor(n) {
   if (!n) return null;
   const diameter = n.body?.diameterKm || n.sizeKm || knownSizes[n.id];
   if (diameter > 0) return {
-    label: n.asteroid ? "Effective diameter" : n.category === "galaxies" || n.id === "milky-way" ? "Approximate stellar span" : "Diameter",
+    label: n.asteroid ? "Effective diameter"
+      : n.satellite ? "Mean diameter"
+      : n.body?.letter ? "Estimated diameter"
+      : n.body ? "Equatorial diameter"
+      : n.category === "galaxies" || n.id === "milky-way" ? "Approximate stellar span"
+      : "Diameter",
     km: diameter,
   };
   if (n.system) {
