@@ -23,7 +23,7 @@ async function observe() {
   const {hasVolume} = await import("./volumes.js");
   const {moonRadii} = await import("./moon-geometry.js");
   const {moonDetailStatus} = await import("./moon-model.js");
-  const {loadCluster} = await import("./cluster-view.js");
+  const {loadCluster,ClusterRenderer} = await import("./cluster-view.js");
   const {remnantAsset} = await import("./remnant-view.js");
   const {chartFor} = await import("./sky-layout.js");
   const {StellarDisc} = await import("./stellar-disc.js");
@@ -46,6 +46,37 @@ async function observe() {
         calls.push(name);
       return result;
     };
+  }
+  // The large model can finish before an orbiting moon or a chart
+  // thumbnail. Observe the actual incremental draws, without prefetching
+  // assets the application would otherwise have skipped.
+  let pending;
+  const cluster = ClusterRenderer.prototype.draw;
+  ClusterRenderer.prototype.draw = function(ctx,node,...args) {
+    const status = cluster.call(this,ctx,node,...args);
+    if (pending && status!=="ready") pending.add(node.id);
+    return status;
+  };
+  const preview = Volumes.prototype.preview;
+  Volumes.prototype.preview = function(ctx,node,...args) {
+    const ok = preview.call(this,ctx,node,...args);
+    if (pending && !ok) pending.add(node.id);
+    return ok;
+  };
+  const proto=CanvasRenderingContext2D.prototype, label=proto.fillText;
+  const placeholders=new Set(["Loading…","Unavailable","···","–"]);
+  proto.fillText = function(text,...args) {
+    if (pending && placeholders.has(text) &&
+        (this.canvas===scene.canvas || this.canvas===scene.front?.canvas))
+      pending.add(text);
+    return label.call(this,text,...args);
+  };
+  function visibleModelsReady() {
+    pending=new Set();
+    try {
+      scene.draw(performance.now());
+      return !pending.size;
+    } finally {pending=null;}
   }
   const sleep = ms => new Promise(done => setTimeout(done,ms));
   async function waitFor(ok,id) {
@@ -93,12 +124,15 @@ async function observe() {
     scene.draw(performance.now());
     const settled = () => {
       if (scene.node!==n || scene.flight) return false;
+      if (scene.polar && (scene.constellations.status()!=="ready" || (scene.night && !scene.sky))) return false;
       if (n.body && (!scene.globes.images.get(id)?.image ||
           scene.globes.detailAssets(n.body).some(a => a && a.state !== "ready"))) return false;
       if (n.remnant && !remnantAsset(id).value) return false;
       if (n.cluster && !loadCluster(id).value) return false;
       if (id==="clusters" && [...scene.points.keys()].some(key=>!loadCluster(key).value)) return false;
       if (moonRadii[id] && moonDetailStatus(id)!=="ready") return false;
+      if (id==="moons" && [...scene.points.keys()].some(key=>
+          moonRadii[key] && moonDetailStatus(key)!=="ready")) return false;
       return !document.querySelector(".model-notice:not([hidden])");
     };
     await waitFor(settled,id);
@@ -124,6 +158,8 @@ async function observe() {
       scene.draw(performance.now());
       if (i===2 || hasVolume(n) || kind==="chart") await sleep(200);
       await waitFor(settled,id);
+      if (kind==="chart" || scene.orbitScene)
+        await waitFor(visibleModelsReady,id+" previews");
       blank.fillStyle="#02060c"; blank.fillRect(0,0,size,size);
       scene.background.draw = function(...args) {
         const result=back.apply(this,args);
@@ -193,10 +229,26 @@ try {
   const page = await browser.newPage({viewport:{width:1080,height:720},reducedMotion:"reduce"});
   const errors=await configure(page,engine,cpu,url);
   page.on("pageerror",err=>console.error("page",String(err).slice(0,240)));
-  page.on("response",r=>{if (r.url().startsWith(url) && r.status()>=400)
-    console.error("HTTP",r.status(),r.url().slice(url.length))});
-  page.on("requestfailed",r=>{if (r.url().startsWith(url))
-    console.error("request",r.url().slice(url.length),r.failure()?.errorText)});
+  // Include stylesheets. A healthy canvas can outlive a failed CSS load.
+  function networkError(message) {
+    console.error(message);
+    errors.push(message);
+  }
+  page.on("response",r=>{
+    if (r.url().startsWith(url+"/") && r.status()>=400)
+      networkError("HTTP "+r.status()+" "+r.url().slice(url.length));
+  });
+  page.on("requestfailed",r=>{
+    if (r.url().startsWith(url+"/"))
+      networkError(r.failure()?.errorText+" "+r.url().slice(url.length));
+  });
+  let gallery;
+  page.on("request",r=>{
+    if (!gallery || !r.url().includes("/assets/models/")) return;
+    const name=r.url().split("/").at(-1);
+    if (gallery.has(name)) networkError("repeated visible moon map "+name);
+    gallery.add(name);
+  });
   await page.clock.setFixedTime(new Date("2026-12-16T12:00:00Z"));
   await page.goto(url+"/cosmos.html#earth",{timeout:60000});
   await page.locator("#sky-title").waitFor();
@@ -209,9 +261,11 @@ try {
     const slot=i%24;
     if (!slot) await page.evaluate(()=>window.newSheet());
     try {
+      gallery=id==="moons" ? new Set() : null;
       const {frames,...row}=await page.evaluate(arg=>window.review(arg),{
         id,slot,cpu,save:process.env.FRAMES!=="0",
       });
+      if (gallery) console.log("gallery requests",gallery.size,[...gallery].filter(k=>!k.endsWith("-small.webp")));
       if (frames) await saveFrame(id,frames);
       const hash=row.samples.map(s=>s.hash).join("/");
       if (hashes.has(hash)) row.errors.push("duplicate "+hashes.get(hash));

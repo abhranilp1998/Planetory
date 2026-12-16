@@ -22,6 +22,7 @@ import {
 import { previewOrbits, paintOrbits } from "./model-preview.js";
 import { drawBlast } from "./blast.js";
 import { remnantAsset } from "./remnant-view.js";
+import { beginMoonGallery, finishMoonGallery } from "./moon-model.js";
 import { Volumes, hasVolume } from "./volumes.js";
 import {
   drawSmall,
@@ -354,6 +355,7 @@ export class CosmicScene {
     this.inspecting = false;
     this.hovered = null;
     this.stage.style.cursor = "";
+    if (old?.id === "moons" && n !== old) finishMoonGallery(false);
     this.node = n;
     this.pairSummary?.remove();
     this.stage.querySelector("#subject")?.classList.toggle("stellar-pair-view", !!(n.skyPair || n.radiusPair));
@@ -928,6 +930,15 @@ export class CosmicScene {
     };
   }
   draw(t) {
+    if (this.node?.id !== "moons") return this.paintScene(t);
+    beginMoonGallery();
+    try {
+      return this.paintScene(t);
+    } finally {
+      finishMoonGallery();
+    }
+  }
+  paintScene(t) {
     const { ctx: c, node: n, w, h, dpr, clock } = this;
     if (!n || !w || !h) return;
     this.updateOrbits();

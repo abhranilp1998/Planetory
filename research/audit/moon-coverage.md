@@ -80,3 +80,18 @@ node moon-coverage.mjs chrome webkit firefox
 node texture-limits.mjs chrome webkit firefox
 node moon-touch.mjs
 ```
+
+## LOAD-04 · P1 · Enlarged Moons index
+
+The full-size moon images are shared by the index and the main viewer. At 1080 × 720 and 2.65×, eight visible cards needed nine maps, including the Mimas normal map. A six-entry cache evicted active images. A traced local run requested Io, Callisto and Mimas again. One Pages retest failed to settle within 22 seconds even though the preview cards were visible. Leaving a frame early made this easy to miss in screenshots.
+
+The index now records which detail images it actually draws and protects those from eviction. Pending images retain their deadline. The normal cache limit of six settled maps resumes when users zoom back out or leave. This trades temporary decoded image memory for stable detail. It does not increase startup transfers.
+
+A regression test draws a nine-map group twenty times, verifies no duplicate images and then proves that leaving the group releases the older entries. A cold gallery in Chrome, WebKit and Firefox without WebGL requested twelve small maps and nine detail images once each. A warm visit after opening several moons required five additional maps. The browser fixture waits for requested detail and fails on a repeated asset URL in the same gallery visit.
+
+```sh
+node --test tests/moon-loading.test.mjs
+ONLY='^moons$' node tests/rendering/quality.mjs chrome
+ONLY='^moons$' node tests/rendering/quality.mjs webkit
+ONLY='^moons$' CPU=1 node tests/rendering/quality.mjs firefox
+```

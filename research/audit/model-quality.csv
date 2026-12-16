@@ -12,7 +12,7 @@ lambda-cdm,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg,10,
 radiation-only,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg,11,2354,11,0.4986,4.6344,9383,8.279,3a4933ec,b09ecafc,5b6ccdc,2381,9,0.5053,4.6426,9359,8.234,5ba67e70,df98d3e9,bb7b51ae
 matter-only,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg,12,2309,9,0.4949,4.6223,9399,8.256,902abba9,a5b4a008,b1c417e9,2366,9,0.4989,4.6298,9356,8.29,6df3f6e9,f27d71d9,d837b12c
 vacuum-only,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg,13,2288,9,0.4885,4.5915,9428,8.373,fa77c2ef,2dfcb2e,a2484db3,2320,8,0.4919,4.5995,9359,8.361,fc38f873,21862f44,f986c017
-galaxies,chart,navigation or sky chart / no solid model,sheet-0.jpg,14,47328,0,,28.9251,104452,4.06,190cf765,11e9d58b,b2692659,49011,0,,29.1999,103542,4.068,7b740b19,d3fb780e,624e278a
+galaxies,chart,navigation or sky chart / no solid model,sheet-0.jpg,14,54596,0,,29.4074,104452,4.06,f000723d,f000723d,b2692659,54062,0,,29.1999,103542,4.068,d3fb780e,d3fb780e,624e278a
 whirlpool,volume,illustrative particle depth,sheet-0.jpg,15,103095,16,18.5947,76.0097,218125,7.063,8d5e29c,b051a277,f6b7fdcd,102298,16,18.4856,75.6363,217600,7.07,12518e70,efd7ac41,8fbb8632
 sombrero,volume,illustrative particle depth,sheet-0.jpg,16,78796,44,9.4511,85.0277,228930,8.14,b594fab6,1877f5c5,5e9fd15a,78077,37,9.3938,84.6801,228849,8.132,b9618abe,c60b0a08,c40a4888
 pinwheel,volume,illustrative particle depth,sheet-0.jpg,17,104746,12,13.3023,66.9493,216378,7.715,8c9b9120,c8bc0d17,7d8ad9a6,103447,11,13.1898,66.5811,216073,7.716,480df36b,ba8c7cc0,7c8ff6f5
@@ -25,7 +25,7 @@ cartwheel,volume,illustrative particle depth,sheet-0.jpg,23,120894,7,20.3442,43.
 stephans-quintet,volume,illustrative particle depth,sheet-0.jpg,24,65586,194,14.7668,49.7218,142724,4.849,42f00608,9ef6d928,5c8fcb20,64996,176,14.6914,49.4878,141950,4.847,4290bf26,75b7bf6,10e8d683
 ngc-1300,volume,illustrative particle depth,sheet-1.jpg,1,93072,10,19.4011,38.6078,116994,6.32,b688c4ff,8166dc19,5aed684f,92316,6,19.2705,38.4408,116525,6.318,626c7637,f1877bb0,89b9e46b
 stars,chart,navigation or sky chart / no solid model,sheet-1.jpg,2,33616,0,,15.1454,25224,2.617,66fd7af4,66fd7af4,8d7b1a60,33577,0,,15.0774,25201,2.596,ca4ea0f,ca4ea0f,c506b7b2
-sun,star,dwarf / simulated photosphere,sheet-1.jpg,3,82049,0,4.1582,103.3516,230399,6.208,79b5a050,e7ff47b6,a2e4cb1e,81263,0,3.6935,101.8537,230400,6.412,d91083a9,9995e04,720907b8
+sun,star,dwarf / simulated photosphere,sheet-1.jpg,3,82049,0,4.1582,103.3516,230399,6.208,79b5a050,e7ff47b6,a2e4cb1e,81553,0,3.8667,101.8188,230400,6.412,17c54fbf,dc7da225,720907b8
 proxima-centauri,star,dwarf / simulated photosphere,sheet-1.jpg,4,222273,0,11.5532,79.2576,230400,7.877,30dd5f0f,bf521c9b,c077e0d4,222017,0,10.685,77.4666,230400,7.569,7cfec2ea,e5fadb65,8af253b
 barnards-star,star,dwarf / simulated photosphere,sheet-1.jpg,5,222273,0,11.7541,84.0673,230400,7.521,8e2e60f8,1382789b,3ebd6f59,222017,0,10.7831,82.5888,230400,7.11,10c0c717,c6dfdd0d,7b9469b0
 sirius,star,binary / simulated photosphere,sheet-1.jpg,6,156287,0,4.3869,129.2744,230400,3.651,37e3cee,c5f6ea0b,82cbcae0,155727,0,4.2372,128.8914,230400,3.711,55915d59,3015f360,94821aa7
@@ -152,7 +152,7 @@ venus,planet,mapped globe / finite resolution,sheet-6.jpg,6,82296,0,3.242,79.419
 earth,planet,map and local tiles / finite coverage,sheet-6.jpg,7,68754,199,9.189,44.6892,220158,4.063,cb946f56,c8fbbded,ddb0215d,68899,173,9.0946,44.5973,220005,3.932,99e7f609,df7e65da,8aa8476c
 mars,planet,map and MOLA slope shading / fixed silhouette,sheet-6.jpg,8,48991,88,4.5092,38.8717,229235,2.145,ae3071b,ecc45a2b,9870409d,48910,172,4.4825,38.2947,229315,2.127,53b27754,3589e38d,674ddc95
 jupiter,planet,mapped globe / finite resolution,sheet-6.jpg,9,29862,38,4.2802,58.0952,168917,2.654,6375be27,3c1a7bf9,ef62f9a2,29943,21,4.2315,57.3468,168977,2.749,814be1a8,791476f4,8b4d10cd
-saturn,planet,mapped globe / finite resolution,sheet-6.jpg,10,38525,1,6.089,45.2268,120914,3.031,a6a9d093,47c000fc,7867266c,37084,0,5.3266,44.3997,120793,2.894,bf1073af,d59aec11,e0b9ade5
+saturn,planet,mapped globe / finite resolution,sheet-6.jpg,10,38525,1,6.089,45.2268,120914,3.031,a6a9d093,47c000fc,7867266c,37848,0,5.9086,44.7092,120793,2.894,99da00e0,de5d9f19,e0b9ade5
 uranus,planet,mapped globe / finite resolution,sheet-6.jpg,11,37963,0,3.9779,71.5989,191160,1.758,9f5e3065,fa393e4d,28f149f4,37803,0,4.018,71.0033,190977,1.889,e28f8ce7,f08d437d,e09fd506
 neptune,planet,mapped globe / finite resolution,sheet-6.jpg,12,29448,0,1.9347,29.0322,140938,1.922,9ba3dcf5,3624edc7,e069ada4,29063,0,2.0015,28.4727,140909,1.701,5c9b1731,f85d3ce,1507f6a8
 trappist-1-star,star,dwarf / simulated photosphere,sheet-6.jpg,13,78511,0,4.5245,73.9386,230400,7.775,50d01d70,f6fad8a8,88f4b416,78359,0,4.1509,72.1608,230400,8.039,5f985972,c54a8425,45c00359

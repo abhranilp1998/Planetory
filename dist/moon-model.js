@@ -13,19 +13,41 @@ let gpu, mimas;
 export function loadSurface(key, img = new Image()) {
   return loadModelImage("./assets/models/" + key + ".webp", img);
 }
-// Keep six settled detail maps. Pending decodes have their own 15 s
+// Keep six settled maps or the visible gallery, whichever is larger.
+// Pending decodes have their own 15 s
 // deadline, so leaving and returning can share the same in-flight image.
 const recovered = new WeakSet();
 let recentDetail;
+const visible = new Set();
+let gallery = false;
+// Only a magnified chapter draws more than six large maps at once. Collect
+// the maps actually requested by this frame, including Mimas's second map.
+// A model settling after a navigation uses the latest visibility set.
+export function beginMoonGallery() {
+  visible.clear();
+  gallery = true;
+}
+export function finishMoonGallery(keep = true) {
+  gallery = false;
+  if (!keep) visible.clear();
+  trimDetails();
+}
 function trimDetails() {
   let settled = 0;
-  for (const [key, asset] of [...images].reverse()) {
+  const candidates = [];
+  for (const [key, asset] of images) {
     if (key.endsWith("-small") || asset.state === "loading") continue;
-    if (++settled > 6) images.delete(key);
+    settled++;
+    if (!visible.has(key)) candidates.push(key);
   }
+  // Map iteration is oldest first. Returning to thumbnails or leaving
+  // the collection restores the six-map budget without another download.
+  for (let i = 0; i < candidates.length && settled > 6; i++, settled--)
+    images.delete(candidates[i]);
 }
 function imageAsset(key) {
   const detail = !key.endsWith("-small");
+  if (gallery && detail) visible.add(key);
   let asset = images.get(key);
   if (!asset) {
     asset = loadSurface(key);

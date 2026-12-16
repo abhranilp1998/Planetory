@@ -1,5 +1,33 @@
 # Verification log · 16–17 December 2026
 
+## Rendering and model review
+
+[Application commit e4106ce](https://github.com/abhranilp1998/Planetory/commit/e4106ce1a4cb43d3b403311e97277dff2f3892ff) passed [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49909292377). Pages deployment 8613945604 reported success at 21:29:12 UTC on 16 December 2026, 02:59:12 IST on 17 December. The published dist tree is `c162dc8e469ea1a33892927031b582da64f74d62`. Syntax checks and all 252 local Node tests passed. No release or tag was created. The latest GitHub Release at verification was [v1.2.0](https://github.com/abhranilp1998/Planetory/releases/tag/v1.2.0).
+
+The [public site](https://abhranilp1998.github.io/Planetory/) matched the checkout on all 248 code and revision requests. A full comparison found 1,062 site files and 1,183 matching responses including revision URLs and the root page, totaling 55,438,007 decoded bytes with zero failures. This total includes repeated resources under different URLs. It is not an initial page transfer measurement.
+
+### Public rendering and interaction
+
+The [model review](model-quality.md) explains what constitutes a route, model, projection and illustration. The public tests used the deployed modules via the site’s own import maps. Network isolation allowed same-origin assets while excluding external providers. Browser failures were injected only in the test context. All touch sizes represent emulation.
+
+| Browser test | Evidence on Pages |
+|---|---|
+| quality.mjs | All 292 routes on Chrome with Metal and with WebGL disabled. Each route supplied three captures per configuration. Turn checks applied to 278 routes. |
+| rock-quality.mjs and rock-touch.mjs | All 488 published render rows matched the [local CSV](rock-quality.csv) byte for byte. Three emulated viewports covered the expanded belt inspector, geometry toggle, gestures and reset, along with all six dedicated asteroids and both Martian moons. Gaspra initially missed the moving buffer during local testing. Passing gesture state explicitly fixed the failure. |
+| stellar-quality.mjs | Chrome WebGL and software each captured 258 disk and center samples across 123 stars and six component materials. The pulsar beam check used the rendered canvas and a drag. |
+| planet-quality.mjs | [Mars on a narrow screen](evidence/models/mars-pages.png). Both screens recovered a deliberately failed slope request using Retry HD. Registration, seam, relief response and software comparisons passed. |
+| moon-touch.mjs and moon-loading.mjs | All twelve mapped moons passed 2.50× pinch, drag and reset. The central crop returned to its initial green values within the displayed 0.01 precision. [Mimas after a gesture](evidence/models/mimas-pages.png). Chrome, Firefox and WebKit visited Titan in both viewers. Each visit requested the preview and detail once and opened the haze source. |
+| ground-quality.mjs | [Lettering on the public site](evidence/models/planetarium-pages.png) and paving, source colors, walking, rooftop return and reset passed in Chrome without WebGL at 390 × 844 and 1280 × 800. The desktop path recovered from an interrupted local vector tile. |
+| orbit-focus.mjs and meteors.mjs | Chrome, Firefox and WebKit exercised path approach, information, manual zoom and Sun handoff in both viewers, then each opened, rotated and reset the nine meteor simulations. |
+
+The first public and local sweeps caught different stages of progressive drawing on some indexes and orbit scenes. Checking a primary texture alone missed these secondary loads. The follow-up test watches actual volume preview returns, cluster readiness and visible loading markers before capturing. It does not prefetch or replace an object. See the [view register](model-quality.csv) for measurements. Contact sheets aid visual review and cannot prove the absence of defects at every possible angle or zoom. Two archive meshes retain open edges. Physical-device behavior, smoothness on lower-end GPUs, externally hosted map coverage and unobserved surfaces remain outside these checks.
+
+### Secondary loading observations
+
+Of 876 luminance hash comparisons per renderer configuration in the second complete sweep, Chrome matched 873 with WebGL and 874 with WebGL disabled. Every discrepancy was in a chart. The Universe, Star chart and Night sky entries were caught at different stages of cluster or constellation loading. All five affected or neighboring charts in the focused check (Universe, Galaxies, Clusters, Star chart and Night sky) matched on all three frames in both configurations after waiting for their secondary data. The Moons index difference exposed LOAD-04 below.
+
+During a separate focused repeat, one response for the explore.css revision returned HTTP 503. This was not seen in the byte comparison. The fixture now fails on same-origin HTTP errors or failed requests even if the canvases draw. Fresh public Chrome WebGL and software sessions then passed the seven-route subset with the stylesheet. The cause of the isolated response is unknown.
+
 ## Orbit navigation and system models
 
 [Application commit a7e3b64](https://github.com/abhranilp1998/Planetory/commit/a7e3b64eb77dcdbe5406ee99c120ccadbe7deec4) passed [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49902501877). Pages deployment 8613126298 reported success at 20:55:23 UTC on 16 December 2026, 02:25:23 IST on 17 December. The dist tree is `e0dafa5910eba618a75e51ea50a524d330447615`. All 240 local Node tests and the site syntax checks passed. The generated object register contains 880 rows. None of the component markers added a catalog object.

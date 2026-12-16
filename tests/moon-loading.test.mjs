@@ -134,3 +134,23 @@ test("The marker and preview can draw while the moon's full map is explicitly pe
   assert.equal(await ready,"ready");
   assert.equal(api.moonDetailStatus("europa"),"ready");
 });
+
+test("visible gallery maps survive the six-entry cache and release on exit", async t => {
+  const api = await harness(t,"gallery",img=>img.finish());
+  const ids = ["io","europa","ganymede","callisto","titan","rhea","dione","triton","miranda"];
+  function frame() {
+    api.beginMoonGallery();
+    const states = ids.map(id=>api.moonStatus(id,true));
+    api.finishMoonGallery();
+    return states;
+  }
+  frame();
+  await Promise.all(ids.map(id=>api.prepareMoon(id,true)));
+  for (let i=0;i<20;i++) assert.ok(frame().every(s=>s==="ready"));
+  assert.equal(api.requests.length, 2*ids.length);
+  api.finishMoonGallery(false);
+  for (const id of ids.slice(-6)) await api.prepareMoon(id,true);
+  assert.equal(api.requests.length,2*ids.length);
+  await api.prepareMoon("io",true);
+  assert.equal(api.requests.length,2*ids.length+1);
+});
