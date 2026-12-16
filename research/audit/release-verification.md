@@ -65,3 +65,25 @@ done
 node quality.mjs chrome
 CPU=1 node quality.mjs chrome
 ```
+
+## Public verification
+
+GitHub Actions [49919703532](https://github.com/abhranilp1998/Planetory/actions/runs/49919703532) built and deployed [3c5818f](https://github.com/abhranilp1998/Planetory/commit/3c5818f03d3c8d2ecf7e051b5ec9b3b11c0ac122) to [Pages](https://abhranilp1998.github.io/Planetory/). The published directory has Git tree ID `3b066ec6f48b26410dea9f8762ed88bcd547035f`. Deployment 8615241249 reported success on 16 December 2026 at 22:22 UTC. The comparison fetched 1,063 files plus the root and versioned URLs. All 1,185 responses matched the checkout byte for byte. This measures what the test machine retrieved, without cache-busting parameters.
+
+* **Rotation.** The [public Chrome timing rows](motion-cadence.csv) for 3c5818f cover all nine scenes. On this machine Chrome Metal drew 60.0–60.2 times per second, within sampling variation around 60 Hz. With WebGL disabled, Andromeda reached 39.7, Earth 41.3 and the Solar System 60.0. No interval in either nine-scene sample exceeded 50 ms.
+* **Rendering.** Both full public runs passed. All 876 sample hashes per renderer matched the local captures, including the repeated chart samples. The hashes summarize luminance over a model crop, independent of the navigation overlay. The 488-row public rock report matched the local CSV. Inspectors passed on four desktop or emulated viewport configurations.
+* **Science.** The three browsers checked Mercury, Neptune, the Sun, the Moon and both Alpha Centauri profiles on Pages. The two markers on the radiation-only screen moved from 81.03–81.25 px separation to 163.18–163.76 px in the screen capture test. Swapping between the four model curves preserved their shared reference value.
+* **Interaction.** All three engines passed the public panel, path targeting, compact layout, flight and reverse navigation checks. Explorer wheel tests across the three engines and two rendering configurations settled in 147–193 ms with eight or nine changes. A Deep Sky wheel sample produced nine visible changes in Chrome and WebKit and five in Firefox. Its measured cursor drift stayed below 0.13 px. The three scale bars moved and fit their labels. Chrome passed the 23-route wheel screen comparison and the phone and tablet gestures listed above. The touch input was emulated.
+* **Recovery.** Both public Titan routes fetched one preview and one detailed map per visit in each browser. The 1024-pixel map reached the ready state in all six visits. The public Mars test withheld the initial relief response in the browser, then restored it. The production server was never modified to simulate a fault.
+
+To compare the same browser, renderer and date, capture local and public results in different directories. The comparison is read-only. It rejects incomplete catalog order, failed samples, a renderer or environment mismatch, and differing hashes. A disagreement calls for screenshot review. It can also result from changing GPU drivers or browser versions.
+
+```sh
+LOCAL=$(mktemp -d)
+PUBLIC=$(mktemp -d)
+RESULTS="$LOCAL" node tests/rendering/quality.mjs chrome
+RESULTS="$LOCAL" CPU=1 node tests/rendering/quality.mjs chrome
+RESULTS="$PUBLIC" PAGES=1 node tests/rendering/quality.mjs chrome
+RESULTS="$PUBLIC" PAGES=1 CPU=1 node tests/rendering/quality.mjs chrome
+node scripts/model-quality.mjs --compare-live "$LOCAL/chrome-gl" "$LOCAL/chrome-cpu" "$PUBLIC/chrome-gl" "$PUBLIC/chrome-cpu"
+```

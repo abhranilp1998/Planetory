@@ -8,12 +8,19 @@ import { moonRadii } from "../dist/moon-geometry.js";
 import { redshiftCount } from "../dist/redshift-field.js";
 import { exoplanetView } from "../dist/materials.js";
 
-const [gpuDir, cpuDir] = process.argv.slice(2);
+// --compare-live takes local GPU, local CPU, public GPU, public CPU.
+// Comparison is read-only. Never write network results over local evidence.
+const args = process.argv.slice(2);
+const compare = args[0] === "--compare-live";
+if (compare) args.shift();
+assert.equal(args.length, compare ? 4 : 2, "Unexpected model capture directories");
+const [gpuDir, cpuDir, publicGpuDir, publicCpuDir] = args;
 const directory = new URL("../research/audit/", import.meta.url);
-function load(dir, cpu) {
+function load(dir, cpu, live = false) {
   const run = JSON.parse(readFileSync(join(dir,"frames.json"), "utf8"));
+  assert.ok(run.renderer, dir);
   assert.equal(run.renderer === "no WebGL", cpu);
-  assert.equal(run.live, false, "Keep published checks separate from the local baseline");
+  assert.equal(run.live, live, "Unexpected source for " + dir);
   assert.deepEqual(run.errors, []);
   assert.deepEqual(run.rows.map(r => r.id), [...objects.keys()]);
   for (const row of run.rows) {
@@ -22,9 +29,30 @@ function load(dir, cpu) {
     assert.ok(row.samples[0].signal >= 100 && row.samples[2].zoomDelta > 0, row.id);
     if (row.rotation) assert.ok(row.samples[1].delta > 0, row.id);
   }
-  return run.rows;
+  return run;
 }
-const gpu = load(gpuDir,false), cpu = load(cpuDir,true);
+const accelerated = load(gpuDir, false), software = load(cpuDir, true);
+if (compare) {
+  for (const [local, remote] of [
+    [accelerated, load(publicGpuDir, false, true)],
+    [software, load(publicCpuDir, true, true)],
+  ]) {
+    assert.equal(remote.renderer, local.renderer, "Use the same browser and renderer for both captures");
+    const differences = [];
+    for (const [index, row] of local.rows.entries()) {
+      const published = remote.rows[index];
+      assert.equal(published.kind, row.kind, row.id);
+      assert.equal(published.rotation, row.rotation, row.id);
+      for (const [i, sample] of row.samples.entries()) {
+        assert.match(sample.hash, /^[0-9a-f]{1,8}$/, row.id);
+        if (sample.hash !== published.samples[i].hash)
+          differences.push(row.id + " sample " + (i + 1));
+      }
+    }
+    assert.deepEqual(differences, [], local.renderer + " luminance hash differences");
+    console.log(local.renderer, local.rows.length * 3, "matching sample hashes");
+  }
+}
 
 function scope(n, kind) {
   if (kind === "chart") return "navigation or sky chart / no solid model";
@@ -55,19 +83,22 @@ function values(r) {
 }
 const metrics = ["homePixels","homeWhite","turnDelta","zoomDelta","zoomPixels","zoomGradient",
   "homeHash","turnHash","zoomHash"];
-const records = [["id","kind","interpretation","sheet","slot",
-  ...["gl","sw"].flatMap(prefix=>metrics.map(col=>prefix+"_"+col))]];
-const target = new URL("evidence/models/",directory);
-mkdirSync(target,{recursive:true});
-for (const file of ["mimas.jpg","titan.jpg"])
-  copyFileSync(join(gpuDir,file),new URL(file,target));
-for (const [i,g] of gpu.entries()) {
-  const s = cpu[i];
-  assert.equal(g.kind,s.kind);
-  const file = "sheet-"+Math.floor(i/24)+".jpg";
-  if (i%24===0) copyFileSync(join(gpuDir,file),new URL(file,target));
-  records.push([g.id,g.kind,scope(objects.get(g.id),g.kind),file,i%24+1,...values(g),...values(s)]);
+if (!compare) writeLocal(accelerated.rows, software.rows);
+function writeLocal(gpu, cpu) {
+  const records = [["id","kind","interpretation","sheet","slot",
+    ...["gl","sw"].flatMap(prefix=>metrics.map(col=>prefix+"_"+col))]];
+  const target = new URL("evidence/models/",directory);
+  mkdirSync(target,{recursive:true});
+  for (const file of ["mimas.jpg","titan.jpg"])
+    copyFileSync(join(gpuDir,file),new URL(file,target));
+  for (const [i,g] of gpu.entries()) {
+    const s = cpu[i];
+    assert.equal(g.kind,s.kind);
+    const file = "sheet-"+Math.floor(i/24)+".jpg";
+    if (i%24===0) copyFileSync(join(gpuDir,file),new URL(file,target));
+    records.push([g.id,g.kind,scope(objects.get(g.id),g.kind),file,i%24+1,...values(g),...values(s)]);
+  }
+  const quote = v => /[",\n]/.test(v) ? '"'+String(v).replaceAll('"','""')+'"' : String(v);
+  writeFileSync(new URL("model-quality.csv",directory),records.map(row=>row.map(quote).join(",")).join("\n")+"\n");
+  console.log(gpu.length, "destinations,",gpu.filter(r=>r.rotation).length,"rotated, both renderer configurations");
 }
-const quote = v => /[",\n]/.test(v) ? '"'+String(v).replaceAll('"','""')+'"' : String(v);
-writeFileSync(new URL("model-quality.csv",directory),records.map(row=>row.map(quote).join(",")).join("\n")+"\n");
-console.log(gpu.length, "destinations,",gpu.filter(r=>r.rotation).length,"rotated, both renderer configurations");
