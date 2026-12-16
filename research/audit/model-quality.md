@@ -1,6 +1,6 @@
 # Model review · 17 December 2026
 
-**Verdict.** The viewer can render the available models at inspection scale. Several classes remain approximations. The tests cannot certify a universal AAA standard. The largest remaining limitations are two open source meshes, shared low-information asteroid envelopes, unobserved terrain, artistic stellar and exoplanet surfaces, and the cost of redrawing them on slower devices.
+**Verdict.** The viewer can render the available models at inspection scale. Several classes remain approximations. The tests cannot certify a universal AAA standard. Limitations include [two source meshes with unmatched edges](rock-quality.md#subpixel-coverage), shared asteroid outlines, unobserved terrain, illustrative stellar and exoplanet surfaces, and the cost of redrawing them on slower devices.
 
 [Per-destination browser measurements](model-quality.csv) · [Asset and science register](register.csv) · [Rock measurements](rock-quality.csv) · [Stellar measurements](star-quality.csv) · [Publication record](verification.md)
 

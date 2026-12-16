@@ -1,5 +1,13 @@
 # Verification log · 16–17 December 2026
 
+## Moon gallery and asset residency
+
+[11da7ee](https://github.com/abhranilp1998/Planetory/commit/11da7ee8cb5429b3dde9e2e25e41b4fbdb38a5d1) passed 253 local tests and [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49911039372). Pages deployment 8614164420 succeeded at 21:38:00 UTC on 16 December, 03:08 IST on 17 December. All 1,183 public responses for 1,062 files, the root and revision URLs matched the checkout (55,440,343 decoded bytes). The dist tree was `f7c97795cdac9ee7a93f7d42a0fcd25c3252abfa`.
+
+The public [Moons index](https://abhranilp1998.github.io/Planetory/cosmos.html#moons) requested 12 previews and nine detail images once each on a cold visit in Chrome, WebKit and Firefox with WebGL disabled in Firefox. During a full tour, Chrome requested four additional maps with WebGL and five without. The other maps were already resident. No repeated URL within the gallery visit or missed load deadline was observed. Chrome touch emulation exercised all twelve mapped moons at 2.50×, with drag and reset. Both orbit viewers passed the path approach, information and Sun handoff test.
+
+Both public Chrome configurations passed all 292 destinations under the stricter network checks. Each matched 875 of the 876 earlier local frame hashes. The sole changed frame in each configuration was the enlarged Moons index, which matched the post-fix local gallery exactly. This test compares 32-bit luminance hashes, not full pixel arrays.
+
 ## Rendering and model review
 
 [Application commit e4106ce](https://github.com/abhranilp1998/Planetory/commit/e4106ce1a4cb43d3b403311e97277dff2f3892ff) passed [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49909292377). Pages deployment 8613945604 reported success at 21:29:12 UTC on 16 December 2026, 02:59:12 IST on 17 December. The published dist tree is `c162dc8e469ea1a33892927031b582da64f74d62`. Syntax checks and all 252 local Node tests passed. No release or tag was created. The latest GitHub Release at verification was [v1.2.0](https://github.com/abhranilp1998/Planetory/releases/tag/v1.2.0).
@@ -24,7 +32,7 @@ The first public and local sweeps caught different stages of progressive drawing
 
 ### Secondary loading observations
 
-Of 876 luminance hash comparisons per renderer configuration in the second complete sweep, Chrome matched 873 with WebGL and 874 with WebGL disabled. Every discrepancy was in a chart. The Universe, Star chart and Night sky entries were caught at different stages of cluster or constellation loading. All five affected or neighboring charts in the focused check (Universe, Galaxies, Clusters, Star chart and Night sky) matched on all three frames in both configurations after waiting for their secondary data. The Moons index difference exposed LOAD-04 below.
+Of 876 luminance hash comparisons per renderer configuration in the second complete sweep, Chrome matched 873 with WebGL and 874 with WebGL disabled. Every discrepancy was in a chart. The Universe, Star chart and Night sky entries were caught at different stages of cluster or constellation loading. All five affected or neighboring charts in the focused check (Universe, Galaxies, Clusters, Star chart and Night sky) matched on all three frames in both configurations after waiting for their secondary data. The Moons index difference exposed [LOAD-04](moon-coverage.md#load-04--p1--enlarged-moons-index).
 
 During a separate focused repeat, one response for the explore.css revision returned HTTP 503. This was not seen in the byte comparison. The fixture now fails on same-origin HTTP errors or failed requests even if the canvases draw. Fresh public Chrome WebGL and software sessions then passed the seven-route subset with the stylesheet. The cause of the isolated response is unknown.
 

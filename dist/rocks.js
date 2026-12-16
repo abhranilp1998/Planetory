@@ -96,6 +96,7 @@ export function isRock(obj) {
   return numbered(obj) || records.has(keyOf(obj));
 }
 const damitBase = "https://damit.cuni.cz/projects/damit/";
+const openFits = new Set([6048, 6085]); // Prymno and Modestia
 function solution(key, obj) {
   return (
     !Object.hasOwn(models, key) &&
@@ -125,8 +126,8 @@ export function rockNote(obj) {
     const attribution = fit[2].length ? "" : " No study linked in the DAMIT record.";
     const companion = key === "ida"
       ? " Galileo’s image shows Dactyl. The 3D model depicts Ida alone." : "";
-    const boundary = fit[0] === 6048 || fit[0] === 6085
-      ? " The archive mesh contains open edges. Small gaps may appear during rotation." : "";
+    const boundary = openFits.has(fit[0])
+      ? " The archive mesh contains open edges. Subpixel seams are softened for display." : "";
     return "DAMIT reconstruction. The viewing angle and fine surface detail are illustrative." +
       companion + boundary + quality + alternatives + comparison + attribution;
   }
@@ -512,6 +513,21 @@ export function spectralTint([,blue,cyan,green,orange,red], brightness) {
 // without importing the entire orbit table at startup. Covered by parity tests.
 const cardAlbedo = { 4: .4228, 243: .262, 253: .0436, 951: .246 };
 
+// A set bit identifies the vertex opposite an unmatched directed edge.
+// Never weld, relocate or add vertices to a published shape.
+function boundaryMasks(faces) {
+  const unmatched = new Map();
+  const masks = new Uint8Array(faces.length / 3);
+  for (let i = 0; i < faces.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = faces[i + (j + 1) % 3], b = faces[i + (j + 2) % 3];
+      if (!unmatched.delete(b * 65536 + a)) unmatched.set(a * 65536 + b, i + j);
+    }
+  }
+  for (const j of unmatched.values()) masks[Math.floor(j / 3)] |= 1 << (j % 3);
+  return masks;
+}
+
 function mesh(obj, key, source, n) {
   const fit = obj.diameterOnly ? null : beltFits[obj.number];
   if (fit?.components) source = binarySurface(fit, n);
@@ -522,9 +538,14 @@ function mesh(obj, key, source, n) {
   const tone = new Float32Array(count).fill(1);
   if (source?.bytes) readGrid(source, n, grid, p, tone);
   else if (!source) referenceSurface(fit?.axes || studies[key]?.[6] || [1,1,1], grid, p, tone);
-  // Some packed survey triangles contain a collapsed edge. Its endpoints
-  // occupy the same point but collect light from different neighboring
-  // faces. Join only those neighbors, preserving the archived topology.
+  // A very short edge between long triangles can produce a bright line
+  // when its endpoints collect light from different faces. Share normals
+  // along DAMIT edges spanning at most one pixel at 512 px diameter. This
+  // model-space threshold stays fixed during zoom. Preserve fine edges in
+  // spacecraft and other meshes, joining only exact coincidences there.
+  const archive = source?.p && solution(key, obj);
+  const boundary = openFits.has(archive?.[0]) ? boundaryMasks(faces) : null;
+  const limitSquared = archive ? (1 / 256) ** 2 : 0;
   const collapsed = new Map();
   function join(a,b) {
     const left = collapsed.get(a), right = collapsed.get(b);
@@ -547,9 +568,9 @@ function mesh(obj, key, source, n) {
     const vx = p[c] - p[a],
       vy = p[c + 1] - p[a + 1],
       vz = p[c + 2] - p[a + 2];
-    if (ux === 0 && uy === 0 && uz === 0) join(a,b);
-    if (vx === 0 && vy === 0 && vz === 0) join(a,c);
-    if (ux === vx && uy === vy && uz === vz) join(b,c);
+    if (ux*ux + uy*uy + uz*uz <= limitSquared) join(a,b);
+    if (vx*vx + vy*vy + vz*vz <= limitSquared) join(a,c);
+    if ((ux-vx)**2 + (uy-vy)**2 + (uz-vz)**2 <= limitSquared) join(b,c);
     const x = uy * vz - uz * vy,
       y = uz * vx - ux * vz,
       z = ux * vy - uy * vx;
@@ -569,7 +590,11 @@ function mesh(obj, key, source, n) {
   }
   const seed = obj.number || records.get(key)?.[0] || (key === "phobos" ? 401 : 402);
   for (let i = 0; i < normal.length; i += 3) {
-    const length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
+    let length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
+    // One unmatched fan in Prymno winds inward. Both open solutions are
+    // convex, so orient their lighting away from the interior origin.
+    if (boundary && normal[i]*p[i]+normal[i+1]*p[i+1]+normal[i+2]*p[i+2] < 0)
+      length = -length;
     normal[i] /= length;
     normal[i + 1] /= length;
     normal[i + 2] /= length;
@@ -584,6 +609,7 @@ function mesh(obj, key, source, n) {
     p,
     normal,
     faces,
+    boundary,
     tone,
     seed,
     color,
@@ -732,6 +758,14 @@ function visibility(map,size,u,v,depth,ndl) {
     b*((1-a)*(map[i+size]<=z)+a*(map[i+size+1]<=z));
 }
 
+// Nearest point along an edge, or -1 if the pixel is outside the allowed
+// subpixel footprint. Check both endpoints even on grazing projections.
+function edgeWeight(x, y, dx, dy, pad) {
+  const t = Math.max(0, Math.min(1, (x*dx + y*dy) / (dx*dx + dy*dy)));
+  const u = x - t*dx, v = y - t*dy;
+  return u*u + v*v <= pad*pad ? t : -1;
+}
+
 // Orthographic software rasterization keeps the exact same 3D geometry,
 // shading and visibility on devices where WebGL is unavailable.
 function raster(frame, model, pose, obj, offsetX, offsetY) {
@@ -811,21 +845,36 @@ function raster(frame, model, pose, obj, offsetX, offsetY) {
       ev = y2 - y0;
     const den = du * ev - dv * eu;
     if (den >= -1e-9) continue; // Screen y is down.
-    const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2))),
-      right = Math.min(width - 1, Math.floor(Math.max(x0, x1, x2)));
-    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2))),
-      bottom = Math.min(height - 1, Math.floor(Math.max(y0, y1, y2)));
+    // Independently quantized edges at a T-junction can straddle a pixel
+    // center. Allow two packed coordinate steps, never over 1/8 px.
+    const mask = model.boundary?.[i / 3];
+    const pad = mask ? Math.min(.125, 2 * half / 32767) : 0;
+    const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - pad)),
+      right = Math.min(width - 1, Math.floor(Math.max(x0, x1, x2) + pad));
+    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - pad)),
+      bottom = Math.min(height - 1, Math.floor(Math.max(y0, y1, y2) + pad));
     if (top > bottom || left > right) continue;
     const ia = ai * 3, ib = bi * 3, ic = ci * 3;
     const d1 = ev / den,
       d2 = -dv / den;
     for (let y = top; y <= bottom; y++) {
-      let beta = ((left - x0) * ev - (y - y0) * eu) / den;
-      let gamma = ((y - y0) * du - (left - x0) * dv) / den;
+      let v = ((left - x0) * ev - (y - y0) * eu) / den;
+      let w = ((y - y0) * du - (left - x0) * dv) / den;
       let index = y * width + left;
-      for (let x = left; x <= right; x++, beta += d1, gamma += d2, index++) {
-        const alpha = 1 - beta - gamma;
-        if (alpha < -1e-6 || beta < -1e-6 || gamma < -1e-6) continue;
+      for (let x = left; x <= right; x++, v += d1, w += d2, index++) {
+        let alpha = 1 - v - w, beta = v, gamma = w;
+        if (alpha < -1e-6 || beta < -1e-6 || gamma < -1e-6) {
+          if (!mask) continue;
+          // Sample on the segment to avoid extrapolating depth or light.
+          let t;
+          if ((mask & 1) && (t = edgeWeight(x-x1,y-y1,x2-x1,y2-y1,pad)) >= 0) {
+            alpha = 0; beta = 1-t; gamma = t;
+          } else if ((mask & 2) && (t = edgeWeight(x-x0,y-y0,eu,ev,pad)) >= 0) {
+            alpha = 1-t; beta = 0; gamma = t;
+          } else if ((mask & 4) && (t = edgeWeight(x-x0,y-y0,du,dv,pad)) >= 0) {
+            alpha = 1-t; beta = t; gamma = 0;
+          } else continue;
+        }
         const depth =
           alpha * view[a + 2] + beta * view[b + 2] + gamma * view[c + 2];
         if (depth <= z[index]) continue;

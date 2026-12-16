@@ -13,7 +13,9 @@ const browser=await launch("chrome");
 try {
   for (const [width,height,number,models] of [
     [360,740,243,["ida","eros","bennu"]],
+    [390,844,261,[]],
     [820,1180,90,["gaspra","vesta","phobos"]],
+    [900,1200,370,[]],
     [1024,768,4,["mathilde","deimos"]],
   ]) {
     const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,

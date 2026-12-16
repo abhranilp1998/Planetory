@@ -167,6 +167,43 @@ async function inspect({ start, length, sample, baseline }) {
     sheet: (webp ? image : sheet.canvas.toDataURL("image/jpeg",.78)).split(",")[1] };
 }
 
+// A 384 px home pose misses the cracks in these reconstructions. Count only
+// transparent pixels enclosed by eight opaque neighbors, excluding the limb.
+async function inspectBoundaries(number) {
+  const { Rocks } = await import("./rocks.js");
+  const { belt } = await import("./small-encounters.js");
+  const body = {...belt.find(b => b.number === number), plain:true};
+  const rocks = new Rocks(), size = 1280;
+  if (await rocks.prepare(body) !== "ready") throw Error(body.name+" unavailable");
+  let holes = 0, frames = 0, crop;
+  for (const lat of [-.9,0,.3,.6]) for (let j = 0; j < 24; j++) {
+    const pose = {lat, yaw:j*Math.PI/12, roll:0};
+    const {pixels} = rocks.render(body,pose,0,size);
+    frames++;
+    for (let y=1; y<size-1; y++) {
+      for (let i=4*(y*size+1)+3; i<4*((y+1)*size-1); i+=4) {
+        if (pixels[i] || !pixels[i-4] || !pixels[i+4]) continue;
+        const a = i - 4*size, b = i + 4*size;
+        if (pixels[a-4] && pixels[a] && pixels[a+4] &&
+            pixels[b-4] && pixels[b] && pixels[b+4]) holes++;
+      }
+    }
+    if (lat === .3 && j === (number === 261 ? 8 : 1)) {
+      const x = number === 261 ? 473 : 1157, y = number === 261 ? 488 : 494;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 328;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      const cut = document.createElement("canvas");
+      cut.width = cut.height = 41;
+      cut.getContext("2d").putImageData(new ImageData(pixels,size,size),20-x,20-y);
+      ctx.drawImage(cut,0,0,328,328);
+      crop = canvas.toDataURL().split(",")[1];
+    }
+  }
+  return {frames, holes, crop};
+}
+
 try {
   for (const engine of engines) {
     const browser = await launch(engine, engine === "firefox");
@@ -176,6 +213,14 @@ try {
       const errors = await configure(page,engine,engine === "firefox",url);
       await page.goto(url+(live ? "/" : "/test.html"),{timeout:90000});
       const sample = process.env.BELT_NUMBERS?.split(",").map(Number);
+      for (const n of [261,370]) {
+        if (sample && !sample.includes(n)) continue;
+        const {frames, holes, crop} = await page.evaluate(inspectBoundaries,n);
+        await writeFile(prefix+"-seam-"+n+".png",Buffer.from(crop,"base64"));
+        console.log(engine,n,frames,"poses",holes,"isolated holes");
+        assert.equal(frames,96);
+        if (!baseline) assert.equal(holes,0,"isolated gaps on "+n);
+      }
       const records=[], issues=[];
       let total=1;
       for (let start=0; start<total; start+=60) {

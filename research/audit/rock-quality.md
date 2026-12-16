@@ -10,10 +10,28 @@ The [render register](rock-quality.csv) records **488 presentations of 484 bodie
 | ROCK-02 | P1 | Dedicated Vesta, Ida, Gaspra and Mathilde lacked the belt albedos. Three also lacked the expected diameter field | Reuse JPL values and read the card diameter. Independent renderers now agree on every opening pixel | Albedo drives compressed display brightness |
 | ROCK-03 | P1 | Default inspection angles centered five close-ups on the night side | Changed the initial meridian for Aegina, Paulina, Roxane, Badenia and Bruchsalia. Their crop means rose from 16–32 to 104–145 on the 8-bit green channel. See [Roxane before](evidence/rock-quality/belt-317-before.png) and [after](evidence/rock-quality/belt-317-after.png) | Inspection angles do not represent current orbital phase |
 | ROCK-04 | P1 | 93 collapsed edges on 67 meshes had inconsistent normals where packed vertices coincide | Combine adjacent area-weighted normals only along zero-length edges. The sweep found zero remaining split normals. Vertex positions and indices stay intact | 184 zero-area triangles remain in 72 meshes and contribute no raster fragments |
-| ROCK-05 | P1 | Two source meshes have open boundaries | Both now disclose possible gaps. The topology test verifies the ten unmatched edges in each archive and checks every other belt mesh for paired edges | Open. No speculative infill |
+| ROCK-05 | P1 | Projecting two open source meshes exposed isolated transparent pixels and an inverted lighting direction | [Sample on unmatched segments](#subpixel-coverage). The topology test verifies ten unmatched edges in each archive and checks every other belt mesh for paired edges | Sampled pinholes resolved. Archive boundaries remain open |
 | ROCK-06 | P2 | The Ida description could suggest a second body in the 3D view | Distinguish [Galileo’s view of Dactyl](https://science.nasa.gov/photojournal/ida-and-dactyl-in-enhanced-color/) from the isolated Ida model and specify that DAMIT fine detail is illustrative | No Dactyl geometry added |
+| ROCK-08 | P1 | On Modestia an abrupt diagonal lighting change survived the transparency check. The ends of a very short mesh edge received different surface normals | [Share the lighting direction](#short-edge-lighting) on directly connected short DAMIT edges. Compare the expanded inspector and check the archived geometry | Display smoothing may soften a small crease. It cannot recover unknown terrain |
 
 For ROCK-05, the downloaded shapes for [261 Prymno](https://damit.cuni.cz/projects/damit/stored_files/open/65657/shape.txt) and [370 Modestia](https://damit.cuni.cz/projects/damit/stored_files/open/65863/shape.txt) matched the archived SHA-256 values in the [Prymno](../../dist/assets/rocks/damit-261.js) and [Modestia](../../dist/assets/rocks/damit-370.js) headers. Both originals have the same boundary counts as the packaged copies. An intact initial silhouette cannot exclude a gap on the far side.
+
+## Subpixel coverage
+
+The [11da7ee](https://github.com/abhranilp1998/Planetory/commit/11da7ee8cb5429b3dde9e2e25e41b4fbdb38a5d1) public opening frames passed the original test at 384 px. At 1,280 px, 24 longitudes at each of four inclinations revealed 32 isolated transparent pixel samples on Prymno and one on Modestia. The test requires eight opaque neighbors to distinguish these from the limb. The crops enlarge 41 × 41 pixels eight times with nearest sampling. The affected pixel is at the center.
+
+| Body | Before | Corrected |
+| --- | --- | --- |
+| 261 Prymno | [32 samples](evidence/rock-quality/seam-261-before.png) | [Zero](evidence/rock-quality/seam-261-after.png) |
+| 370 Modestia | [One sample](evidence/rock-quality/seam-370-before.png) | [Zero](evidence/rock-quality/seam-370-after.png) |
+
+The rasterizer recognizes unmatched edges on these two models. It samples the nearest point on the projected segment within two packed coordinate steps, capped at ⅛ pixel. Depth, shading and material coordinates use that point. The lighting direction on one inward-facing vertex fan of Prymno is oriented away from the interior. No vertices or faces were added, relocated or removed. The original meshes and their open boundary disclosures remain. Larger gaps or unsampled angles could still show discontinuities.
+
+## Short-edge lighting
+
+Compare Modestia on the right side of the expanded tablet inspector [before](evidence/rock-quality/modestia-before.png) and [after](evidence/rock-quality/modestia-after.png) at 2.4×. Vertices 320 and 321 in the packed array were separated by about 0.00127 normalized units while their normals differed by about 10°. The display now shares area-weighted normals along connected DAMIT edges spanning at most one pixel at a reference diameter of 512 px. A constant threshold in model coordinates avoids popping during zoom. Spacecraft meshes retain the exact-coincidence rule.
+
+The short-edge test covered 31,796 nonzero edges on 392 numbered bodies. Against 11da7ee, 395 opening hashes changed, all DAMIT presentations including three repeated dedicated views. No vertex-coordinate hashes, triangle counts, occupied pixel counts or close-up coverage counts changed across the 488 rows. Local Chrome, WebKit and Firefox returned identical CSVs. All three passed the 192-pose pinhole check. Local automated checks compare the depth and color of the affected pixels under cropping and check depth under relighting.
 
 ## Visual review and limits
 
@@ -23,7 +41,7 @@ The sheets pair the home view with a 384 × 240 crop of a 3,200-pixel projection
 
 The bodies look more alike at close range. Strong angular facets remain visible on Austria, Tamara and Budrosa. Huenna, Alekto and Argentina share an identical illustrative ellipsoid because each uses 0.12 mag and the same assumed third axis. All 18 single ellipsoids in the belt remain approximations. Their triangle counts describe display tessellation. The inspector’s Geometry only control removes procedural grain. See [model studies and uncertainties](asteroids.md).
 
-Chrome, WebKit and Firefox with WebGL disabled in Firefox returned identical register rows. Shape and opening frame hashes are 32-bit diagnostics. Occupied, lit, border and isolated transparent pixel counts use a 384² home frame. Changed and relit count green differences over eight levels after turning and changing the sun. Crop statistics use opaque pixels. Median horizontal green difference rose from 1.291 to 3.143. An ok flag means the sampled rendering checks passed. It gives no independent scientific validation.
+Chrome, WebKit and Firefox with WebGL disabled in Firefox returned identical register rows. Shape and opening frame hashes are 32-bit diagnostics. Occupied, lit, border and isolated transparent pixel counts use a 384² home frame. Changed and relit count green differences over eight levels after turning and changing the sun. Crop statistics use opaque pixels. Median horizontal green difference rose from 1.291 to 3.141. An ok flag means the sampled rendering checks passed. It gives no independent scientific validation.
 
 ## Interaction and performance
 
@@ -33,13 +51,15 @@ The live scene loops now explicitly signal motion to the renderer. The inspector
 
 | CSS viewport | Inspector | Drag buffer pixels | Settled pixels | Median interval between moving paints |
 | --- | --- | ---: | ---: | ---: |
-| 360 × 740 | Ida | 139,707 | 406,560 | 33 ms |
-| 820 × 1180 | Antiope | 140,049 | 658,160 | 34 ms |
+| 360 × 740 | Ida | 139,707 | 406,560 | 34 ms |
+| 390 × 844 | Prymno | 140,118 | 486,720 | 34 ms |
+| 820 × 1180 | Antiope | 140,049 | 658,160 | 35 ms |
+| 900 × 1200 | Modestia | 139,946 | 723,520 | 34 ms |
 | 1024 × 768 | Vesta | 140,288 | 627,560 | 34 ms |
 
 The inspector checks exercised 2.4× pinch, drag, Geometry only and exact sampled reset. The eight dedicated Deep Sky routes also exercised pinch, drag and reset, with moving and settled buffers observed. The checks used emulated screens. Physical devices remain untested.
 
-The full Chrome inspector sweep exercised all 480 controllers before the final normal and interaction patches. A targeted 22-object regression covered Chrome, WebKit and Firefox after the normal fix. The full render register tests the engine directly, separately from route activation.
+After the normal and coverage changes, the local Chrome inspector sweep exercised all 480 controllers. Three runs of 160 catalog entries combined in catalog order without omissions or duplicates. The test checked the title, lit pixels, keyboard turn, zoom, reset, light angle, geometry toggle and control width. The full render register tests the engine directly, separately from route activation. The [model register](model-quality.csv) includes the updated Moons and Asteroids charts and dedicated views of Ida, Gaspra and Mathilde.
 
 ## Reproduction
 

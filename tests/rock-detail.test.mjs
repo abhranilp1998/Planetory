@@ -4,6 +4,7 @@ import { Rocks, rockNote, rockSources } from "../dist/rocks.js";
 import { homePose, turn } from "../dist/orientation.js";
 import { asteroids } from "../dist/small-bodies.js";
 import { belt } from "../dist/small-encounters.js";
+import { damitCatalog } from "../dist/damit-catalog.js";
 const lookup = n => belt.find(b=>b.number===n);
 
 test("a dedicated model and its belt entry have the same material, geometry and pose", async () => {
@@ -28,7 +29,7 @@ test("a dedicated model and its belt entry have the same material, geometry and 
 
 test("cropping preserves the projected silhouette, lighting, shadow map and depth", async () => {
   const rocks = new Rocks();
-  for (const n of [4,16,90,128,288,379]) {
+  for (const n of [4,16,90,128,261,288,370,379]) {
     const body = lookup(n);
     const pose = turn(homePose(body.name.toLowerCase()), .18, -.12);
     assert.equal(await rocks.prepare(body),"ready");
@@ -101,20 +102,45 @@ test("deep magnification spends its budget on visible device pixels, including H
   assert.equal(writes.length,3);
 });
 
-test("zero-length edges in packed belt meshes shade as a single point", async () => {
+test("subpixel coverage follows open edges through crops and relighting", async () => {
   const rocks = new Rocks();
-  let checked = 0;
+  for (const [n, angle, x, y] of [[261,8,473,488],[370,1,1157,494]]) {
+    const body = lookup(n);
+    assert.equal(await rocks.prepare(body),"ready");
+    const pose = {lat:.3, yaw:angle*Math.PI/12, roll:0};
+    const crop = {left:x-20, top:y-20, width:41, height:41};
+    const full = rocks.render(body,pose,0,1280);
+    const index = 1280*y+x;
+    assert.equal(full.pixels[4*index+3],255,body.name);
+    assert.ok(Number.isFinite(full.z[index]));
+    for (const obj of [body, {...body,plain:true}, {...body,sunAngle:90}]) {
+      const area = rocks.render(obj,pose,0,1280,crop);
+      const center = 41*20+20;
+      assert.equal(area.pixels[4*center+3],255);
+      assert.ok(Math.abs(area.z[center]-full.z[index])<1e-5);
+      if (obj === body) assert.deepEqual(area.pixels.slice(center*4,center*4+4),
+        full.pixels.slice(index*4,index*4+4));
+    }
+  }
+});
+
+test("short DAMIT edges and collapsed edges shade continuously without closing archive boundaries", async () => {
+  const rocks = new Rocks();
+  let checked = 0, short = 0;
   for (const body of belt) {
     assert.equal(await rocks.prepare(body),"ready");
     rocks.render(body,homePose(body.name.toLowerCase()),0,64);
-    const {p,faces,normal} = [...rocks.cache.values()].at(-1);
+    const {p,faces,normal,boundary:masks} = [...rocks.cache.values()].at(-1);
     const edges = new Set();
     for (let j = 0; j < faces.length; j++) {
       const i = faces[j], k = faces[j%3 === 2 ? j-2 : j+1];
       edges.add(i*65536+k);
       const a=i*3,b=k*3;
-      if (i>=k || p[a]!==p[b] || p[a+1]!==p[b+1] || p[a+2]!==p[b+2]) continue;
-      checked++;
+      if (i>=k) continue;
+      const span = Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2]);
+      if (span > (damitCatalog[body.number] ? 1/256 : 0)) continue;
+      if (span === 0) checked++;
+      else short++;
       assert.deepEqual(normal.subarray(a,a+3),normal.subarray(b,b+3),body.name);
       assert.ok(Math.hypot(...normal.subarray(a,a+3)) > .999,body.name);
     }
@@ -124,7 +150,17 @@ test("zero-length edges in packed belt meshes shade as a single point", async ()
       if (!edges.has(edge%65536*65536+Math.floor(edge/65536))) boundary++;
     // DAMIT 6048 and 6085 reproduce the archived open boundaries.
     assert.equal(boundary,[261,370].includes(body.number)?10:0,body.name);
-    if (boundary) assert.match(rockNote(body),/open edges/);
+    if (boundary) {
+      assert.match(rockNote(body),/open edges/);
+      for (let a=0; a<p.length; a+=3)
+        assert.ok(normal[a]*p[a]+normal[a+1]*p[a+1]+normal[a+2]*p[a+2]>0,body.name);
+      for (let j=0; j<faces.length; j++) {
+        const i = j - j%3;
+        const a = faces[i+(j+1)%3], b = faces[i+(j+2)%3];
+        assert.equal(!!(masks[i/3] & (1 << (j%3))), !edges.has(b*65536+a));
+      }
+    } else assert.equal(masks,null);
   }
   assert.ok(checked>0,"expected collapsed edges in the packed sample");
+  assert.ok(short>0,"expected short nonzero edges in the packed sample");
 });
