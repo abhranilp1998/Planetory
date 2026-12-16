@@ -1,0 +1,87 @@
+# Verification log · 16 December 2026
+
+## Product assessment
+
+The atlas has strong Earth imagery and an unusually broad archive of small-body models. It still falls short of consistent scientific and visual quality at close range. A visitor can navigate to hundreds of objects yet see essentially the same surface treatment across a class. The strongest scientific work is often in Sources, several actions away from the model. The distinction between measured size and invented surface detail needs to survive every entry point. Initial route tests also let obstructed controls pass. The [issue register](README.md) records the fixes and outstanding risks.
+
+| Journey | Health after changes | Evidence and remaining work |
+|---|---|---|
+| 1. Open Earth | Usable on tested browsers | [Published homepage](evidence/after-chrome-01-earth.jpg). Atmosphere and Moon remain optional. In 1280 × 720 the text column has little spare room. Recheck with larger default fonts |
+| 2. Find an object | Improved | TRAPPIST-1 system [before](evidence/before-chrome-03-search.jpg) and [after](evidence/after-chrome-03-search.jpg). HIP 32349 [before](evidence/before-chrome-05-hip.jpg) and [after](evidence/after-chrome-05-hip.jpg). Both moved from zero to one match on all three browsers. M87 and M87* now open distinct records |
+| 3. Browse from a phone | Improved | [Old Contents](evidence/before-chrome-06-contents.jpg) and [new Contents](evidence/after-chrome-06-contents.jpg). All four chapters visible at 360 × 740, single-tap expansion. No physical touch or screen reader acceptance |
+| 4. Move between scales | Usable on tested paths | Clicked Universe → Local Group or Galaxies → Milky Way → star systems → Solar System → Sun. Back to the Solar System → Earth → Moon → Earth, then outward to Universe. Short screens use collection navigation. These are separate projections, with explicit scale jumps |
+| 5. Inspect and rotate | Mixed | [Saturn home](evidence/chrome-gl-saturn-home.png) and [tilted](evidence/chrome-gl-saturn-tilted.png). The planet, rings and satellite plane turn together. All 15 satellite markers moved and returned within 2 CSS pixels of their starting positions at a fixed time. No physical claim about compressed spacing |
+| 6. Read and compare | Mixed | [Rapid selection failure](evidence/rapid-before.png) and [settled Mahasim after the fix](evidence/after-mahasim.png). Different instants, not a matched pixel pair. The new route assertion checks the actual body target. Catalog measurements, diagrams and simulated surfaces still need ongoing review |
+| 7. Enter the atmosphere and land | Recovered | Each of seven stops visited in both directions, including a visible street canvas. First live Firefox run failed before thermosphere. A delayed import reproduced the lost click. Restart, failed startup and a new full journey passed on Pages. External city tiles, real GPS and panoramas not independently verified |
+| 8. Inspect distant scenes | Mixed | [Sagittarius A* before](evidence/before-sgr-a.png) and [after](evidence/after-sgr-a.png) at 320 × 640. Confirmed the description in Info. The rendered shadow and illustrative disk are distinct from the EHT observation. Galaxy depth remains substantially inferred |
+
+## Evidence and reproducibility
+
+Use the [inventory legend](inventory.md) and the linked CSV snapshots. The evidence spans staged builds, with renderer, route and publication checks kept separate. No reused historical test-results folder. Node 26 ran locally, Node 24 ran in Actions. Baseline had 168 Node tests. The final application passed 181 with zero skipped. The three main browsers were Chrome 159 on ANGLE Metal reporting Apple M4, Firefox 162 reporting ANGLE Metal and WebKit 27.2 reporting Apple GPU. The isolated pixel pass also used Chromium 160 with SwiftShader. Renderer strings may be masked. Chrome and Firefox ran with WebGL disabled as well. WebKit fallback intercepted context creation, leaving the OS compositor intact.
+
+- **Routing**. The initial 292 Deep Sky and 326 Explorer sweeps passed their old bounds tests. Direct clicks then failed. Added 768 × 1024 and center-hit tests. Reran the unshortened suites with five viewports in each mode and engine. No remaining reported failures in the [sky](sky-checks.csv) or [Explorer](explorer-checks.csv) snapshots. Route checks use reduced motion and visit both local and profile presentations when available. This covers main actions, not every secondary control, screen reader gesture or browser zoom setting.
+- **Model fidelity**. Compared software and WebGL versions of 220 globe, satellite and stellar records in multiple poses. The [per-object errors](browser-snapshot.csv) include sizable differences, especially for illustrated stars. On Chrome the Sargas pair reached 37.899 normalized RGB units. The tests screen for blank frames, missing movement and excessive divergence. They do not measure artistic quality or scientific fidelity. The 123 stellar previews were separately checked at 32, 66 and 128 CSS pixels, 1× and 2×.
+- **Surface detail**. Compared 12 mapped moons at 768 × 432 with a projected radius of 1,620 px. Chrome Enceladus mean absolute green-channel difference between GPU and CPU fell from 9.88 to 0.11 on the 0–255 scale. Compare the same software crop [before](evidence/before-enceladus.png) and [after](evidence/after-enceladus.png). This improves sampling, without creating new observations. Miranda and Triton have genuine unmapped areas.
+- **Depth**. Fixed-time Jupiter conjunction reproduced a foreground Europa and a Callisto selection in Explorer. Corrected painting, click and wheel targeting share depth order. Rechecked the overlap against reference pixels with a mouse and emulated tap in all three browsers. Orbit math tests include ring intersections, poles, phase, camera reversal and orientation. Eclipses and ring opacity are simplified.
+- **Secondary surfaces**. Exercised 480 belt dialogs in each of three configurations. The isolated suite also checked brightness and motion of 480 belt samples plus nine showers. Local section tests covered Contents, Quick jump, mapped polar views, atmospheric layers, four Kolkata stops and libraries at 1366, 390 and 844 CSS pixels wide. Other suites exercised lens shadows, all seven event views, archive zoom and return, asteroid lighting, simulated two-finger pinch and optional descent. Interrupted Earth, Pallas and Miranda assets, late Tycho recovery, Quick jump retry and simulated 2,048-pixel texture limits were tested separately.
+- **Code and delivery**. Static native modules, shared catalog, two viewer controllers, separate flight controller and no production npm runtime. All 104 top-level JS files had at least one textual reference outside import maps. This is only a screening check. No bulk asset deletion. The browser-test lockfile returned zero findings from npm audit. Request routing blocked external providers for synthetic location tests. Checked the content policy, no-referrer policy and explicit third-party handoffs. No feedback sent. No security certification or exhaustive asset licensing review.
+- **Maintainability**. Long viewer controllers, repeated CSS breakpoints and manual legacy revision strings remain. The independent browser suite includes the new regressions. Actions checks syntax and Node tests on main before deploying dist. Running the full browser matrix inside Actions would require a separate environment and runtime budget.
+
+## Performance samples
+
+Single-run Chrome Resource Timing at 1280 × 720, from navigation to a visible action and a successfully opened dialog. Bytes include same-origin subresources recorded by the test. They exclude the top-level document and do not measure total wire traffic. Save Data was emulated. The loopback origin sends uncompressed files with a test cache policy. The live origin compresses assets. Local and public timings are not directly comparable.
+
+| Origin and mode | Cold subresource bytes | Cold action / dialog ms | Warm bytes | Warm action / dialog ms |
+|---|---:|---:|---:|---:|
+| Loopback GL, 80 ms, 500,000 B/s | 1,991,658 | 2,657 / 2,765 | 0 | 72 / 127 |
+| Same, Save Data | 1,407,876 | 2,639 / 2,675 | 0 | 68 / 134 |
+| Pages GL | 1,383,963 | 175 / 292 | 0 | 62 / 99 |
+| Pages GL, Save Data | 800,181 | 235 / 333 | 0 | 73 / 147 |
+| Pages fallback | 1,383,963 | 201 / 308 | 0 | 58 / 111 |
+| Pages fallback, Save Data | 800,181 | 157 / 209 | 0 | 54 / 125 |
+
+Both renderers kept the globe lit. Omitting two optional layers saved 583,782 resource bytes. This did not consistently speed up first interaction. Cold GL shifts without recent input summed to 0.039 in this sample. A separate public walkthrough saw cold visible-action times of 1,173, 1,167 and 413 ms across Chrome, Firefox and WebKit. No percentile or real-world speed claim is justified. The site ships about 52 MB uncompressed overall, including 288 Blue Marble files totaling 16,438,834 bytes, loaded by area at close range.
+
+During an eight-second Earth drag, both Chrome paths reported 60.0 atlas draws/s, no gaps over 50 ms and longest gap 16.8 ms. Adaptive backing stores were 1277 × 484 and 1269 × 481. Other workloads were active. The loop measures draws, not monitor refresh or GPU present time. A separate sequence in the same browser exercised Jupiter, Saturn, Moon and Earth with rotation, rapid wheel changes and reset, 50 rounds per renderer. The GL sequence took 53.6 s and fallback 136.2 s. After forced garbage collection, used JS heap moved from 5.62 to 6.24 MiB and 6.38 to 6.22 MiB respectively. Both ended at 772 DOM nodes and 136 listeners. This does not establish stable GPU memory or hour-long thermal behavior.
+
+## Publication
+
+| Commit | Pages job | Scope |
+|---|---|---|
+| 2088113 | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49862841919) | Baseline and static audit |
+| a8cec69 | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49863073574) | Science and observation age |
+| ca6bc5f | [Cancelled](https://github.com/abhranilp1998/Planetory/actions/runs/49863138191) | GPU changes included in the next successful build |
+| e0e734a | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49863198719) | Depth and camera |
+| dc3478a | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49863928641) | Lunar and stellar rendering |
+| 6361465 | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49864257971) | Contents and navigation |
+| d89ccff | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49864665596) | Location, credits and feedback |
+| bb195b7 | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49868359043) | Loading, hit areas and selection |
+| b7a7b33 | [Succeeded](https://github.com/abhranilp1998/Planetory/actions/runs/49869309781) | Interrupted flight startup |
+
+At bb195b7 all 1,052 published files plus the homepage alias and versioned code URLs matched in 1,163 GET comparisons. Reopened the public URL on all three engines. Checked the two search examples, Contents, profile sources, scene controls, location error handling, flight selection, overlap, orbit drag, GPU limits, stellar previews, moon close-ups, event archives and eight belt inspectors in each engine. The first Firefox flight attempt failed as detailed above.
+
+The only subsequent app changes were atmosphere.html, atmosphere.css and atmosphere.js. At b7a7b33 all 229 top-level and versioned code checks matched. All three browsers passed the published failed-import restart, full journey and synthetic location tests. On 16 December 2026 at 18:16 UTC the public Chrome view returned HTTP 200 for the [NOAA feed](https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json) and showed 387.8 km/s measured at 18:12 UTC as Live. This is a dated sample. Also opened the compact black hole information dialog and moved the expansion model slider by keyboard from a displayed factor of 1.000 to 1.010.
+
+The tested dist Git tree is `fa81cfaa392e7b4f1b8301f536384818b10693d6`. Pages is independent of GitHub Releases. The existing latest release is v1.2.0. No new tag or release was requested.
+
+## Repeat the checks
+
+From the repository root with browser dependencies installed as in the [project guide](../../README.md), choose a fresh results folder for each revision.
+
+```sh
+node --test tests/*.test.mjs
+node scripts/verify-pages.mjs
+cd tests/rendering
+export RESULTS="$(mktemp -d)"
+for suite in run compare catalog layouts belt; do
+  node "$suite.mjs" chrome webkit firefox || exit 1
+done
+node ../../scripts/atlas-evidence.mjs "$RESULTS" "$(git rev-parse --short HEAD)" > "$RESULTS/coverage.csv"
+CYCLES=50 node session.mjs
+for suite in journey flight-start quick-jump profiles location conjunction orbit-drag texture-limits stellar-previews moon-detail approach remnants; do
+  PAGES=1 node "$suite.mjs" chrome webkit firefox || exit 1
+done
+PAGES=1 node loading.mjs
+```
+
+The session script uses Chrome diagnostics. Use isolated temporary copies for machines where Documents access is restricted. Synthetic browser profiles do not simulate a real iPhone, Android GPU, assistive technology, throttling or weak mobile reception.
