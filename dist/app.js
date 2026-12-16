@@ -9,7 +9,7 @@ import {
 import { polarNote } from "./polar-surface.js";
 import { exoplanetView } from "./materials.js";
 import { applyIcons, icon } from "./icons.js";
-import { objects } from "./cosmic-objects.js";
+import { objects, sourceFileFor } from "./cosmic-objects.js";
 import { ObjectInfo } from "./object-info.js";
 import { installPreviews } from "./preview.js";
 import { setupFeedback } from "./feedback.js";
@@ -770,9 +770,11 @@ document.addEventListener("webkitfullscreenchange", syncFullscreen);
 installPreviews((id) => info.open(id));
 setupFeedback(() => {
   info.close(true);
+  const id = view.kind === "map" ? view.system.id :
+    ["local", "profile"].includes(view.kind) ? view.body.id : null;
   return {
     topic: document.title.replace("Orbital Atlas · ", ""),
-    file: "astronomy.js",
+    file: id && objects.has(id) ? sourceFileFor(objects.get(id)) : "astronomy.js",
   };
 });
 $("#about").onclick = () => {

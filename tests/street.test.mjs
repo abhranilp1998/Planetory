@@ -421,3 +421,16 @@ test("rapid taps retain direction and distance, while reset clears queued walkin
   assert.deepEqual(steps.at(-1), [Math.PI, 3]);
   assert.equal(frames.size, 0);
 });
+
+test("Panoramax requests group nearby viewpoints and still cover the local 85 m search", () => {
+  for (const latitude of [0, 45, 80]) {
+    const a = [latitude + .00049, 2.00049];
+    const b = [latitude - .00049, 1.99951];
+    assert.equal(photoQuery(a).href, photoQuery(b).href);
+    const [w,s,e,n] = photoQuery(a).searchParams.get("bbox").split(",").map(Number);
+    for (const [lat,lon] of [a,b]) {
+      assert.ok(Math.min(lat-s,n-lat) * 111195 >= 85);
+      assert.ok(Math.min(lon-w,e-lon) * Math.cos(lat * Math.PI / 180) * 111195 >= 85);
+    }
+  }
+});

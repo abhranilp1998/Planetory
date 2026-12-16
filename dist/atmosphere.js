@@ -1,5 +1,6 @@
+import { requestLocation } from "./device-location.js";
 import { kolkata, presetAt } from "./kolkata.js";
-import { surfaceControls } from "./surface.js?v=43";
+import { surfaceControls } from "./surface.js?v=area-1";
 import { installSearch, panorama } from "./flight-places.js";
 import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
 import { atmosphereRenderer } from "./atmosphere-render.js?v=texture-1";
@@ -104,7 +105,7 @@ for (const [i,place] of kolkata.entries()) tour.add(new Option(place.name,String
 tour.onchange = () => {
   if (!tour.value) return;
   const place=kolkata[Number(tour.value)];
-  aim(place.point,place.name,undefined,true);
+  aim(place.point,place.name,true);
 };
 function describeScene({polygons,spacing,elevation,map,research,default:unknown,landmark}) {
   $("landmark-key").hidden=!landmark;
@@ -513,7 +514,7 @@ canvas.onkeydown = (event) => {
   if (!event.repeat || (!pending && !frame)) step(event.key.endsWith("Down") ? 1 : -1);
 };
 
-function aim(pair, label, accuracy, sharePreset = false) {
+function aim(pair, label, sharePreset = false) {
   surface.close();
   clearSearch();
   $("scene-data").open=false;
@@ -538,10 +539,9 @@ function aim(pair, label, accuracy, sharePreset = false) {
   $("use-location").disabled = false;
   $("target-lat").value = pair[0];
   $("target-lon").value = pair[1];
-  const position = pair.map((value) => value.toFixed(4) + "°").join(", ");
-  $("place-query").value="";
-  $("target-fix").textContent = label==="Custom" || label.length>21 ? position : label;
-  $("target-name").textContent = label + " · " + (accuracy ? "±" + Math.ceil(accuracy) + " m" : position);
+  $("place-query").value = "";
+  $("target-fix").textContent = label.length > 21 ? "Selected place" : label;
+  $("target-name").textContent = label;
   $("target-status").textContent = "Target set. Descend through the layers or select Street level.";
   target = pair;
   showReading(false);
@@ -558,19 +558,12 @@ $("target-form").onsubmit = (event) => {
 };
 $("reset-location").onclick = () => aim(sample, "Kolkata");
 $("use-location").onclick = () => {
-  if (!navigator.geolocation) {
-    $("target-status").textContent = "Location is unavailable here. Enter coordinates or use Kolkata.";
-    return;
-  }
   const token = ++geolocationToken;
   $("use-location").disabled = true;
   $("target-status").textContent = "Waiting for browser location permission…";
-  navigator.geolocation.getCurrentPosition(({ coords }) => {
-    if (token !== geolocationToken) return;
-    const pair = coordinates(coords.latitude, coords.longitude, 5);
-    if (pair) aim(pair, "Your location", coords.accuracy);
-    else fail();
-  }, fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  requestLocation(navigator, (pair) => {
+    if (token === geolocationToken) aim(pair, "Approximate location");
+  }, fail);
   function fail(error) {
     if (token !== geolocationToken) return;
     $("target-status").textContent = (error?.code === 1 ? "Location permission is off." : error?.code === 3 ? "Location request timed out." : "Location is unavailable.") + " Enter coordinates or use Kolkata.";
@@ -581,9 +574,7 @@ window.addEventListener("hashchange", () => select(layerAt(), false));
 new ResizeObserver(() => { requestDetail(); refresh(); }).observe(scene);
 $("target-fix").textContent = start?.name ?? "Kolkata · sample";
 if (selectedPoint) {
-  const label=target.map(n=>n.toFixed(4)+"°").join(", ");
-  $("target-name").textContent="Globe · "+label;
-  $("target-fix").textContent=label;
+  $("target-name").textContent = $("target-fix").textContent = "Globe selection";
   $("target-lat").value=target[0];
   $("target-lon").value=target[1];
 }

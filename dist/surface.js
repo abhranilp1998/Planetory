@@ -4,7 +4,11 @@ import { viewpoint, panorama } from "./flight-places.js";
 // would include more distant pictures at the corners.
 const range = 85;
 export function photoQuery([lat, lon]) {
-  const dy = range / 111195,
+  // Do not encode the exact viewpoint in the midpoint of the request.
+  // Enlarge the box by half a grid step, then apply the true radius locally.
+  lat = Math.round(lat * 1000) / 1000;
+  lon = Math.round(lon * 1000) / 1000;
+  const dy = range / 111195 + 0.0005,
     dx = dy / Math.cos((lat * Math.PI) / 180);
   const url = new URL("https://api.panoramax.xyz/api/search");
   url.searchParams.set(
