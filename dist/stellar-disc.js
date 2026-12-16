@@ -344,7 +344,7 @@ export class StellarDisc {
     } = stellarStyle(n);
     const angle = yaw + t * speed;
     if (!gl) {
-      drawSoftwareStar(c, n, x, y, r, angle, lat, roll, t, false);
+      drawSoftwareStar(c, n, x, y, r, angle, lat, roll, t);
       return true;
     }
     // Draw the portion of the projected disk visible on screen. Even when
@@ -474,7 +474,8 @@ function surfaceFor(style, small, size) {
   return surface;
 }
 
-function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, small) {
+function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, haloExtent = 0) {
+  const small = haloExtent > 0;
   const style = stellarStyle(n);
   const size = small
     ? Math.min(224, Math.max(16, Math.ceil((r * 2.8) / 16) * 16))
@@ -557,12 +558,12 @@ function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, small) {
   c.rotate(-roll);
   c.scale(r, r * view.scaleY);
   if (small) {
-    const halo = c.createRadialGradient(0, 0, 0.83, 0, 0, 2.47);
+    const halo = c.createRadialGradient(0, 0, 0.83, 0, 0, haloExtent);
     halo.addColorStop(0, style.color + "b0");
     halo.addColorStop(0.26, style.color + "38");
     halo.addColorStop(1, style.color + "00");
     c.fillStyle = halo;
-    c.fillRect(-2.5, -2.5, 5, 5);
+    c.fillRect(-haloExtent, -haloExtent, 2 * haloExtent, 2 * haloExtent);
   }
   c.drawImage(
     canvas,
@@ -575,7 +576,7 @@ function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, small) {
   paintProminences(c, style, x, y, r, view, roll, t, small);
 }
 
-export function drawStellarMini(ctx, star, x, y, r, pose = {}, clock = 0) {
+export function drawStellarMini(ctx, star, x, y, r, pose = {}, clock = 0, haloExtent = 2.47) {
   if (!star || !(r > 0)) return;
   const { yaw = 0, lat = 0, roll = 0 } = pose;
   const style = stellarStyle(star);
@@ -589,6 +590,6 @@ export function drawStellarMini(ctx, star, x, y, r, pose = {}, clock = 0) {
     lat,
     roll,
     clock,
-    true,
+    haloExtent,
   );
 }

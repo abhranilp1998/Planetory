@@ -260,6 +260,46 @@ test("Small system cards sort all hosts and planets by depth and change their pr
   }
 });
 
+test("Every mapped moon keeps the same projection in a shifted rectangular crop", () => {
+  const tex = { width: 64, height: 32, data: new Uint8ClampedArray(64 * 32 * 4) };
+  for (let i = 0; i < tex.data.length; i++) tex.data[i] = (i * 17) & 255;
+  const width = 86, height = 52, x = 91, y = 51;
+  const area = { u: x / 128 - 1, v: 1 - y / 128, du: width / 128, dv: height / 128, height };
+  for (const id of moons) {
+    const mesh = id === "mimas" ? mimas : ellipsoid(id);
+    const m = basis(turn(homePose(id), 0.79, -0.45));
+    const full = rasterMoon(mesh, m, tex, id, 256, new Uint8ClampedArray(256 * 256 * 4));
+    const crop = rasterMoon(mesh, m, tex, id, width, new Uint8ClampedArray(width * height * 4), 1, area);
+    let difference = 0;
+    for (let row = 0; row < height; row++) {
+      const offset = ((y + row) * 256 + x) * 4;
+      for (let col = 0; col < width * 4; col++)
+        difference += Math.abs(crop[row * width * 4 + col] - full[offset + col]);
+    }
+    assert.ok(difference / crop.length < 0.05, id + " crop shifted");
+    assert.ok(crop.every((v, i) => i % 4 !== 3 || v === 255), id + " holes");
+  }
+});
+
+test("Moon surface filtering blends four texels and wraps longitude across the seam", () => {
+  const tex = {
+    width: 2,
+    height: 2,
+    data: new Uint8ClampedArray([0,0,0,255, 80,0,0,255, 120,0,0,255, 200,0,0,255]),
+  };
+  const camera = basis({ lat: 0, yaw: 0, roll: 0 });
+  for (const [u, v, expected] of [[0.5,0.5,100], [1,0.5,100], [0,0,40], [0.75,1,200]]) {
+    const mesh = {
+      vertex: [-1, -1, 0, 1, 0, 0, u, v,
+               1, -1, 0, 1, 0, 0, u, v,
+               0, 1, 0, 1, 0, 0, u, v],
+      index: [0, 1, 2],
+    };
+    const out = rasterMoon(mesh, camera, tex, "io", 3, new Uint8ClampedArray(36), 1 / 0.095);
+    assert.equal(out[16], expected);
+  }
+});
+
 test("Solar System and exoplanet renderers wait for decoded surfaces and essential rings", async () => {
   const requests = new Map();
   let frames = 0;

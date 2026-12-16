@@ -3,13 +3,14 @@ const vertexSource = `
 attribute vec3 position, normal;
 attribute vec2 uv;
 uniform mat3 camera;
+uniform vec4 viewport;
 varying vec2 st;
 varying vec3 n,point;
 void main(){
   point=camera*position;
   n=camera*normal;
   st=uv;
-  gl_Position=vec4(point.xy*.982,-point.z*.85,1.);
+  gl_Position=vec4((point.xy*.982-viewport.xy)*viewport.zw,-point.z*.85,1.);
 }`;
 const fragmentSource = `
 precision highp float;
@@ -78,6 +79,7 @@ export class MeshPass {
       "surface",
       "relief",
       "camera",
+      "viewport",
       "titan",
       "brightness",
       "bump",
@@ -115,13 +117,20 @@ export class MeshPass {
     );
     gl.generateMipmap(gl.TEXTURE_2D);
   }
-  draw(id, mesh, b, albedo, normal, exposure, size) {
+  draw(id, mesh, b, albedo, normal, exposure, size, area) {
     const { gl, canvas, u } = this;
     if (!gl || gl.isContextLost()) return false;
-    if (canvas.width !== size || canvas.height !== size) {
-      canvas.width = canvas.height = size;
-      gl.viewport(0, 0, size, size);
+    const width = area ? Math.ceil(area.width / 16) * 16 : size;
+    const height = area ? Math.ceil(area.height / 16) * 16 : size;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
     }
+    if (area)
+      gl.uniform4f(u.viewport, area.u + area.du / 2, area.v - area.dv / 2,
+        2 / area.du, 2 / area.dv);
+    else gl.uniform4f(u.viewport, 0, 0, 1, 1);
     if (mesh !== this.last) {
       gl.bufferData(gl.ARRAY_BUFFER, mesh.vertex, gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.index, gl.STATIC_DRAW);

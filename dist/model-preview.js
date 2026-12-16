@@ -111,8 +111,11 @@ export function bindPreview(canvas, n, epoch = Date.now()) {
     else if (n.body) {
       const { outer } = figure(n.id);
       drawMiniature(c, n.body, x, y, (r * 0.96) / (outer || 1), pose);
-    } else if (n.starType) drawStellarMini(c, n, x, y, r * 0.74, pose, t);
-    else if (smallModel(n)) drawSmall(c, n, x, y, r * 0.94, pose);
+    } else if (n.starType) {
+      // The wide sky-map glow would clip against all four portrait edges.
+      // Fade inside the canvas even at the equator of a tilted oblate star.
+      drawStellarMini(c, n, x, y, r * 0.71, pose, t, 1.31);
+    } else if (smallModel(n)) drawSmall(c, n, x, y, r * 0.94, pose);
     else if (hasVolume(n)) {
       volumes ??= new Volumes();
       if (!volumes.preview(c, n, x, y, r * 2, t ? pose : undefined)) request();

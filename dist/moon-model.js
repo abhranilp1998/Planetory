@@ -2,6 +2,7 @@ import { polarSurface } from "./polar-surface.js";
 import { atmosphereOf } from "./atmospheres.js";
 import { basis, ellipsoid, unpackMimas } from "./moon-geometry.js";
 import { MeshPass } from "./moon-shader.js";
+import { rasterWindow } from "./raster-window.js";
 import { loadModelImage, modelAsset, textureStatus } from "./model-loading.js";
 
 const images = new Map(),
@@ -73,23 +74,25 @@ function samples(img) {
   if (!pixels.has(img)) {
     const canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d");
-    const width = (canvas.width = Math.min(img.naturalWidth || img.width, 1536)),
+    const width = (canvas.width = Math.min(img.naturalWidth || img.width, 2048)),
       height = (canvas.height = (width * (img.naturalHeight || img.height)) / (img.naturalWidth || img.width));
     ctx.drawImage(img, 0, 0, width, height);
     pixels.set(img, ctx.getImageData(0, 0, width, height));
+    canvas.width = 0;
   }
   return pixels.get(img);
 }
 // Textured, depth-tested triangle projection. Used for map markers and in
 // browsers that cannot create a WebGL context. Orthographic interpolation
 // of both UV coordinates and vertex radiance is linear in screen space.
-export function rasterMoon(mesh, m, tex, id, size, out, gain = 1) {
+export function rasterMoon(mesh, m, tex, id, size, out, gain = 1, area = {}) {
   const { vertex: v, index: ix } = mesh;
+  const { height = size, u = -1, v: topEdge = 1, du = 2, dv = 2 } = area;
   const p = new Float32Array(v.length / 2),
-    depth = new Float32Array(size * size);
+    depth = new Float32Array(size * height);
   depth.fill(-Infinity);
-  const extent = 0.491 * size,
-    mid = (size - 1) / 2;
+  const extentX = 0.982 * size / du, extentY = 0.982 * height / dv;
+  const midX = -u * size / du - 0.5, midY = topEdge * height / dv - 0.5;
   for (let i = 0; i < v.length; i += 8) {
     const j = i / 2,
       x = v[i],
@@ -98,8 +101,8 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1) {
       nx = v[i + 3],
       ny = v[i + 4],
       nz = v[i + 5];
-    p[j] = mid + extent * (x * m[0] + y * m[1] + z * m[2]);
-    p[j + 1] = mid - extent * (x * m[3] + y * m[4] + z * m[5]);
+    p[j] = midX + extentX * (x * m[0] + y * m[1] + z * m[2]);
+    p[j + 1] = midY - extentY * (x * m[3] + y * m[4] + z * m[5]);
     p[j + 2] = x * m[6] + y * m[7] + z * m[8];
     const light =
       -0.59 * (nx * m[0] + ny * m[1] + nz * m[2]) +
@@ -123,7 +126,7 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1) {
     const left = Math.max(0, Math.ceil(Math.min(x, p[b], p[c]))),
       right = Math.min(size - 1, Math.floor(Math.max(x, p[b], p[c])));
     const top = Math.max(0, Math.ceil(Math.min(y, p[b + 1], p[c + 1]))),
-      bottom = Math.min(size - 1, Math.floor(Math.max(y, p[b + 1], p[c + 1])));
+      bottom = Math.min(height - 1, Math.floor(Math.max(y, p[b + 1], p[c + 1])));
     for (let py = top; py <= bottom; py++)
       for (let px = left; px <= right; px++) {
         const B = ((px - x) * t - (py - y) * s) / d,
@@ -136,12 +139,23 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1) {
         depth[dst] = z;
         const fu = A * v[a * 2 + 6] + B * v[b * 2 + 6] + C * v[c * 2 + 6],
           fv = A * v[a * 2 + 7] + B * v[b * 2 + 7] + C * v[c * 2 + 7];
-        const src =
-          4 *
-          (Math.min(h - 1, Math.max(0, Math.floor(fv * h))) * w +
-            Math.min(w - 1, Math.max(0, Math.floor(fu * w))));
+        // Match LINEAR filtering at texel centres, wrapping longitude but
+        // clamping latitude. Interpolation adds no unobserved surface detail.
+        const tx = (fu - Math.floor(fu)) * w - 0.5;
+        const ty = Math.max(0, Math.min(h - 1, fv * h - 0.5));
+        const col = Math.floor(tx), row = Math.floor(ty);
+        const fx = tx - col, fy = ty - row;
+        const leftPixel = 4 * (row * w + (col < 0 ? w - 1 : col));
+        const rightPixel = 4 * (row * w + (col + 1 === w ? 0 : col + 1));
+        const step = row === h - 1 ? 0 : 4 * w;
         const factor = A * p[a + 3] + B * p[b + 3] + C * p[c + 3];
-        for (let j = 0; j < 3; j++) out[dst * 4 + j] = data[src + j] * factor;
+        for (let j = 0; j < 3; j++) {
+          const l = leftPixel + j, r = rightPixel + j;
+          out[dst * 4 + j] = factor * (
+            (data[l] * (1 - fx) + data[r] * fx) * (1 - fy) +
+            (data[l + step] * (1 - fx) + data[r + step] * fx) * fy
+          );
+        }
         out[dst * 4 + 3] = 255;
       }
   }
@@ -192,12 +206,18 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
     ctx.restore();
   }
   const radius = r / 0.982;
-  const draw = (canvas) =>
-    ctx.drawImage(canvas, x - radius, y - radius, 2 * radius, 2 * radius);
   const pixelSize = Math.ceil(r * 2.1 * Math.min(2, ctx.getTransform().a || 1));
+  const close = large && pixelSize > 700;
+  const draw = (canvas, area) =>
+    ctx.drawImage(canvas, area?.left ?? x - radius, area?.top ?? y - radius,
+      area?.w ?? 2 * radius, area?.h ?? 2 * radius);
   if (albedo && large) {
-    const size = Math.min(1600, Math.max(256, Math.ceil(pixelSize / 64) * 64));
     const pipeline = pass();
+    const area = pipeline?.gl && close
+      ? rasterWindow(ctx, x, y, radius, radius, 2560000)
+      : null;
+    if (pipeline?.gl && close && !area) return true;
+    const size = Math.max(256, Math.ceil(pixelSize / 64) * 64);
     if (
       pipeline?.draw(
         id,
@@ -207,16 +227,39 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
         useMesh && imageAsset("mimas-normal").image,
         gain,
         size,
+        area,
       )
     ) {
-      draw(pipeline.canvas);
+      draw(pipeline.canvas, area);
       return true;
     }
   }
-  const size = Math.min(700, Math.max(24, Math.ceil(pixelSize / 8) * 8));
-  const k = Math.max(20, size * 0.77),
+  // Use one shared close-up buffer. Keep the per-moon caches for small
+  // orbit markers that appear together, never twelve full-screen rasters.
+  const cacheId = detail ? "focus" : id;
+  let cache = projections.get(cacheId);
+  let area = null;
+  if (close) {
+    const now = performance.now(), last = cache?.view;
+    const moving = last && last.id === id && (
+      Math.abs(x - last.x) + Math.abs(y - last.y) + Math.abs(r - last.r) +
+      r * (Math.abs(pose.lat - last.lat) + Math.abs(pose.yaw - last.yaw) +
+        Math.abs(pose.roll - last.roll)) > 1
+    );
+    const until = moving ? now + 155 : last?.until;
+    area = rasterWindow(ctx, x, y, radius, radius, now < until ? 230000 : 1000000);
+    if (!area) return true;
+    cache ??= {};
+    cache.view = { id, x, y, r, yaw: pose.yaw, lat: pose.lat, roll: pose.roll, until };
+  }
+  const size = area?.width ?? Math.max(24, Math.ceil(pixelSize / 8) * 8);
+  const height = area?.height ?? size;
+  const k = Math.max(20, size * 0.77, close ? r * 1.5 : 0),
     stamp = [
+      id,
       size,
+      height,
+      area && [area.u, area.v, area.du, area.dv].map((v) => Math.round(v * k)),
       !!albedo,
       !!full,
       !!useMesh,
@@ -224,16 +267,16 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
       Math.round(k * pose.lat),
       Math.round(k * pose.roll),
     ].join("/");
-  let cache = projections.get(id);
   if (cache?.stamp !== stamp) {
     const canvas = cache?.canvas || document.createElement("canvas"),
       context = canvas.getContext("2d");
-    canvas.width = canvas.height = size;
-    const output = context.createImageData(size, size);
-    rasterMoon(mesh, b, samples(albedo), id, size, output.data, gain);
+    if (canvas.width !== size) canvas.width = size;
+    if (canvas.height !== height) canvas.height = height;
+    const output = context.createImageData(size, height);
+    rasterMoon(mesh, b, samples(albedo), id, size, output.data, gain, area ?? {});
     context.putImageData(output, 0, 0);
-    projections.set(id, (cache = { stamp, canvas }));
+    projections.set(cacheId, (cache = { stamp, canvas, view: cache?.view }));
   }
-  draw(cache.canvas);
+  draw(cache.canvas, area);
   return true;
 }
