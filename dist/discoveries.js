@@ -162,26 +162,50 @@ const giantProfiles = {
   },
 };
 
+// VLTI/PIONIER limb-darkened radii from Kervella et al. (2017).
+// Use the same parallax solution for both disks. No orbital phase inferred.
+const alphaA = 1.2234, alphaB = 0.8632;
+const alphaCentauri = {
+  71683: {
+    profileIntro: "Rigil Kentaurus is Alpha Centauri A. In Deep Sky, its companion Toliman is about 71% as wide. The spacing is compressed. Proxima lies far beyond this pair.",
+    companion: { id: "toliman", ratio: alphaB / alphaA },
+  },
+  71681: {
+    profileIntro: "Toliman is Alpha Centauri B, the smaller, cooler member of the close pair. Visit Rigil Kentaurus in Deep Sky to compare their disks.",
+    companionOf: "rigil-kentaurus",
+  },
+};
+
+// Interpolate the existing display palette in B−V. Fixed bins gave
+// Alpha Centauri A (0.71) and B (0.90) the same tint. These RGB stops
+// are illustrative and do not correct for reddening or blended spectra.
+const starPalette = [
+  [-0.26, 168, 200, 255],
+  [-0.04, 204, 220, 255],
+  [0.20, 236, 241, 255],
+  [0.65, 255, 244, 223],
+  [0.94, 255, 219, 172],
+  [1.30, 255, 191, 139],
+  [1.70, 255, 166, 121],
+];
+function chartTint(index) {
+  let i = 1;
+  while (i < starPalette.length - 1 && index > starPalette[i][0]) i++;
+  const a = starPalette[i - 1], b = starPalette[i];
+  const t = Math.min(1, Math.max(0, (index - a[0]) / (b[0] - a[0])));
+  return "#" + [1, 2, 3].map((k) =>
+    Math.round(a[k] + t * (b[k] - a[k])).toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 // Preserve the detailed profiles for seven stars already in the atlas.
 export const chartStars = starData.map(
   ([name, hip, con, catalogSpectrum, ly, mag, ci, ra, dec]) => {
     const id = name.toLowerCase().replaceAll(" ", "-");
     const profile = giantProfiles[hip];
+    const pair = alphaCentauri[hip];
     const spectrum = profile?.spectrum ?? catalogSpectrum;
-    const color =
-      ci < -0.15
-        ? "#a8c8ff"
-        : ci < 0.05
-          ? "#ccdcff"
-          : ci < 0.35
-            ? "#ecf1ff"
-            : ci < 0.7
-              ? "#fff4df"
-              : ci < 1.1
-                ? "#ffdbac"
-                : ci < 1.5
-                  ? "#ffbf8b"
-                  : "#ffa679";
+    const color = chartTint(ci);
     const type = profile || /I[ab]|II/.test(spectrum) ? "giant" : "star";
     return {
       id,
@@ -190,6 +214,7 @@ export const chartStars = starData.map(
       profileIntro: profile?.intro,
       starType: type,
       color,
+      ...pair,
       hip,
       coordinates: { ra, dec, mag },
       description:
@@ -210,6 +235,10 @@ export const chartStars = starData.map(
           "≈" + ly.toLocaleString("en-US") + " light-years",
         ],
         ["Spectral type", spectrum],
+        ...(pair ? [
+          ["Designation", pair.companion ? "Alpha Centauri A" : "Alpha Centauri B"],
+          ["Radius", (pair.companion ? alphaA : alphaB) + " solar radii"],
+        ] : []),
         ["Apparent magnitude", String(mag)],
         ["Color index (B−V)", String(ci)],
         ["Constellation (IAU)", con],
@@ -220,6 +249,10 @@ export const chartStars = starData.map(
       source: "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + hip,
       sourceLabel: "SIMBAD · HIP " + hip,
       additionalSources: [
+        ...(pair ? [
+          ["Kervella et al. · VLTI radii", "https://arxiv.org/abs/1610.06185"],
+          ["ESO · Alpha Centauri family", "https://www.eso.org/public/news/eso0307/"],
+        ] : []),
         ...(profile ? [profile.reference] : []),
         ...(profile?.guide ? [profile.guide] : []),
         [

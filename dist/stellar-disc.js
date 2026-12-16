@@ -21,6 +21,17 @@ import {
 const colors = new Map(chart.map((row) => [row[1], row[6]]));
 const cache = new WeakMap();
 const clamp = (x) => Math.max(0, Math.min(1, x));
+// Planck radiance at a fixed wavelength relative to the hotter pole.
+// Compress to display space here, once per star. The three bands are a
+// visual approximation, not a photometric passband or a color calibration.
+export function equatorialTint(fit) {
+  if (!fit) return [1, 1, 1];
+  return [640, 540, 460].map((nm) => {
+    const exponent = 1.438776877e7 / nm;
+    const ratio = Math.expm1(exponent / fit.pole) / Math.expm1(exponent / fit.equator);
+    return ratio ** (1 / 2.2);
+  });
+}
 export function stellarStyle(n) {
   if (cache.has(n)) return cache.get(n);
   const seed = [...n.id].reduce(
@@ -53,6 +64,13 @@ export function stellarStyle(n) {
   const compact = n.starType === "pulsar";
   const remnant = n.kind === "White dwarf";
   const ratio = polarRatio(n);
+  const equator = equatorialTint(n.gravityDarkening);
+  // Minimize solar-like granulation on hot stars. Preserve irregularities
+  // without representing giant cool convection cells on blue supergiants.
+  // https://arxiv.org/abs/0903.2049
+  const hotEnvelope = /^[OB]\d/.test(n.kind) ||
+    ["naos", "rigel", "antares-b", "eta-carinae-b"].includes(n.id);
+  const contrast = n.gravityDarkening ? 0.29 : hotEnvelope ? 0.4 : 1;
   const phase = (seed % 4093) / 153;
   const granular = giant
     ? 1.7 + 2.4 * (1 - warm)
@@ -60,7 +78,7 @@ export function stellarStyle(n) {
   const strength =
     n.id === "sun"
       ? 0.35
-      : !compact && !remnant && !giant && ratio === 1 && warm > 0.41
+      : !compact && !remnant && !giant && !hotEnvelope && ratio === 1 && warm > 0.41
         ? warm * 0.92
         : 0;
   const sites = activeSites(phase, strength);
@@ -73,11 +91,13 @@ export function stellarStyle(n) {
     siteVectors,
     phase,
     ratio,
+    equator,
+    contrast,
     remnant,
     cellSize: compact ? 26 : granular,
-    convection: giant ? 0.46 + 0.5 * warm : 0.11 + 0.06 * (seed % 5),
+    convection: hotEnvelope ? 0.08 : giant ? 0.46 + 0.5 * warm : 0.11 + 0.06 * (seed % 5),
     spots:
-      compact || remnant
+      compact || remnant || hotEnvelope || n.gravityDarkening
         ? 0
         : giant
           ? 0.07
@@ -125,6 +145,7 @@ const fragment = `
 precision highp float;
 varying vec2 point;
 uniform vec3 tint;
+uniform vec4 photosphere; // equatorial RGB relative to pole, contrast
 uniform float resolution;
 uniform vec3 sites[5];
 uniform float envelope, clockTime, longitude, latitude, rollAngle, cellSize, phase, pole;
@@ -202,13 +223,14 @@ void main(){
   float dy=clockTime*(.027-.013*traits.x);
   float large=surfaceAt(normal*cellSize+vec3(phase,dy,-phase));
   vec3 flow=normal*(cellSize*3.2)+3.4*large+drift;
-  float roil=mix(surfaceAt(normal*(cellSize*3.25)+vec3(phase,large,large+dy)),fbm(flow),.25);
-  float grain=fbm(normal*142.+roil*3.9+drift*2.);
-  float contrast=1.-.37*traits.z;
+  float roil=surfaceAt(normal*(cellSize*3.25)+vec3(phase,large,large+dy));
+  float grain=surfaceAt(normal*min(147.,resolution*.92)+vec3(roil,phase,dy));
+  // Preserve additional turbulence only where the display can resolve it.
+  if(resolution>160.) grain=mix(grain,fbm(flow*3.9),.21*smoothstep(160.,400.,resolution));
   // Bright upwellings and the darker lanes between adjacent granules.
   float lanes=1.-smoothstep(.28,.47,grain+.09*(roil-.5));
-  float heat=clamp(.57+(grain-.5)*(.96-.55*traits.x)*contrast+(roil-.5)*.7+
-                   (large-.5)*(.58+1.6*traits.x)-.17*lanes*(1.-traits.x),0.,1.);
+  float heat=.57+(grain-.5)*(.72-.43*traits.x)*(1.-.26*traits.z)+(roil-.5)*.77+
+             (large-.5)*(.58+1.6*traits.x)-.10*lanes*(1.-traits.x);
   // The close view resolves the dark network around the convective cells.
   // Sample a continuous 3D field in the rotating frame. Suppress frequencies
   // the raster cannot resolve, especially around the foreshortened limb.
@@ -219,11 +241,12 @@ void main(){
     float channels=1.-smoothstep(.04,.16,abs(local-.46));
     heat=clamp(heat+detail*((local-.5)*.30+.065-.21*channels),0.,1.);
   }
+  heat=clamp(.57+(heat-.57)*photosphere.w,0.,1.);
   float limb=.62+.38*pow(z,.5+.29*traits.y);
   vec3 shadow=tint*tint*.62;
   vec3 bright=mix(tint,vec3(1.),.41);
   vec3 surface=mix(shadow,bright*1.28,heat);
-  surface+=tint*.29*smoothstep(.6,.76,roil)*grain;
+  surface+=tint*.13*smoothstep(.6,.76,roil)*grain*photosphere.w;
   float patches=noise(normal*(18.-13.*traits.y)+phase)+.11*roil;
   float region=0.;
   for(int i=0;i<5;i++) region=max(region,dot(normal,sites[i]));
@@ -236,8 +259,8 @@ void main(){
   surface+=tint*.18*traits.y*smoothstep(1.-2.*width,1.-.45*width,region);
   surface*=limb*(1.-.91*spots);
   surface+=tint*traits.y*.32*smoothstep(.7,.9,grain);
-  float darkening=(1.-pole)*(1.54-3.18*normal.y*normal.y);
-  surface*=1.-darkening;
+  // Interpolate from equator to pole in squared normalized polar height.
+  if(pole<1.) surface*=1.10*mix(photosphere.rgb,vec3(1.),normal.y*normal.y);
   if(traits.w>0.) surface=tint*(.49+.6*grain)+1.5*vec3(.72,.96,1.)*
     smoothstep(.86,1.,abs(dot(normal,normalize(vec3(.39,.92,0.)))));
   if(traits.w<0.) surface=mix(tint,vec3(1.),.54*z)*(.88+.10*grain+.11*z);
@@ -315,6 +338,7 @@ export class StellarDisc {
       "envelope",
       "clockTime",
       "tint",
+      "photosphere",
       "longitude",
       "latitude",
       "rollAngle",
@@ -338,6 +362,8 @@ export class StellarDisc {
       speed,
       cellSize,
       rgb,
+      equator,
+      contrast,
       siteVectors,
       ratio,
       remnant,
@@ -364,6 +390,7 @@ export class StellarDisc {
     gl.uniform1f(u.envelope, stellarStyle(n).envelope);
     gl.uniform1f(u.phase, phase);
     gl.uniform3f(u.tint, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+    gl.uniform4f(u.photosphere, equator[0], equator[1], equator[2], contrast);
     gl.uniform3fv(u.sites, siteVectors);
     gl.uniform4f(u.traits, convection, spots, hot, remnant ? -1 : +compact);
     gl.uniform1f(u.pole, ratio);

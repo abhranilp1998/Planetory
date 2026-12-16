@@ -52,6 +52,7 @@ export function projectOrbits(system, pose, geometry, tracks) {
 // Companion positions are schematic. We do not infer a 3D binary orbit
 // or a current separation from an observation of projected separation.
 const companionOffsets = {
+  "rigil-kentaurus": [2.3, -0.25, 0.22],
   sirius: [1.63, -0.28, 0.23],
   antares: [-1.72, 0.27, -0.32],
   "eta-carinae": [1.44, 0.24, -0.33],

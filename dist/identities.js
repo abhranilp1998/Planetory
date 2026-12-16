@@ -270,10 +270,6 @@ export function planetIntro(body) {
 
 // Effective temperature and radius come from the same NASA Exoplanet Archive
 // snapshot as the orbits. See IAU 2015 Resolution B3 for the 5772 K nominal Sun.
-// For compact systems without a temperature column, use the published values:
-// https://exoplanetarchive.ipac.caltech.edu/overview/K00571.01
-// https://exoplanetarchive.ipac.caltech.edu/overview/TRAPPIST-1
-const temperatures = { sol: 5772, "kepler-186": 3881, "trappist-1": 2566 };
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const hex = (rgb) =>
   "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
@@ -289,7 +285,7 @@ function blend(a, b, k) {
 const styleCache = new WeakMap();
 export function hostStyle(system) {
   if (styleCache.has(system)) return styleCache.get(system);
-  const temp = system.temp ?? temperatures[system.id] ?? 5772;
+  const temp = system.temp ?? 5772;
   const radius = system.radius ?? 1;
   const color =
     temp < 3900

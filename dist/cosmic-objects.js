@@ -8,7 +8,7 @@ import {
 } from "./identities.js";
 import { exoplanetView } from "./materials.js";
 import { satellites, asteroids } from "./small-bodies.js";
-import { blackHoles, chartStars } from "./discoveries.js";
+import { blackHoles, chartStars, moreSystems } from "./discoveries.js";
 import { galaxies } from "./galaxies.js";
 import { stars } from "./stars.js";
 import { redshiftFields, redshiftCount } from "./redshift-field.js";
@@ -137,8 +137,9 @@ for (const star of stars)
     category: "stars",
     parent: star.id === "sun" ? "sol" : "stars",
     children: [],
-    evidence:
-      "Stellar illustration · colors, motion, companion sizes and spacing are illustrative",
+    evidence: star.id === "rigil-kentaurus"
+      ? "Deep Sky uses the measured ratio of the two radii. Separation, orientation, motion and surface patterns are illustrative. Explorer shows the primary."
+      : "Stellar illustration · colors, motion, companion sizes and spacing are illustrative",
   });
 for (const remnant of supernovae) add(remnant);
 add({
@@ -221,7 +222,7 @@ export function sourceFileFor(record) {
   if (record.remnant) return "supernovae.js";
   if (record.category === "black-holes") return "discoveries.js";
   const host = record.system || at(record.parent)?.system;
-  if (host?.temp) return "measured-systems.js";
+  if (moreSystems.includes(host)) return "measured-systems.js";
   if (Object.hasOwn(COSMIC_CATALOG, record.id)) return "cosmic-catalog.js";
   if (
     (record.body && !record.satellite) ||
@@ -286,17 +287,28 @@ const solar = {
 for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
   const isSolar = system === solar;
   const starId = isSolar ? "sun" : system.id + "-star";
-  if (system.temp) {
+  if (!isSolar) {
+    const trappist = system.id === "trappist-1";
+    const kepler186 = system.id === "kepler-186";
     add({
       id: starId,
       name: system.name,
       kind: system.starType,
-      starType: "star",
+      starType: trappist || kepler186 ? "dwarf" : "star",
       color: system.color,
       parent: system.id,
       children: [],
       category: "stars",
-      description: system.description,
+      description: trappist
+        ? "A star barely larger than Jupiter lights seven rocky planets. Astronomers measure the tiny dips in its brightness as each planet passes in front of it."
+        : kepler186
+          ? "Kepler watched this cool star dim in five repeating patterns. Four planets circle close to the star. The fifth, Kepler-186 f, takes about 130 days to complete an orbit."
+          : system.description,
+      additionalSources: trappist
+        ? [["NASA · The TRAPPIST-1 system", "https://science.nasa.gov/exoplanets/trappist1/"]]
+        : kepler186
+          ? [["NASA · Kepler-186 and the Solar System", "https://science.nasa.gov/photojournal/kepler-186-and-the-solar-system/"]]
+          : [],
       facts: [
         ["Distance from Earth", "≈" + system.distanceLy + " light-years"],
         ["Effective temperature", system.temp + " K"],
@@ -309,46 +321,6 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       sourceLabel: "NASA Exoplanet Archive · " + system.name,
       evidence:
         "Illustrated stellar disk · catalog parameters from the Planetary Systems Composite Data table",
-    });
-    starIds.push(starId);
-  } else if (!isSolar) {
-    const isTrappist = system.id === "trappist-1";
-    add({
-      id: starId,
-      name: system.name,
-      kind: system.starType,
-      starType: "dwarf",
-      color: system.color,
-      parent: system.id,
-      category: "stars",
-      children: [],
-      description: isTrappist
-        ? "A star barely larger than Jupiter lights seven rocky planets. Astronomers measure the tiny dips in its brightness as each planet passes in front of it."
-        : "Kepler watched this cool star dim in five repeating patterns. Four planets circle close to the star. The fifth, Kepler-186 f, takes about 130 days to complete an orbit.",
-      facts: [
-        ["Distance from Earth", system.distanceLy + " light-years"],
-        ["Radius", "≈" + system.radius + " solar radii"],
-        isTrappist
-          ? ["Mass", "≈0.09 solar masses"]
-          : ["Effective temperature", "≈3,880 K"],
-        ["Known planets", String(system.planets.length)],
-        ["Detection method", "Transits"],
-      ],
-      source: system.source,
-      sourceLabel: "NASA Exoplanet Archive · " + system.name,
-      additionalSources: [
-        isTrappist
-          ? [
-              "NASA · The TRAPPIST-1 system",
-              "https://science.nasa.gov/exoplanets/trappist1/",
-            ]
-          : [
-              "NASA · Kepler-186 and the Solar System",
-              "https://science.nasa.gov/photojournal/kepler-186-and-the-solar-system/",
-            ],
-      ],
-      evidence:
-        "Stellar illustration · radius rounded from the NASA Exoplanet Archive",
     });
     starIds.push(starId);
   }
@@ -430,7 +402,7 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
       sourceLabel: isSolar ? "NASA · Planet record" : "NASA · Exoplanet record",
       evidence: isSolar
         ? "Textured globe · illustrative lighting"
-        : "The radius and orbital period come from transit data",
+        : "The radius and orbital period are inferred from transits",
     });
   }
 }

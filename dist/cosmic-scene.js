@@ -670,6 +670,10 @@ export class CosmicScene {
             : n.companion
               ? 0.49
               : 0.635);
+      if (n.id === "rigil-kentaurus") {
+        this.focus.width = span * 0.43;
+        this.focus.pairCenter = { x: cx, y: cy };
+      }
       if (this.orbitScene) {
         // Keep even the outer moon visible at the default angle.
         const outer = {
@@ -718,9 +722,19 @@ export class CosmicScene {
     const { x, y, width } = this.focus;
     const geometry = { x, y, r: width / 2 };
     if (n.companion) {
-      const id = n.id + "-b";
+      const id = n.companion.id ?? n.id + "-b";
       if (objects.has(id)) {
         const p = companionPosition(n.id, this, this.focus);
+        // Centre the projected pair as it rotates. This is visual framing,
+        // independent of any inferred centre of mass or orbital phase.
+        const center = this.focus.pairCenter;
+        if (center) {
+          const dx = p.x - x, dy = p.y - y;
+          this.focus.x = center.x - 0.43 * dx;
+          this.focus.y = center.y - 0.43 * dy;
+          p.x = this.focus.x + dx;
+          p.y = this.focus.y + dy;
+        }
         this.points.set(id, {
           x: p.x,
           y: p.y,
@@ -1171,14 +1185,14 @@ export class CosmicScene {
       const r = Math.max(4.4, size * (chapter ? 0.305 : 0.3));
       drawStellarMini(c, target, x, y, r, pose, t);
       if (target.companion) {
-        const partner = objects.get(target.id + "-b");
+        const partner = objects.get(target.companion.id ?? target.id + "-b");
         if (partner)
           drawStellarMini(
             c,
             partner,
-            x + size * 0.37,
+            x + size * (target.companion.id ? 0.53 : 0.37),
             y - size * 0.18,
-            r * 0.29,
+            r * target.companion.ratio,
             pose,
             t,
           );
@@ -1459,7 +1473,7 @@ export class CosmicScene {
             false,
           );
         if (n.companion) {
-          glow(ctx, p.px, p.py, p.size * 1.8, obj.color, 0.78, 0.29);
+          if (!focus.pairCenter) glow(ctx, p.px, p.py, p.size * 1.8, obj.color, 0.78, 0.29);
           drawStellarMini(ctx, obj, p.px, p.py, p.drawRadius, this, this.clock);
         } else if (smallModel(obj)) {
           drawSmall(

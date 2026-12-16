@@ -1,3 +1,4 @@
+import { hosts, measurements, papers, retrieved } from "./planet-studies.js";
 import { smallNote, smallSources } from "./model-view.js";
 import { exoplanetView } from "./materials.js";
 import { volumeNote } from "./volumes.js";
@@ -209,9 +210,11 @@ export function factsFor(n) {
     );
   } else if (p?.letter) {
     const system = objects.get(n.parent).system;
+    const [, , , , , , , , upper, lower] = measurements[p.id];
+    const uncertainty = upper === -lower ? " ± " + upper : " +" + upper + "/−" + (-lower);
     if (p.year) rows.push(["Discovery year", String(p.year)]);
     rows.push(
-      ["Radius", fmt(p.radiusEarth, 3) + " Earth radii"],
+      ["Radius", fmt(p.radiusEarth, 3) + uncertainty + " Earth radii"],
       ["Host distance", fmt(system.distanceLy) + " light-years"],
       ["Orbits per Earth year", fmt(365.256 / p.periodDays)],
       ["Detection method", "Transit"],
@@ -241,21 +244,49 @@ export function factsFor(n) {
   }
   return rows;
 }
+// Group columns by paper so two different solutions never share a credit.
+function studiesFor(n) {
+  const system = hosts[n.id] || hosts[n.parent];
+  if (!system) return [];
+  const columns = new Map();
+  function include(indices, names) {
+    indices.forEach((index, i) => {
+      if (!columns.has(index)) columns.set(index, []);
+      columns.get(index).push(names[i]);
+    });
+  }
+  if (n.body?.letter)
+    include(measurements[n.id].slice(4, 8), ["radius", "period", "orbit size", "transit epoch"]);
+  include(system.slice(3), ["stellar radius", "temperature", "mass"]);
+  return Array.from(columns, ([index, names]) => {
+    const [label, code] = papers[index];
+    return [label + " · " + names.join(", "),
+      "https://ui.adsabs.harvard.edu/abs/" + encodeURIComponent(code) + "/abstract"];
+  });
+}
+
 // NASA's composite table can combine different stellar and orbital fits.
 // See research/audit/science.md for the mass consistency check.
 export function orbitCaveat(n) {
   const host = n.body?.letter ? n.parent : n.system ? n.id : null;
   if (!host || host === "sol") return "";
   const mixed = ["kepler-186", "kepler-32", "kepler-90"].includes(host);
-  const provenance = mixed
-    ? "The catalog combines different studies. The periods and orbit sizes here imply different masses for the same star."
-    : "The catalog may combine measurements from different studies.";
+  let provenance = "The catalog may combine measurements from different studies.";
+  if (mixed) {
+    provenance = "These periods and orbit sizes imply different masses for the same star.";
+    if (n.body) {
+      const mass = hosts[host][2];
+      const axis = Math.cbrt(mass * (n.body.periodDays / 365.25) ** 2);
+      provenance += " A two-body estimate using " + mass + " solar masses gives " +
+        Number(axis.toPrecision(3)) + " AU. The catalog lists " + n.body.distanceAU + " AU.";
+    }
+  }
   return provenance + (n.body
     ? " Light time and starlight estimates use the listed semimajor axis."
     : " Circular orbits illustrate the timing. Transit times are approximate.");
 }
 export function referencesFor(n) {
-  const refs = [[n.sourceLabel, n.source], ...(n.additionalSources || [])];
+  const refs = [[n.sourceLabel, n.source], ...studiesFor(n), ...(n.additionalSources || [])];
   if (orbitCaveat(n))
     refs.push([
       "NASA Exoplanet Archive · Combining measurements",
@@ -277,7 +308,7 @@ export function referencesFor(n) {
   if (n.body)
     refs.push(
       ["JPL · Light time and units", "https://ssd.jpl.nasa.gov/astro_par.html"],
-      ["Planet texture credits", "./assets/textures/credits.html"],
+      ...(n.body.letter ? [] : [["Planet texture credits", "./assets/textures/credits.html"]]),
     );
   if (n.body?.letter)
     refs.push(
@@ -320,6 +351,10 @@ export function notesFor(n) {
   const notes = [...(method ? [method] : []), n.evidence + "."];
   const caveat = orbitCaveat(n);
   if (caveat) notes.push(caveat);
+  if (hosts[n.id] || hosts[n.parent])
+    notes.push("NASA Exoplanet Archive composite values checked " + retrieved +
+      ". The host uses the innermost planet’s catalog entry." +
+      (n.body?.letter ? " Radius errors follow the cited fit. Starlight is estimated from the star’s radius and temperature at the listed orbit size." : ""));
   if (physical[n.id]) {
     notes.push(
       "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
@@ -406,7 +441,7 @@ export function relatedObjects(n) {
   }
   if (n.starType) {
     const host = objects.get(n.parent);
-    const pair = n.companionOf || (n.companion ? n.id + "-b" : "");
+    const pair = n.companionOf || (n.companion ? n.companion.id ?? n.id + "-b" : "");
     return [
       ...(pair ? [pair] : []),
       ...(host.system

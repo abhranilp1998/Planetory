@@ -16,6 +16,7 @@ import { damitCatalog } from "../dist/damit-catalog.js";
 import { beltFits } from "../dist/belt-fits.js";
 import { stellarStyle } from "../dist/stellar-disc.js";
 import { atmosphereOf, stellarEnvelope } from "../dist/atmospheres.js";
+import { measurements, papers } from "../dist/planet-studies.js";
 import { exoplanetView } from "../dist/materials.js";
 import { volumeIds } from "../dist/volume-models.js";
 import { galaxyGuide } from "../dist/galaxy-guide.js";
@@ -156,7 +157,14 @@ function inspect(n) {
       entry.geometry = "radius globe";
       entry.texture = "512×256 generated";
       entry.surface = exoplanetView(body).label;
-      entry.identity = "P1 unresolved surface";
+      const values = measurements[id];
+      assert.deepEqual(values.slice(0, 3), [body.radiusEarth, body.periodDays, body.distanceAU]);
+      const links = new Set(values.slice(4, 8).map(index => papers[index][1]));
+      entry.science = "PSCompPars 4 inputs / " + [...links].join(" + ");
+      if (["kepler-186", "kepler-32", "kepler-90"].includes(parent))
+        entry.orbit += " / SCI-01 inconsistent fit";
+      entry.lighting = exoplanetView(body).source ? "15 μm disk fit" : "illustrative / flux palette";
+      entry.identity = exoplanetView(body).source ? "Webb fit / unresolved map" : "VIS-02 illustration / unresolved surface";
     } else if (!["phobos", "deimos"].includes(id)) {
       const globe = local || id === "moon";
       entry.geometry = globe ? "globe" : id === "mimas" ? "NASA mesh" : "ellipsoid";
@@ -176,6 +184,15 @@ function inspect(n) {
     entry.air = stellarEnvelope(n);
     entry.spin ||= "illustrative";
     entry.identity = "P1 shared stellar shader";
+    if (n.hip) entry.science = "HYG HIP " + n.hip + " / B−V tint";
+    if (n.gravityDarkening) {
+      const { pole, equator } = n.gravityDarkening;
+      entry.lighting = pole + " / " + equator + " K fit";
+      entry.identity = "STEL-02 interpolated gradient";
+    } else if (n.id === "rigil-kentaurus" || n.id === "toliman") {
+      entry.identity = "STEL-01 VLTI ratio / schematic separation";
+      entry.surroundings = n.companionOf || n.companion.id;
+    }
   } else if (n.system) {
     entry.geometry = "system map";
     entry.identity = "compressed orbits";

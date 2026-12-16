@@ -75,21 +75,29 @@ export const thermalSource = [
   "Gillon et al. · Webb 15 μm phase curves",
   "https://www.nature.com/articles/s41550-026-02806-9",
 ];
+// These are editorial drawing styles ordered by radius. None classifies
+// composition. The two worlds with a phase-curve model bypass the styles.
+const patterns = ["Flecked", "Marbled", "Veiled", "Banded"];
+const styleIndex = (r) => r < 0.9 ? 0 : r < 1.6 ? 1 : r < 4 ? 2 : 3;
 export function exoplanetView(body) {
   const curve = phaseCurves[body?.id];
-  if (!curve)
+  if (!curve) {
+    const pattern = patterns[styleIndex(body.radiusEarth)];
     return {
-      label: "Radius model",
+      label: pattern + " illustration",
       summary:
         "Radius ≈ " + body.radiusEarth + " × Earth’s. Estimated starlight ≈ " +
-        Number(incidentFlux(body).toPrecision(2)) + " × Earth’s. Surface detail is illustrative.",
-      note: "The globe represents the measured radius. Its blue-to-amber tint encodes estimated starlight at the orbit. The surface is unresolved, so the shading is illustrative.",
+        Number(incidentFlux(body).toPrecision(2)) + " × Earth’s. The pattern is illustrative.",
+      note: "The surface is unresolved. Blue through amber encodes increasing starlight on a logarithmic scale. " +
+        "We use flecks below 0.9 Earth radii, marbling from 0.9, veils from 1.6 and bands from 4. " +
+        "These artistic choices imply no particular terrain, weather or composition.",
     };
+  }
   return {
     label: "Webb thermal model",
     summary:
       "Rotate the model to compare inferred heat on both sides. Blue marks 120 K and cream marks 540 K.",
-    note: "False color spans 120–540 K. The heat pattern uses nominal brightness temperatures from the 15 μm phase-curve fit. Nightside temperatures are weakly constrained and surface geography is unresolved.",
+    note: "Webb observed this system on 22–25 November 2023. The 15 μm fit gives disk averages. The 120–540 K false-color gradient interpolates their radiances. Neither nightside was securely detected. Surface geography is unresolved.",
     facts: [
       ["Dayside · 15 μm", curve[2]],
       ["Nightside · 15 μm", curve[3]],
@@ -127,16 +135,63 @@ function heatColor(t) {
   );
 }
 const heatScale = Array.from({ length: 421 }, (_, k) => heatColor(120 + k));
+// Log2 flux relative to Earth, then illustrative shadow and highlight RGB.
+// Interpolate both ends of the tonal range to retain chroma across the limb.
+const swatches = [
+  [-3, [30, 51, 101], [156, 204, 254]],
+  [0,  [29, 75, 100], [174, 222, 227]],
+  [3,  [75, 61, 98],  [237, 198, 173]],
+  [7,  [108, 53, 55], [255, 209, 148]],
+  [13, [141, 54, 30], [255, 230, 175]],
+];
+function palette(body) {
+  const stop = Math.max(-3, Math.min(13, Math.log2(incidentFlux(body))));
+  const i = swatches.findIndex(([x], i) => i > 0 && x >= stop);
+  const a = swatches[i - 1], b = swatches[i], t = (stop - a[0]) / (b[0] - a[0]);
+  return [1, 2].map((k) => a[k].map((v, c) => v + (b[k][c] - v) * t));
+}
+
+// Sample a continuous 3D field on the sphere. No UV-space seam, polar
+// singularity, moving screen-space noise or per-pixel object allocations.
+function illustration(body, width) {
+  const [low, high] = palette(body);
+  const style = styleIndex(body.radiusEarth);
+  let hash = 2166136261;
+  for (const c of body.id) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  const a = (hash & 1023) / 32, b = ((hash >>> 10) & 1023) / 32;
+  const scale = 1.6 + (hash >>> 20) / 2048;
+  const grain = clamp((width - 96) / 320);
+  const jets = 7 + 1.1 * body.radiusEarth;
+  return (data, offset, x, y, z) => {
+    const flow = noise(a + scale*x, scale*y, b + scale*z) - 0.5;
+    const curl = noise(5*x + b, 5*y + 2*flow, 5*z + a) - 0.5;
+    const fine = noise(17*x + flow, 17*y + 2*curl, 17*z + b) - 0.5;
+    const dust = grain ? grain * (noise(52*x + a, 52*y, 52*z) - 0.5) : 0;
+    let light;
+    if (style === 0) {
+      const p = 0.74*flow + 0.58*curl + 0.38*fine + 0.26*dust;
+      light = 0.26 + 0.46*clamp(5*p + 0.5) + 0.32*fine + 0.48*dust;
+    } else if (style === 1) {
+      const vein = Math.abs(flow + 0.42*curl + 0.18*fine + 0.08*dust);
+      light = 0.26 + 0.48*clamp(4*vein) + 0.46*flow + 0.19*fine + 0.17*dust;
+    } else if (style === 2) {
+      const folds = noise(b + 2*x + curl, 7*y + 3*flow + curl, 2*z + a);
+      const mist = noise(6*x, 19*y + 4*flow + 3*curl + fine, 6*z + b);
+      light = 0.14 + 0.47*folds + 0.34*mist + 0.33*flow + 0.08*fine;
+    } else {
+      const latitude = y + (1 - y*y) * (0.09*flow + 0.046*curl + 0.008*fine);
+      const phase = jets*latitude + b;
+      const belts = Math.cos(phase * Math.PI + 0.66*Math.sin(phase*1.7));
+      const edge = noise(4*x + b, 3*phase + curl, 4*z + a);
+      light = 0.34 + 0.22*belts + 0.38*edge + 0.29*curl + 0.08*dust;
+    }
+    const v = clamp(light);
+    for (let k = 0; k < 3; k++) data[offset + k] = low[k] + (high[k] - low[k])*v;
+  };
+}
 export function paintSurface(body, data, w = 512, h = 256) {
   const thermal = !!phaseCurves[body.id];
-  const flux = clamp((Math.log2(incidentFlux(body)) + 3) / 16);
-  const base = [53 + 112 * flux, 112 + 15 * flux, 180 - 96 * flux];
-  // Stable, continuous illustration. Tint encodes flux. Broad, lower
-  // contrast patterns give larger worlds a visible sense of rotation.
-  let seed = 0;
-  for (const c of body.id) seed = (seed * 31 + c.charCodeAt(0)) & 1023;
-  const offsetSeed = seed / 32;
-  const banding = clamp((body.radiusEarth - 1.5) / 4);
+  const paint = thermal ? null : illustration(body, w);
   for (let j = 0; j < h; j++) {
     const v = (j + 0.5) / h,
       parallel = Math.cos(Math.PI * (v - 0.5));
@@ -153,13 +208,7 @@ export function paintSurface(body, data, w = 512, h = 256) {
         const angle = 2 * Math.PI * i / (w - 1);
         const x = parallel * Math.cos(angle), z = parallel * Math.sin(angle);
         const y = Math.sin(Math.PI * (v - 0.5));
-        const flow = noise(3*x + offsetSeed, 3*y, 3*z);
-        const cloud = noise(8*x, 8*y + 2*flow, 8*z + offsetSeed);
-        const detail = noise(27*x + flow, 27*y + cloud, 27*z);
-        const bands = noise(4*x + cloud, 34*y + flow, 4*z + offsetSeed);
-        const value = 51*(flow-.5) + 34*(cloud-.5) + 18*(detail-.5) +
-          49*banding*(bands-.5);
-        for (let k = 0; k < 3; k++) data[offset + k] = base[k] + value;
+        paint(data, offset, x, y, z);
       }
       data[offset + 3] = 255;
     }

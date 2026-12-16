@@ -33,6 +33,9 @@ function catalogAliases(o) {
   }
   if (o.system) names.push(o.name + " system", o.name + " star system");
   if (o.starType) names.push(o.name + " star");
+  if (o.id === "rigil-kentaurus") names.push("Alpha Centauri A", "Alpha Cen A");
+  if (o.id === "toliman") names.push("Alpha Centauri B", "Alpha Cen B");
+  if (o.id === "proxima-centauri") names.push("Alpha Centauri C", "Alpha Cen C");
   if (o.id === "sgr-a") names.push("Sgr A*");
   if (o.id === "m87-star") names.push("M87 black hole");
   if (o.id === "m87") names.push("M87 galaxy");

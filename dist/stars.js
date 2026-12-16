@@ -1,4 +1,4 @@
-// Star colors and the relative size of each rendered companion are illustrative.
+// Stellar colors are illustrative. Alpha Centauri uses fitted relative radii.
 // Distances are rounded, with the Sun given in light-minutes for readability.
 import { brightStars } from "./discoveries.js";
 export const stars = [
@@ -325,3 +325,26 @@ export const stars = [
   },
   ...brightStars,
 ];
+
+// Match the temperature endpoints to the radius solutions in identities.js.
+// These are interferometric model fits, not resolved latitude maps.
+const gravityDarkening = {
+  vega: [10070, 8910, "Monnier et al. · Vega, model 3", "https://arxiv.org/pdf/1211.6055#page=13"],
+  altair: [8450, 6860, "Monnier et al. · Altair, free β", "https://arxiv.org/pdf/0706.0867#page=11"],
+  achernar: [17124, 12673, "Domiciano de Souza et al. · Achernar", "https://www.aanda.org/articles/aa/pdf/2014/09/aa24144-14.pdf#page=9"],
+  regulus: [15400, 10314, "McAlister et al. · Regulus", "https://arxiv.org/pdf/astro-ph/0501261#page=44"],
+};
+for (const star of stars) {
+  const fit = gravityDarkening[star.id];
+  if (!fit) continue;
+  const [pole, equator, label, url] = fit;
+  star.gravityDarkening = { pole, equator };
+  star.facts.push(
+    ["Polar temperature (fit)", "≈" + pole.toLocaleString("en-US") + " K"],
+    ["Equatorial temperature (fit)", "≈" + equator.toLocaleString("en-US") + " K"],
+    ["Gravity darkening", "Cooler equator, brighter poles"],
+  );
+  (star.additionalSources ??= []).push([label, url]);
+  star.credit = (star.credit ? star.credit + " " : "") +
+    "The brightness gradient interpolates between model temperatures. Colors and surface detail are illustrative.";
+}

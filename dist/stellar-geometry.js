@@ -192,7 +192,7 @@ export function renderStellarPixels(
   clock = 0,
   box = null,
 ) {
-  const { rgb, phase, convection, spots, ratio, hot, compact, remnant, sites } =
+  const { rgb, phase, convection, spots, ratio, hot, compact, remnant, sites, equator, contrast } =
     style;
   const { c, s, cy, sy, scaleY } = view;
   const grid = box ? null : circle(size);
@@ -214,6 +214,9 @@ export function renderStellarPixels(
     : compact
       ? 0.36
       : 0.83 + 0.31 * spots + 0.51 * convection;
+  // Approximate the shader's line-of-sight density in the extended shell.
+  // Fade to transparent at the smaller software raster's boundary.
+  const falloff = 15 / Math.max(0.23, envelope);
   const rx = sy * c * 0.26,
     ry = s * 0.26,
     rz = cy * c * 0.26;
@@ -266,9 +269,9 @@ export function renderStellarPixels(
           ty * k * 5 - drift * 3,
           tz * k * 5 + a * 6,
         );
-        const taper = 1 + a / (stellarExtent - 1);
+        const taper = Math.min(1, (stellarExtent - 1 + a) * 16);
         const emission =
-          (0.1 + plume * plume * (1 + strands * 2.4)) * taper * taper * taper +
+          (0.1 + plume * plume * (1 + strands * 2.4)) * Math.exp(a * falloff) * taper +
           0.42 * clamp(1 + a * 37);
         const band =
           envelope *
@@ -325,9 +328,7 @@ export function renderStellarPixels(
           (3 - 2 * level) *
           ((local - 0.5) * 0.3 + 0.065 - 0.21 * network);
       }
-      let shade =
-        (0.62 + 0.38 * Math.pow(limb, 0.5 + 0.29 * spots)) *
-        (1 - (1 - ratio) * (1.54 - 3.18 * y * y));
+      let shade = 0.62 + 0.38 * Math.pow(limb, 0.5 + 0.29 * spots);
       if (compact) {
         // Match the shader's cool poles and hot emission caps.
         const t = clamp(
@@ -355,16 +356,22 @@ export function renderStellarPixels(
             0.87 *
             clamp((patch - 1) / spotWidth + 1 + 0.45 * (roil - 0.5));
       }
-      heat = clamp(heat);
-      const ember = ((1 - heat) * shade * 0.61) / 255,
-        light = heat * shade * 1.23,
+      const lane = clamp((0.47 - fine - 0.09 * (roil - 0.5)) / 0.19);
+      heat -= 0.10 * lane * lane * (3 - 2 * lane) * (1 - convection);
+      heat = clamp(0.57 + (heat - 0.57) * contrast);
+      const ember = ((1 - heat) * shade * 0.62) / 255,
+        light = heat * shade * 1.28,
         edge = (1 - limb) * (1 - limb),
         rim = edge * edge * edge * 0.29;
-      pixels[index] = red * (red * ember + rim) + light * (red * 0.59 + 105);
-      pixels[index + 1] =
-        green * (green * ember + rim) + light * (green * 0.59 + 105);
-      pixels[index + 2] =
-        blue * (blue * ember + rim) + light * (blue * 0.59 + 105);
+      // Apply the exposure and latitude gradient before clipping highlights.
+      const latitude = y * y;
+      for (let k = 0; k < 3; k++) {
+        const channel = rgb[k];
+        const tint = ratio < 1 ? 1.10 * (equator[k] + (1 - equator[k]) * latitude) : 1;
+        pixels[index + k] =
+          tint * (channel * channel * ember + light * (channel * 0.59 + 105)) +
+          channel * rim;
+      }
       pixels[index + 3] = 255;
     }
   }

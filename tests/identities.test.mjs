@@ -64,7 +64,7 @@ test("Every system and planet has a distinct description and every card projects
 test("Incident starlight uses the host and orbital distance independently of planet size", () => {
   assert.equal(incidentFlux(objects.get("earth").body), 1);
   const [b, c] = objects.get("trappist-1").system.planets;
-  assert.ok(Math.abs(incidentFlux(b) - 4.22) < 0.03);
+  assert.ok(Math.abs(incidentFlux(b) - 4.16737) < 0.00001);
   assert.ok(
     Math.abs(
       incidentFlux(b) / incidentFlux(c) - (c.distanceAU / b.distanceAU) ** 2,
