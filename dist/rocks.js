@@ -1,6 +1,7 @@
 // Small-body inspector. The science data are bundled per object and fetched
 // by the ES module loader only when the corresponding surface is requested.
 import { modelAsset } from "./model-loading.js";
+import { rasterWindow } from "./raster-window.js";
 import { viewVector } from "./orbit-camera.js";
 import { spectra } from "./belt-spectra.js";
 import { beltFits } from "./belt-fits.js";
@@ -80,6 +81,13 @@ const firstMeridian = {
   deimos: 2.35,
   ida: 3.1,
   gaspra: 2.38,
+  // Start with a sunlit facet under the zoom center. In their original
+  // inspection views the central crop was almost entirely in shadow.
+  aegina: -.35,
+  paulina: .7,
+  roxane: .7,
+  badenia: -.35,
+  bruchsalia: -.35,
 };
 const keyOf = (obj) =>
   byNumber.get(obj?.number) || String(obj?.id || obj?.name || "").toLowerCase();
@@ -115,8 +123,12 @@ export function rockNote(obj) {
     const flag = damitQuality[fit[0]];
     const quality = flag == null ? "" : " Archive quality flag " + flag + "/5.";
     const attribution = fit[2].length ? "" : " No study linked in the DAMIT record.";
-    return "DAMIT reconstruction. The viewing angle is illustrative." +
-      quality + alternatives + comparison + attribution;
+    const companion = key === "ida"
+      ? " Galileo’s image shows Dactyl. The 3D model depicts Ida alone." : "";
+    const boundary = fit[0] === 6048 || fit[0] === 6085
+      ? " The archive mesh contains open edges. Small gaps may appear during rotation." : "";
+    return "DAMIT reconstruction. The viewing angle and fine surface detail are illustrative." +
+      companion + boundary + quality + alternatives + comparison + attribution;
   }
   if (Object.hasOwn(studies, key))
     return (
@@ -143,6 +155,8 @@ export function rockSources(obj) {
       ...(model[3] || []).map(id => [
         "Alternative " + id, damitBase + "asteroid_models/view/" + id,
       ]),
+      ...(key === "ida" ? [["NASA · Ida and Dactyl",
+        "https://science.nasa.gov/photojournal/ida-and-dactyl-in-enhanced-color/"]] : []),
       ...(damitQuality[model[0]] == null ? [] : [["Quality flags", damitBase + "pages/documentation"]]),
       ["DAMIT database · Ďurech et al. (2010)", "https://doi.org/10.1051/0004-6361/200912693"],
       ["DAMIT · CC BY 4.0", damitBase + "pages/about_damit"],
@@ -250,18 +264,29 @@ export class Rocks {
     await asset.retry();
     return asset.state;
   }
-  draw(ctx, obj, x, y, r, pose, clock = 0) {
+  draw(ctx, obj, x, y, r, pose, clock = 0, moving = false) {
     if (!isRock(obj) || !(r > 0) || this.status(obj) !== "ready") return false;
     const scale = ctx.getTransform?.();
     const d = r * 2 * (scale ? Math.hypot(scale.a, scale.b) : 1);
+    const key = keyOf(obj);
     // Keep the thumbnail collection warm without retaining a gallery of
     // full-screen bitmaps. Large previews have their own bounded cache.
-    const size = Math.min(
+    let size = Math.min(
       900,
       Math.max(48, Math.ceil((d + Math.min(50, d * 0.65)) / 32) * 32),
     );
-    const key = keyOf(obj),
-      large = size > 384;
+    // At close range a 900 px whole-body buffer throws away most samples
+    // outside the screen. Spend the same pixel budget on the visible area.
+    let area, crop;
+    if ((d > 900 || moving) && ctx.canvas && !scale?.b && !scale?.c) {
+      area = rasterWindow(ctx, x, y, r, r, moving ? 140000 : 900 * 900);
+      if (!area) return true;
+      const { width, height, w, h } = area;
+      size = Math.round(2 * r * (w > h ? width / w : height / h));
+      crop = { width, height, left:(1+area.u)*size/2, top:(1-area.v)*size/2 };
+    }
+    const width = crop?.width ?? size, height = crop?.height ?? size;
+    const large = size > 384;
     const cache = large
       ? (this.details ??= new Map())
       : (this.previews ??= new Map());
@@ -278,6 +303,7 @@ export class Rocks {
     const period = rotationHours(key, obj);
     const stamp = [
       size,
+      width, height, crop?.left, crop?.top,
       !!request(key, obj)?.value,
       pose.yaw,
       pose.lat,
@@ -287,20 +313,24 @@ export class Rocks {
       spinAt(period, clock, size),
     ].join("/");
     if (output.stamp !== stamp) {
-      const surface = this.render(obj, pose, clock, size);
-      if (output.canvas.width !== size || !output.image) {
-        output.canvas.width = output.canvas.height = size;
-        output.image = output.ctx.createImageData(size, size);
+      const surface = this.render(obj, pose, clock, size, crop);
+      if (output.canvas.width !== width || output.canvas.height !== height) {
+        output.canvas.width = width;
+        output.canvas.height = height;
       }
-      output.image.data.set(surface.pixels);
-      output.ctx.putImageData(output.image, 0, 0);
+      // putImageData copies synchronously. Share one staging buffer instead
+      // of retaining a second copy of every cached bitmap.
+      const image = surface.bitmap ??= output.ctx.createImageData(width, height);
+      image.data.set(surface.pixels);
+      output.ctx.putImageData(image, 0, 0);
       output.stamp = stamp;
     }
-    ctx.drawImage(output.canvas, x - r, y - r, 2 * r, 2 * r);
+    if (area) ctx.drawImage(output.canvas, area.left, area.top, area.w, area.h);
+    else ctx.drawImage(output.canvas, x - r, y - r, 2 * r, 2 * r);
     return true;
   }
   // Kept independent of the DOM so drawing and depth can be tested directly.
-  render(obj, pose, clock = 0, size = 384) {
+  render(obj, pose, clock = 0, size = 384, crop) {
     if (this.status(obj) !== "ready") return null;
     const key = keyOf(obj);
     const grid = request(key, obj)?.value;
@@ -315,12 +345,14 @@ export class Rocks {
       shape = mesh(obj, key, grid, step);
     }
     this.cache.set(id, shape);
-    if (this.frame?.size !== size)
+    const { width = size, height = size, left = 0, top = 0 } = crop || {};
+    if (this.frame?.width !== width || this.frame.height !== height)
       this.frame = {
-        size,
-        pixels: new Uint8ClampedArray(size * size * 4),
-        z: new Float32Array(size * size),
+        width, height,
+        pixels: new Uint8ClampedArray(width * height * 4),
+        z: new Float32Array(width * height),
       };
+    this.frame.size = size;
     const period = rotationHours(key, obj);
     const spin = spinAt(period, clock, size);
     const rotation = {
@@ -328,10 +360,10 @@ export class Rocks {
       lat: pose.lat,
       roll: pose.roll,
     };
-    const stamp = [id, rotation.yaw, rotation.lat, rotation.roll, obj.sunAngle, obj.plain].join("/");
+    const stamp = [id, size, left, top, rotation.yaw, rotation.lat, rotation.roll, obj.sunAngle, obj.plain].join("/");
     this.frame.changed = this.frame.stamp !== stamp;
     if (this.frame.changed) {
-      raster(this.frame, shape, rotation, obj);
+      raster(this.frame, shape, rotation, obj, left, top);
       this.frame.stamp = stamp;
     }
     return this.frame;
@@ -475,6 +507,11 @@ export function spectralTint([,blue,cyan,green,orange,red], brightness) {
   return channels.map(c => brightness * Math.pow(c / peak, 1 / 2.2));
 }
 
+// The four small-body cards that also appear in belt-data.js omit the
+// catalog's geometric albedo. Keep the same JPL values on both routes
+// without importing the entire orbit table at startup. Covered by parity tests.
+const cardAlbedo = { 4: .4228, 243: .262, 253: .0436, 951: .246 };
+
 function mesh(obj, key, source, n) {
   const fit = obj.diameterOnly ? null : beltFits[obj.number];
   if (fit?.components) source = binarySurface(fit, n);
@@ -485,6 +522,20 @@ function mesh(obj, key, source, n) {
   const tone = new Float32Array(count).fill(1);
   if (source?.bytes) readGrid(source, n, grid, p, tone);
   else if (!source) referenceSurface(fit?.axes || studies[key]?.[6] || [1,1,1], grid, p, tone);
+  // Some packed survey triangles contain a collapsed edge. Its endpoints
+  // occupy the same point but collect light from different neighboring
+  // faces. Join only those neighbors, preserving the archived topology.
+  const collapsed = new Map();
+  function join(a,b) {
+    const left = collapsed.get(a), right = collapsed.get(b);
+    if (left && left === right) return;
+    const group = left || new Set([a]);
+    collapsed.set(a,group);
+    for (const point of right || [b]) {
+      group.add(point);
+      collapsed.set(point,group);
+    }
+  }
   // Smooth across adjoining plates using the face areas as weights.
   for (let i = 0; i < faces.length; i += 3) {
     const a = 3 * faces[i],
@@ -496,6 +547,9 @@ function mesh(obj, key, source, n) {
     const vx = p[c] - p[a],
       vy = p[c + 1] - p[a + 1],
       vz = p[c + 2] - p[a + 2];
+    if (ux === 0 && uy === 0 && uz === 0) join(a,b);
+    if (vx === 0 && vy === 0 && vz === 0) join(a,c);
+    if (ux === vx && uy === vy && uz === vz) join(b,c);
     const x = uy * vz - uz * vy,
       y = uz * vx - ux * vz,
       z = ux * vy - uy * vx;
@@ -506,6 +560,13 @@ function mesh(obj, key, source, n) {
       normal[j + 2] += z;
     }
   }
+  for (const group of new Set(collapsed.values())) {
+    for (let axis = 0; axis < 3; axis++) {
+      let sum = 0;
+      for (const vertex of group) sum += normal[vertex+axis];
+      for (const vertex of group) normal[vertex+axis] = sum;
+    }
+  }
   const seed = obj.number || records.get(key)?.[0] || (key === "phobos" ? 401 : 402);
   for (let i = 0; i < normal.length; i += 3) {
     const length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
@@ -514,7 +575,8 @@ function mesh(obj, key, source, n) {
     normal[i + 2] /= length;
   }
   const rec = records.get(key);
-  const value = 144 + Math.min(88, 175 * Math.sqrt(obj.albedo ?? 0.1));
+  const diameter = obj.diameter ?? (cardAlbedo[seed] != null ? obj.sizeKm : undefined);
+  const value = 144 + Math.min(88, 175 * Math.sqrt(obj.albedo ?? cardAlbedo[seed] ?? 0.1));
   const bands = spectra[obj.number || rec?.[0]];
   const color = bands ? spectralTint(bands, value) : rec?.[3] || [value,value,value];
   return {
@@ -530,8 +592,8 @@ function mesh(obj, key, source, n) {
     view: new Float32Array(count * 6),
     // Vary the illustrative grain mix by scale. These are display
     // materials and never perturb the source vertices or depth map.
-    terrain: key === "bennu" ? 3 : obj.diameter < 45 ? 2 :
-      obj.diameter < 110 || key === "eros" ? 1 : 0,
+    terrain: key === "bennu" ? 3 : diameter < 45 ? 2 :
+      diameter < 110 || key === "eros" ? 1 : 0,
   };
 }
 
@@ -628,8 +690,15 @@ function grain(tile, u, v, a, b, light) {
   return 1.65*(du*a+dv*b) + light*(albedo-1)*1.8;
 }
 
+function grainSlope(tile,u,v,w,tx,ty,tz,wx,wy,wz,light) {
+  return (wx > .002 ? wx * grain(tile,v,w,ty,tz,light) : 0) +
+    (wy > .002 ? wy * grain(tile,w,u,tz,tx,light) : 0) +
+    (wz > .002 ? wz * grain(tile,u,v,tx,ty,light) : 0);
+}
+
 function sunlightDepth(frame, view, faces, size) {
-  const map = frame.sun ??= new Float32Array(size*size);
+  if (frame.sun?.length !== size * size) frame.sun = new Float32Array(size * size);
+  const map = frame.sun;
   map.fill(-Infinity);
   for (let i=0; i<faces.length; i+=3) {
     const a = 6*faces[i]+3, b = 6*faces[i+1]+3, c = 6*faces[i+2]+3;
@@ -665,8 +734,8 @@ function visibility(map,size,u,v,depth,ndl) {
 
 // Orthographic software rasterization keeps the exact same 3D geometry,
 // shading and visibility on devices where WebGL is unavailable.
-function raster(frame, model, pose, obj) {
-  const { size, pixels, z } = frame;
+function raster(frame, model, pose, obj, offsetX, offsetY) {
+  const { size, width, height, pixels, z } = frame;
   const {
     p,
     normal,
@@ -692,6 +761,7 @@ function raster(frame, model, pose, obj) {
   const material = decorated && size >= 96 ? detail(terrain) : null;
   const relief = (rough ? rough * .64 : .79 + (seed * .4512 % .22)) * Math.min(1, size / 265);
   const grainScale = 116 + (seed * 73 % 115);
+  const spacing = half / grainScale;
   const ox = seed * 193 % 512, oy = seed * 379 % 512, oz = seed * 211 % 512;
   const sunSize = Math.min(size,384);
   const sunHalf = (sunSize - 3) * .5;
@@ -727,12 +797,14 @@ function raster(frame, model, pose, obj) {
     const a = ai * 6,
       b = bi * 6,
       c = ci * 6;
-    const x0 = view[a],
-      y0 = view[a + 1],
-      x1 = view[b],
-      y1 = view[b + 1],
-      x2 = view[c],
-      y2 = view[c + 1];
+    // Offset only the camera pass. Offscreen geometry may cast a shadow
+    // within the crop and must stay in the full sunlight depth map.
+    const x0 = view[a] - offsetX,
+      y0 = view[a + 1] - offsetY,
+      x1 = view[b] - offsetX,
+      y1 = view[b + 1] - offsetY,
+      x2 = view[c] - offsetX,
+      y2 = view[c + 1] - offsetY;
     const du = x1 - x0,
       dv = y1 - y0,
       eu = x2 - x0,
@@ -740,9 +812,9 @@ function raster(frame, model, pose, obj) {
     const den = du * ev - dv * eu;
     if (den >= -1e-9) continue; // Screen y is down.
     const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2))),
-      right = Math.min(size - 1, Math.floor(Math.max(x0, x1, x2)));
+      right = Math.min(width - 1, Math.floor(Math.max(x0, x1, x2)));
     const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2))),
-      bottom = Math.min(size - 1, Math.floor(Math.max(y0, y1, y2)));
+      bottom = Math.min(height - 1, Math.floor(Math.max(y0, y1, y2)));
     if (top > bottom || left > right) continue;
     const ia = ai * 3, ib = bi * 3, ic = ci * 3;
     const d1 = ev / den,
@@ -750,7 +822,7 @@ function raster(frame, model, pose, obj) {
     for (let y = top; y <= bottom; y++) {
       let beta = ((left - x0) * ev - (y - y0) * eu) / den;
       let gamma = ((y - y0) * du - (left - x0) * dv) / den;
-      let index = y * size + left;
+      let index = y * width + left;
       for (let x = left; x <= right; x++, beta += d1, gamma += d2, index++) {
         const alpha = 1 - beta - gamma;
         if (alpha < -1e-6 || beta < -1e-6 || gamma < -1e-6) continue;
@@ -778,10 +850,17 @@ function raster(frame, model, pose, obj) {
           const tx = lx-ndl*nx, ty = ly-ndl*ny, tz = lz-ndl*nz;
           const wx = nx*nx*nx*nx, wy = ny*ny*ny*ny, wz = nz*nz*nz*nz;
           const total = wx+wy+wz;
-          const slope = ((wx > .002 ? wx * grain(material,v,w,ty,tz,ndl) : 0) +
-                         (wy > .002 ? wy * grain(material,w,u,tz,tx,ndl) : 0) +
-                         (wz > .002 ? wz * grain(material,u,v,tx,ty,ndl) : 0)) / total;
-          illumination += relief * Math.min(1, Math.max(0,(ndl+.24)*3.3)) * slope;
+          let slope = grainSlope(material,u,v,w,tx,ty,tz,wx,wy,wz,ndl);
+          // A second, finer band of the illustrative material becomes
+          // visible only where the projected grain spans several pixels.
+          // It perturbs the lighting alone, never the archived positions,
+          // measured reflectance, depth, silhouette or Geometry only view.
+          const footprint = spacing * facing;
+          if (footprint > 3) {
+            const weight = .52 * Math.min(1,(footprint-3)/3);
+            slope += weight * grainSlope(material,u*4.17,v*4.17,w*4.17,tx,ty,tz,wx,wy,wz,0);
+          }
+          illumination += relief * Math.min(1, Math.max(0,(ndl+.24)*3.3)) * slope / total;
         }
         const direct = Math.max(0,illumination);
         const shadow = map && direct > 0 ? visibility(map,sunSize,

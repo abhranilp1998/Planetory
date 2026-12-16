@@ -71,6 +71,35 @@ try {
       assert.ok(result.uploads.every(([w, h]) => w === 2048 && h === 1024));
       assert.ok(result.native.gpu && result.native.bright > 5000);
       assert.ok(!result.failed.gpu && result.failed.bright > 5000);
+      // Switch between two real texture sets. A rejected upload must paint
+      // the new moon in software, then recover on the following GPU frame.
+      const lunar = await page.evaluate(async () => {
+        const { drawMoon, prepareMoon } = await import("./moon-model.js");
+        const { homePose } = await import("./orientation.js");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 320;
+        const c = canvas.getContext("2d", { willReadFrequently: true });
+        const path = [];
+        c.drawImage = function (source, ...rest) {
+          path.push(!!source.getContext("webgl"));
+          CanvasRenderingContext2D.prototype.drawImage.call(this, source, ...rest);
+        };
+        async function frame(id, reject = false) {
+          await prepareMoon(id, true);
+          testGL.reject = reject;
+          c.clearRect(0, 0, 320, 320);
+          drawMoon(c, id, 160, 160, 150, homePose(id), true);
+          return [...c.getImageData(160, 160, 1, 1).data];
+        }
+        const first = await frame("titan");
+        const fallback = await frame("mimas", true);
+        const next = await frame("mimas");
+        return { path, first, fallback, next };
+      });
+      assert.deepEqual(lunar.path, [true, false, true]);
+      for (const color of [lunar.first, lunar.fallback, lunar.next])
+        assert.ok(color[3] > 240 && Math.max(...color.slice(0, 3)) > 20);
+      assert.notDeepEqual(lunar.first, lunar.fallback);
       await page.goto(url + "/atmosphere.html");
       await page.waitForFunction(() => testGL.uploads.length >= 2);
       assert.ok(await page.evaluate(() => testGL.uploads.every(([w]) => w <= 2048)));

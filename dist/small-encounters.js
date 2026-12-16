@@ -473,17 +473,25 @@ export function beltModel(body) {
           node.append(" ", link(label, url));
       }
     },
-    paint(ctx, image, clock, pose) {
+    paint(ctx, image, clock, pose, interacting) {
       const { width: w, height: h } = image;
       ctx.clearRect(0, 0, w, h);
       // Place the software raster directly on integer device pixels. Scaling
       // a second canvas at fractional coordinates changes the edge pixels
       // when Chrome switches compositing paths after readback.
       const d = Math.round(h * .98 * pose.zoom);
-      const frame = rocks.render(inspected, pose, clock * spin.rate, d);
+      if (interacting && d > 500)
+        return rocks.draw(ctx, inspected, w/2, h/2, d/2, pose, clock * spin.rate, true);
+      const x = Math.round((w-d)/2), y = Math.round((h-d)/2);
+      const crop = {
+        width: Math.min(w, d), height: Math.min(h, d),
+        left: Math.max(0, -x), top: Math.max(0, -y),
+      };
+      const frame = rocks.render(inspected, pose, clock * spin.rate, d, crop);
       if (!frame) return false;
-      frame.bitmap ??= new ImageData(frame.pixels, d, d);
-      ctx.putImageData(frame.bitmap, Math.round((w-d)/2), Math.round((h-d)/2));
+      if (frame.bitmap?.data !== frame.pixels)
+        frame.bitmap = new ImageData(frame.pixels, frame.width, frame.height);
+      ctx.putImageData(frame.bitmap, Math.max(0,x), Math.max(0,y));
       return true;
     },
   });

@@ -1369,6 +1369,7 @@ export class Scene {
           { yaw: this.yaw + rotation, lat: this.lat, roll: this.roll },
           this.skyTime / 1000,
           true,
+          moving,
         );
       } else {
         modelState = this.globes.render(

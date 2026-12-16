@@ -90,7 +90,7 @@ export function exoplanetView(body) {
         Number(incidentFlux(body).toPrecision(2)) + " × Earth’s. The pattern is illustrative.",
       note: "The surface is unresolved. Blue through amber encodes increasing starlight on a logarithmic scale. " +
         "We use flecks below 0.9 Earth radii, marbling from 0.9, veils from 1.6 and bands from 4. " +
-        "These artistic choices imply no particular terrain, weather or composition.",
+        "The fine structure and accent colors are generated for each world. They imply no particular terrain, weather or composition.",
     };
   }
   return {
@@ -153,15 +153,50 @@ function palette(body) {
 
 // Sample a continuous 3D field on the sphere. No UV-space seam, polar
 // singularity, moving screen-space noise or per-pixel object allocations.
+// The IDs of neighboring worlds often differ only by their final letter.
+// Mix all bits before using independent ranges for scale, phase and tint.
+function planetSeed(body) {
+  let hash = 2166136261;
+  for (const c of body.id) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
+// Fine brush strokes are evaluated on the visible hemisphere only. Fade
+// high frequencies out before their wavelengths fall below a few pixels.
+// Parameters are shared with the fragment shader in globes.js.
+export function surfaceBrush(body, radius) {
+  if (!body.letter || radius <= 74 || phaseCurves[body.id]) return null;
+  const hash = planetSeed(body), style = styleIndex(body.radiusEarth);
+  const stretch = [1, 1.15, 2.35, 3.65][style];
+  return [
+    (hash & 4095) / 128, stretch,
+    clamp((radius - 74) / 140) * [0.28, 0.19, 0.18, 0.16][style],
+    clamp((radius - 260) / 275),
+  ];
+}
+export function brushLight(brush, x, y, z) {
+  const seed = brush[0], stretch = brush[1];
+  const curl = noise(7*x + seed, 10*y, 7*z) - .5;
+  const u = x + .11*z*curl, v = stretch*y + .09*curl, w = z - .11*x*curl;
+  const fold = noise(19*u + seed, 21*v, 19*w) - .5;
+  const fine = noise(51*u, 53*v + 2.7*fold, 51*w + seed) - .5;
+  const grain = brush[3] ? noise(153*u + seed, 167*v + 3*fold, 153*w) - .5 : 0;
+  return brush[2] * (.6*fold + fine + .72*brush[3]*grain);
+}
+
 function illustration(body, width) {
   const [low, high] = palette(body);
   const style = styleIndex(body.radiusEarth);
-  let hash = 2166136261;
-  for (const c of body.id) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  const hash = planetSeed(body);
   const a = (hash & 1023) / 32, b = ((hash >>> 10) & 1023) / 32;
   const scale = 1.6 + (hash >>> 20) / 2048;
   const grain = clamp((width - 96) / 320);
   const jets = 7 + 1.1 * body.radiusEarth;
+  const accent = ((hash >>> 12) & 255) / 127.5 - 1;
+  const sweep = 0.5 + (hash >>> 24) / 215;
+  const bias = ((hash >>> 8) & 255) / 255;
   return (data, offset, x, y, z) => {
     const flow = noise(a + scale*x, scale*y, b + scale*z) - 0.5;
     const curl = noise(5*x + b, 5*y + 2*flow, 5*z + a) - 0.5;
@@ -170,23 +205,30 @@ function illustration(body, width) {
     let light;
     if (style === 0) {
       const p = 0.74*flow + 0.58*curl + 0.38*fine + 0.26*dust;
-      light = 0.26 + 0.46*clamp(5*p + 0.5) + 0.32*fine + 0.48*dust;
+      const grains = clamp(6*p + bias);
+      light = 0.13 + 0.66*grains + 0.27*fine + 0.44*dust;
     } else if (style === 1) {
       const vein = Math.abs(flow + 0.42*curl + 0.18*fine + 0.08*dust);
-      light = 0.26 + 0.48*clamp(4*vein) + 0.46*flow + 0.19*fine + 0.17*dust;
+      const rim = clamp(1 - 32*Math.abs(vein - .06 - bias*.09));
+      light = 0.14 + 0.57*clamp(4*vein) + 0.52*flow + 0.19*fine + 0.17*dust + 0.22*rim;
     } else if (style === 2) {
-      const folds = noise(b + 2*x + curl, 7*y + 3*flow + curl, 2*z + a);
-      const mist = noise(6*x, 19*y + 4*flow + 3*curl + fine, 6*z + b);
-      light = 0.14 + 0.47*folds + 0.34*mist + 0.33*flow + 0.08*fine;
+      const folds = noise(b + 2*x + curl, 6*sweep*y + 3*flow + curl, 2*z + a);
+      const mist = noise(6*x, 20*sweep*y + 5*flow + 3*curl + fine, 6*z + b);
+      const silk = clamp(1 - 11*Math.abs(mist - .3 - bias*.35));
+      light = 0.01 + 0.62*folds + 0.32*mist + 0.46*flow + 0.09*fine + 0.15*silk;
     } else {
       const latitude = y + (1 - y*y) * (0.09*flow + 0.046*curl + 0.008*fine);
-      const phase = jets*latitude + b;
+      const phase = jets*latitude + b + .46*Math.sin(9*latitude + a);
       const belts = Math.cos(phase * Math.PI + 0.66*Math.sin(phase*1.7));
       const edge = noise(4*x + b, 3*phase + curl, 4*z + a);
-      light = 0.34 + 0.22*belts + 0.38*edge + 0.29*curl + 0.08*dust;
+      light = 0.32 + 0.24*belts + 0.41*edge + 0.36*curl + 0.08*dust;
     }
     const v = clamp(light);
-    for (let k = 0; k < 3; k++) data[offset + k] = low[k] + (high[k] - low[k])*v;
+    const mid = v*(1-v)*4;
+    const tint = mid * (accent + flow + curl*.5);
+    data[offset] = low[0] + (high[0] - low[0])*v + 11*tint;
+    data[offset+1] = low[1] + (high[1] - low[1])*v + 34*tint;
+    data[offset+2] = low[2] + (high[2] - low[2])*v - 22*tint;
   };
 }
 export function paintSurface(body, data, w = 512, h = 256) {

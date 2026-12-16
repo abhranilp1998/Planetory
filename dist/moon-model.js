@@ -111,25 +111,57 @@ export function retryMoon(id, detailOnly = false) {
   }
 }
 
-function samples(img) {
-  if (!pixels.has(img)) {
-    const canvas = document.createElement("canvas"),
-      ctx = canvas.getContext("2d");
-    const width = (canvas.width = Math.min(img.naturalWidth || img.width, 2048)),
-      height = (canvas.height = (width * (img.naturalHeight || img.height)) / (img.naturalWidth || img.width));
-    ctx.drawImage(img, 0, 0, width, height);
-    pixels.set(img, ctx.getImageData(0, 0, width, height));
+function samples(img, diameter) {
+  // The projected width of one turn near the equator is π × diameter.
+  // A smaller mip avoids picking isolated bright craters between pixels.
+  // Build levels lazily. Evict them with the associated decoded image.
+  const sourceWidth = img.naturalWidth || img.width;
+  const cap = 2 ** Math.round(Math.log2(Math.max(64, diameter * Math.PI)));
+  const width = Math.min(sourceWidth, cap, 2048);
+  if (!pixels.has(img)) pixels.set(img, new Map());
+  const levels = pixels.get(img);
+  if (!levels.has(width)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round(width * (img.naturalHeight || img.height) / sourceWidth));
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, width, canvas.height);
+    levels.set(width, ctx.getImageData(0, 0, width, canvas.height));
     canvas.width = 0;
   }
-  return pixels.get(img);
+  return levels.get(width);
 }
-// Textured, depth-tested triangle projection. Used for map markers and in
-// browsers that cannot create a WebGL context. Orthographic interpolation
-// of both UV coordinates and vertex radiance is linear in screen space.
-export function rasterMoon(mesh, m, tex, id, size, out, gain = 1, area = {}) {
+// Same key light, terminator and limb response as moon-shader.js.
+// Tabulate the two powers once so the inner loop needs no exponentiation.
+const inverseLength = 1 / Math.hypot(.61, .49, .68);
+const days = Float32Array.from({ length: 4097 }, (_, i) => (i / 4096) ** .59);
+const edges = Float32Array.from({ length: 4097 }, (_, i) => (1 - i / 4096) ** 2.9);
+
+function sample(tex, u, v, result) {
+  const { data, width: w, height: h } = tex;
+  const tx = (u - Math.floor(u)) * w - .5;
+  const ty = Math.max(0, Math.min(h - 1, v * h - .5));
+  const col = Math.floor(tx), row = Math.floor(ty);
+  const fx = tx - col, fy = ty - row;
+  const left = 4 * (row * w + (col < 0 ? w - 1 : col));
+  const right = 4 * (row * w + (col + 1 === w ? 0 : col + 1));
+  const step = row === h - 1 ? 0 : 4 * w;
+  for (let j = 0; j < 3; j++) {
+    const l = left + j, r = right + j;
+    result[j] = (data[l] * (1 - fx) + data[r] * fx) * (1 - fy)
+      + (data[l + step] * (1 - fx) + data[r + step] * fx) * fy;
+  }
+}
+
+// Orthographic triangle projection, including the original Mimas normals.
+// The albedo and normal map may have different resolutions.
+export function rasterMoon(mesh, m, tex, id, size, out, gain = 1, area = {}, relief) {
   const { vertex: v, index: ix } = mesh;
   const { height = size, u = -1, v: topEdge = 1, du = 2, dv = 2 } = area;
   const p = new Float32Array(v.length / 2),
+    n = new Float32Array(p.length),
+    rgb = new Float32Array(3),
     depth = new Float32Array(size * height);
   depth.fill(-Infinity);
   const extentX = 0.982 * size / du, extentY = 0.982 * height / dv;
@@ -145,13 +177,10 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1, area = {}) {
     p[j] = midX + extentX * (x * m[0] + y * m[1] + z * m[2]);
     p[j + 1] = midY - extentY * (x * m[3] + y * m[4] + z * m[5]);
     p[j + 2] = x * m[6] + y * m[7] + z * m[8];
-    const light =
-      -0.59 * (nx * m[0] + ny * m[1] + nz * m[2]) +
-      0.48 * (nx * m[3] + ny * m[4] + nz * m[5]) +
-      0.65 * (nx * m[6] + ny * m[7] + nz * m[8]);
-    p[j + 3] = (0.095 + 1.08 * Math.pow(Math.max(0, light), 0.59)) * gain;
+    n[j] = nx * m[0] + ny * m[1] + nz * m[2];
+    n[j+1] = nx * m[3] + ny * m[4] + nz * m[5];
+    n[j+2] = nx * m[6] + ny * m[7] + nz * m[8];
   }
-  const { data, width: w, height: h } = tex;
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i] * 4,
       b = ix[i + 1] * 4,
@@ -168,6 +197,21 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1, area = {}) {
       right = Math.min(size - 1, Math.floor(Math.max(x, p[b], p[c])));
     const top = Math.max(0, Math.ceil(Math.min(y, p[b + 1], p[c + 1]))),
       bottom = Math.min(height - 1, Math.floor(Math.max(y, p[b + 1], p[c + 1])));
+    if (left > right || top > bottom) continue;
+    let ux, uy, uz, vx, vy, vz;
+    if (relief) {
+      // Cofactors of the screen-space UV derivatives. The common scale
+      // cancels when normalized. Canvas Y runs opposite to WebGL Y.
+      const sign = d < 0 ? 1 : -1;
+      const ub = sign * (v[b*2+6] - v[a*2+6]), uc = sign * (v[c*2+6] - v[a*2+6]);
+      const vb = sign * (v[b*2+7] - v[a*2+7]), vc = sign * (v[c*2+7] - v[a*2+7]);
+      ux = (ub * s - uc * u) / extentX;
+      uy = (uc * r - ub * t) / extentY;
+      uz = ub * (p[c+2] - p[a+2]) - uc * (p[b+2] - p[a+2]);
+      vx = (vb * s - vc * u) / extentX;
+      vy = (vc * r - vb * t) / extentY;
+      vz = vb * (p[c+2] - p[a+2]) - vc * (p[b+2] - p[a+2]);
+    }
     for (let py = top; py <= bottom; py++)
       for (let px = left; px <= right; px++) {
         const B = ((px - x) * t - (py - y) * s) / d,
@@ -180,23 +224,32 @@ export function rasterMoon(mesh, m, tex, id, size, out, gain = 1, area = {}) {
         depth[dst] = z;
         const fu = A * v[a * 2 + 6] + B * v[b * 2 + 6] + C * v[c * 2 + 6],
           fv = A * v[a * 2 + 7] + B * v[b * 2 + 7] + C * v[c * 2 + 7];
-        // Match LINEAR filtering at texel centres, wrapping longitude but
-        // clamping latitude. Interpolation adds no unobserved surface detail.
-        const tx = (fu - Math.floor(fu)) * w - 0.5;
-        const ty = Math.max(0, Math.min(h - 1, fv * h - 0.5));
-        const col = Math.floor(tx), row = Math.floor(ty);
-        const fx = tx - col, fy = ty - row;
-        const leftPixel = 4 * (row * w + (col < 0 ? w - 1 : col));
-        const rightPixel = 4 * (row * w + (col + 1 === w ? 0 : col + 1));
-        const step = row === h - 1 ? 0 : 4 * w;
-        const factor = A * p[a + 3] + B * p[b + 3] + C * p[c + 3];
-        for (let j = 0; j < 3; j++) {
-          const l = leftPixel + j, r = rightPixel + j;
-          out[dst * 4 + j] = factor * (
-            (data[l] * (1 - fx) + data[r] * fx) * (1 - fy) +
-            (data[l + step] * (1 - fx) + data[r + step] * fx) * fy
-          );
+        let nx = A*n[a] + B*n[b] + C*n[c],
+          ny = A*n[a+1] + B*n[b+1] + C*n[c+1],
+          nz = A*n[a+2] + B*n[b+2] + C*n[c+2];
+        if (relief) {
+          sample(relief, fu, fv, rgb);
+          const tx = uy*nz - uz*ny, ty = uz*nx - ux*nz, tz = ux*ny - uy*nx;
+          const bx = vy*nz - vz*ny, by = vz*nx - vx*nz, bz = vx*ny - vy*nx;
+          const k = .82 * Math.sqrt((nx*nx + ny*ny + nz*nz) /
+            Math.max(tx*tx + ty*ty + tz*tz, bx*bx + by*by + bz*bz, 1e-30));
+          const rx = (rgb[0] - 127.5)*k, ry = (rgb[1] - 127.5)*k, rz = rgb[2] - 127.5;
+          nx = nx*rz + tx*rx + bx*ry;
+          ny = ny*rz + ty*rx + by*ry;
+          nz = nz*rz + tz*rx + bz*ry;
         }
+        const unit = 1 / Math.sqrt(nx*nx + ny*ny + nz*nz || 1);
+        const diffuse = (-.61*nx + .49*ny + .68*nz) * unit * inverseLength;
+        const day = days[Math.round(4096 * Math.max(0, diffuse))];
+        const edge = edges[Math.round(4096 * Math.max(0, nz*unit))];
+        const rim = edge * (.055 + .09 * day) * 255;
+        const sun = Math.min(1, Math.max(0, (diffuse + .4) / .95));
+        const haze = id === "titan" ? edge * (.2 + .8 * sun*sun*(3 - 2*sun)) * 255 : 0;
+        const factor = (.093 + 1.08 * day) * gain;
+        sample(tex, fu, fv, rgb);
+        out[dst * 4] = factor*rgb[0] + .25*rim + .29*haze;
+        out[dst * 4 + 1] = factor*rgb[1] + .38*rim + .39*haze;
+        out[dst * 4 + 2] = factor*rgb[2] + .53*rim + .5*haze;
         out[dst * 4 + 3] = 255;
       }
   }
@@ -229,6 +282,7 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
     full = (large || !preview) && images.get(id)?.image,
     albedo = polarSurface(id, full || preview);
   const useMesh = id === "mimas" && mimas.value;
+  const relief = useMesh && large && imageAsset("mimas-normal").image;
   const lod = large ? 144 : r > 27 ? 48 : 24;
   const key = id + "/" + lod;
   if (!useMesh && !meshes.has(key)) meshes.set(key, ellipsoid(id, lod));
@@ -268,7 +322,7 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
         mesh,
         b,
         albedo,
-        useMesh && imageAsset("mimas-normal").image,
+        relief,
         gain,
         size,
         area,
@@ -307,6 +361,7 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
       !!albedo,
       !!full,
       !!useMesh,
+      !!relief,
       Math.round(k * pose.yaw),
       Math.round(k * pose.lat),
       Math.round(k * pose.roll),
@@ -317,7 +372,8 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
     if (canvas.width !== size) canvas.width = size;
     if (canvas.height !== height) canvas.height = height;
     const output = context.createImageData(size, height);
-    rasterMoon(mesh, b, samples(albedo), id, size, output.data, gain, area ?? {});
+    rasterMoon(mesh, b, samples(albedo, pixelSize), id, size, output.data, gain, area ?? {},
+      relief && samples(relief, pixelSize));
     context.putImageData(output, 0, 0);
     projections.set(cacheId, (cache = { stamp, canvas, view: cache?.view }));
   }

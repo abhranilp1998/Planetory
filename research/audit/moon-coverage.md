@@ -56,3 +56,27 @@ The separate full-frame [Miranda photo, PIA18185](https://science.nasa.gov/photo
 ## LUN-03 · P1 · Triton’s southern highlights
 
 The first candidate retained the shared 1.15 exposure multiplier. [South pole crops](evidence/p1-triton.png) show why this lost detail in bright ice. Of pixels within radius 128 of the 300 × 300 Chrome WebGL crop, 12.57% were pure white. With Triton’s display gain set to 0.96 in the shared projection code, 0.247% clipped. Every tested path stayed below the new 0.5% limit, including SwiftShader and no-WebGL fallbacks. The test measures highlight retention only. The texture has residual polar streaking and mixed illumination. Brightness cannot be used to infer reflectance.
+
+## LUN-04 · P1 · Lost relief and limb light
+
+Mimas used the [NASA VTAD model](https://science.nasa.gov/resource/mimas-3d-model/) in both paths, but software ignored its 1024 × 1024 normal map. The GPU also attenuated that map at high magnification. Its tangent basis used screen derivatives whose lengths fall as the view grows. The former lower bound on their squared lengths flattened the lighting. Now only a degenerate basis needs protection. The software projection interpolates normals, reconstructs the tangent frame from each triangle, samples the two maps at their own resolutions and shares the same light and rim response. A test reverses the triangle winding and turns the camera through half a revolution. Fine shading changes, the silhouette and source elevations do not.
+
+Titan's [visible haze](https://science.nasa.gov/photojournal/titan-in-natural-color/) remains smooth. Software now includes the blue limb term and the same terminator as WebGL. It does not display radar topography through visible clouds. All twelve mapped moons now select a smaller filtered source for small software projections. At 108 px the largest mean RGB disagreement for the twelve across Chrome, WebKit and Firefox fell from 13.85 to 9.27 or less on this machine. This compares the same local fixtures before and after the filtering step. Renderer agreement alone cannot demonstrate astronomical accuracy.
+
+In the 768 × 432 off-center crop of a 3,240 px projection, the original Chrome software versus GL mean absolute green-channel error was 0.42 for Mimas and 0.25 for Titan. Adding the missing software relief initially raised Mimas to 1.51. Fixing the shader brought it down to 0.03. Titan finished at 0.01. These final values held to two decimals across all three engines. The regression ceiling is now 0.20 for these two objects. The [Mimas sequence](evidence/models/mimas.jpg) still shows changes in source sharpness across the face. Further zoom cannot recover unsampled information.
+
+## GPU-03 and LOAD-03 · Upload failure and pending detail
+
+A failed WebGL upload could silently leave an old texture active, including a different moon. The moon pass now checks new uploads, respecting the device texture limit. A failure draws the current body through the software path. The next successful upload returns to WebGL. The texture-limits fixture forced a native invalid upload while switching Titan to Mimas and checked the CPU frame and subsequent GL recovery in all three engines.
+
+The HD readiness helper used to count a first in-flight request as ready. The UI keeps the preview usable, reports a pending state immediately and shows the message after 400 ms to avoid flashes. A held request, failed preview, lost detail, repeated visits and manual recovery were exercised in the browser. This covers failure handling and does not establish the original network cause of LOAD-02.
+
+Run the following from tests/rendering after installing its locked dependencies.
+
+```sh
+node moon-detail.mjs chrome webkit firefox
+node moon-loading.mjs chrome webkit firefox
+node moon-coverage.mjs chrome webkit firefox
+node texture-limits.mjs chrome webkit firefox
+node moon-touch.mjs
+```

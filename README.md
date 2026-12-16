@@ -66,6 +66,8 @@ Repeat on the same scene with and without movement. The atlas intentionally draw
 
 ### Browser rendering checks
 
+The [model review](research/audit/model-quality.md) pairs browser captures with the catalog and describes the separate checks for stars, moons, planets, asteroids and street detail. [Mars](research/audit/planet-quality.md) loads a 1.34 MB slope map on demand. Its lighting exaggerates measured slopes while retaining the original outline. [Mimas](research/audit/moon-coverage.md) uses the supplied normal map in both WebGL and software. The [rock review](research/audit/rock-quality.md) flags open mesh boundaries on 261 Prymno and 370 Modestia.
+
 Use installed Chrome and Playwright’s WebKit and Firefox test browsers. The test runner stages a temporary copy outside the project so browsers can load the site over loopback without requiring access to Documents. It copies the results into the ignored `tests/rendering/test-results/` directory. Run from the repository root.
 
 ```sh

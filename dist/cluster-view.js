@@ -133,7 +133,9 @@ export class ClusterRenderer {
     const old = c.globalAlpha;
     const points = projectCluster(
       pose,
-      primary ? data : data.preview,
+      // Resolve every catalog member once a collection preview is large
+      // enough. Keep the sampled set for small index marks on phones.
+      primary || width >= 240 ? data : data.preview,
       x,
       y,
       width,
@@ -141,7 +143,10 @@ export class ClusterRenderer {
     if (primary) this.points = points;
     const depthWeight = 1 / data.radius;
     for (const p of points) {
-      const { star, size } = p;
+      const { star } = p;
+      // Keep the smallest known members visible against the sky at index
+      // scale. This changes only the display radius, never the positions.
+      const size = primary ? p.size : Math.hypot(p.size, .86);
       if (
         p.x < -16 ||
         p.y < -16 ||

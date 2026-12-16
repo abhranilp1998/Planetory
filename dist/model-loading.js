@@ -148,14 +148,14 @@ export function modelNotice(
 export function textureNotice(parent, onRetry, focusTarget) {
   const notice = modelNotice(parent, onRetry, focusTarget, "Retry HD");
   notice.root.classList.add("model-texture-notice");
+  notice.detail = true;
   return notice;
 }
 
 export function textureStatus(assets) {
   if (assets.some((asset) => asset?.retrying)) return "loading";
-  return assets.some((asset) => asset?.state === "unavailable")
-    ? "unavailable"
-    : "ready";
+  if (assets.some((asset) => asset?.state === "unavailable")) return "unavailable";
+  return assets.some((asset) => asset?.state === "loading") ? "loading" : "ready";
 }
 
 export function showModelNotice(notice, state, name, x, y) {
@@ -164,6 +164,12 @@ export function showModelNotice(notice, state, name, x, y) {
   const previous = root.dataset.state;
   root.dataset.state = state;
   if (retry) retry.hidden = state !== "unavailable";
+  // The preview remains interactive. Expose pending detail immediately but
+  // avoid shifting controls for a cached texture or a quick tile swap.
+  if (state === "loading" && root.hidden && notice.detail) {
+    if (previous !== "loading") notice.since = performance.now();
+    if (performance.now() - notice.since < 400) return;
+  }
   if (state === "ready") {
     if (!root.hidden) {
       if (document.activeElement === root)

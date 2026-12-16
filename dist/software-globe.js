@@ -1,6 +1,6 @@
 import { rasterWindow } from "./raster-window.js";
 import { atmosphereOf } from "./atmospheres.js";
-import { exoplanetView } from "./materials.js";
+import { brushLight, exoplanetView, surfaceBrush } from "./materials.js";
 import { figure } from "./orientation.js";
 // A cached, lower-resolution spherical projection for browsers without WebGL.
 const TAU = 2 * Math.PI;
@@ -68,11 +68,15 @@ export class SoftwareGlobe {
       land = [0, 0, 0],
       cover = [0],
       lights = [0, 0, 0];
+    const slopes = maps[5] && bitmap(maps[5], 2048);
+    const relief = maps[6] || 0, grade = [0,0];
     if (!surface) return false;
     const clouds = maps[1] && bitmap(maps[1], close ? 2048 : 1024),
       night = maps[2] && bitmap(maps[2]),
       ring = maps[3] && bitmap(maps[3]);
     const thermal = body.letter && !!exoplanetView(body).source;
+    const brush = !miniature && surfaceBrush(body, r);
+    const filtered = !miniature && r > 50;
     const isEarth = body.id === "earth",
       { outer, inner, q } = figure(body.id);
     const air = atmosphereOf(body.id);
@@ -136,6 +140,8 @@ export class SoftwareGlobe {
       crop &&
         [crop.u, crop.v, crop.du, crop.dv].map((v) => Math.round(v * r * 3)),
       detail?.revision,
+      filtered,
+      Math.round(relief * 50),
       Math.round((detail?.strength ?? 0) * 100),
       Math.round(lon * quantize),
       Math.round(lat * quantize),
@@ -155,6 +161,8 @@ export class SoftwareGlobe {
       const data = out.data,
         sinLat = Math.sin(lat),
         cosLat = Math.cos(lat),
+        cs = Math.cos(lon),
+        sn = Math.sin(lon),
         sinRing = Math.sin(roll),
         cosRing = Math.cos(roll),
         w = 1 + q * sinLat * sinLat,
@@ -188,7 +196,7 @@ export class SoftwareGlobe {
             let u =
               0.5 + (Math.atan2(rx, cosLat * z - sinLat * ry) + lon) / TAU;
             u -= Math.floor(u);
-            if (close) {
+            if (filtered) {
               sample(surface, u, v, rgb);
               if (clouds) sample(clouds, u, v, cover);
               if (night) sample(night, u, v, lights);
@@ -200,20 +208,39 @@ export class SoftwareGlobe {
                   smoothstep(
                     0.055,
                     0.93,
-                    ((close ? cover[0] : clouds.data[texel(clouds, u, v)]) *
+                    ((filtered ? cover[0] : clouds.data[texel(clouds, u, v)]) *
                       (1 - (detail?.strength ?? 0) * 0.82)) /
                       255,
                   )
                 : 0;
             const polar = cosLat * ry + sinLat * z;
-            const light =
+            let light =
               (lx * px + ly * py + lz * z + q * polar * incidence) /
               Math.sqrt(1 + q * (1 + q) * polar * polar);
+            if (slopes) {
+              sample(slopes, u, v, grade);
+              const east = (grade[0]-128)*relief/1024;
+              const north = (grade[1]-128)*relief/1024;
+              // Project the light into the same local tangent basis as
+              // the shader. At the poles the stored slopes fade to zero.
+              const rz = cosLat*z - sinLat*ry;
+              const parallel = Math.max(.0001, Math.sqrt(rx*rx + rz*rz));
+              const eastSun = (rz*(lx*cosRing+ly*sinRing) -
+                rx*(lz*cosLat - sinLat*(ly*cosRing-lx*sinRing))) / parallel;
+              const axisDot = polar * (1+q) / Math.sqrt(1 + q*(1+q)*polar*polar);
+              const northSun = (incidence - light * axisDot) / Math.max(.0001, Math.sqrt(Math.max(0, 1-axisDot*axisDot)));
+              light = (light - east*eastSun - north*northSun) /
+                Math.sqrt(1+east*east+north*north) * smoothstep(-.06,.04,light);
+            }
             let shade = thermal
               ? 1
               : isEarth
                 ? 0.034 + 1.13 * Math.pow(Math.max(0, light), 0.53)
                 : 0.047 + 1.18 * Math.pow(Math.max(0, light), 0.58);
+            if (brush) {
+              const rz = cosLat*z - sinLat*ry;
+              shade *= 1 + brushLight(brush, rz*cs-rx*sn, polar, rx*cs+rz*sn);
+            }
             if (ring && Math.abs(incidence) > 0.002 && light > 0) {
               const t = -polar / incidence,
                 r = Math.hypot(px + t * lx, py + t * ly, z + t * lz);
@@ -234,11 +261,11 @@ export class SoftwareGlobe {
                   Math.pow(bound(1 - z, 0, 1), 4) *
                   (0.07 + 0.86 * bound((light + 0.2) / 0.95, 0, 1));
             for (let k = 0; k < 3; k++) {
-              const base = close
+              const base = filtered
                 ? rgb[k] * (1 - weight) + land[k] * weight
                 : surface.data[p + k];
               const city = night
-                ? (close ? lights[k] : night.data[n + k]) *
+                ? (filtered ? lights[k] : night.data[n + k]) *
                   (1 - smoothstep(-0.27, 0.18, light)) *
                   0.6
                 : 0;

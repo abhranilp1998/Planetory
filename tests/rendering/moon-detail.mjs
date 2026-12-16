@@ -70,7 +70,7 @@ try {
           console.log(file, buffer.slice(0, 2), "gradient", (gradient / size).toFixed(2),
             "GPU difference", (error / size).toFixed(2));
           assert.ok(opacity / size > 0.99 && gradient > 0, file);
-          assert.ok(error / size < 3, file + " software crop diverged from GPU");
+          assert.ok(error / size < (id === "mimas" || id === "titan" ? .2 : 3), file + " software crop diverged from GPU");
         }
       } finally {
         await browser.close();

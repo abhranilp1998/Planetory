@@ -9,11 +9,13 @@ import {
 } from "./model-loading.js";
 import { figure } from "./orientation.js";
 import { SoftwareGlobe } from "./software-globe.js";
+import { surfaceLattice } from "./surface-noise.js";
 import {
   dustRings,
   imaginedSurface,
   paintSurface,
   exoplanetView,
+  surfaceBrush,
 } from "./materials.js";
 const base = "./assets/textures/";
 const vertex = `
@@ -35,13 +37,49 @@ uniform int kind;
 uniform float roll, shape;
 uniform vec2 radii;
 uniform vec3 tint, scatter;
-uniform float airDensity, falloff;
+uniform vec4 brush;
+uniform float airDensity, falloff, relief;
 const float PI = 3.14159265359;
+// A quad spanning the longitude seam sees Δu ≈ 1. Implicit mip selection
+// then samples an average of the entire map along a two-pixel stripe.
+// Measure the shorter distance around the wrap, including the atan branch.
+vec4 globeSample(sampler2D atlas, vec2 uv) {
+#ifdef WRAPPED_GRADIENTS
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  dx.x-=floor(dx.x+.5);
+  dy.x-=floor(dy.x+.5);
+  return texture2DGradEXT(atlas,uv,dx,dy);
+#else
+  // WebGL 1 without explicit gradients. Keep the original map near
+  // the longitude cut, with regular mip filtering elsewhere.
+  float edge=min(uv.x,1.-uv.x);
+  return texture2D(atlas,uv,edge<.02 ? -16. : 0.);
+#endif
+}
 // The drawing buffer goes directly to the browser compositor. Always
 // attenuate RGB as well as alpha, including the almost transparent limb.
 vec4 composite(vec3 color, float coverage) {
   float a=clamp(coverage*opacity,0.,1.);
   return vec4(clamp(color,0.,1.)*a,a);
+}
+// On illustrated exoplanets the otherwise unused cloud sampler contains
+// the same periodic 3D field as the CPU. See materials.js brushLight().
+float ink(vec3 p) {
+  vec3 b=mod(floor(p),32.), f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec2 uv=(b.xy+f.xy+.5)/vec2(33.,1056.);
+  return mix(texture2D(clouds,uv+vec2(0.,b.z/32.)).r,
+    texture2D(clouds,uv+vec2(0.,mod(b.z+1.,32.)/32.)).r,f.z)-.5;
+}
+float brushLight(vec3 geo) {
+  float cs=cos(longitude), sn=sin(longitude);
+  vec3 p=vec3(geo.z*cs-geo.x*sn,geo.y,geo.x*cs+geo.z*sn);
+  float curl=ink(vec3(7.*p.x+brush.x,10.*p.y,7.*p.z));
+  vec3 q=vec3(p.x+.11*p.z*curl,brush.y*p.y+.09*curl,p.z-.11*p.x*curl);
+  float fold=ink(vec3(19.*q.x+brush.x,21.*q.y,19.*q.z));
+  float fine=ink(vec3(51.*q.x,53.*q.y+2.7*fold,51.*q.z+brush.x));
+  float grain=brush.w>0. ? ink(vec3(153.*q.x+brush.x,167.*q.y+3.*fold,153.*q.z)) : 0.;
+  return brush.z*(.6*fold+fine+.72*brush.w*grain);
 }
 void main() {
   // Intersect a view ray with an oblate spheroid and its equatorial
@@ -94,17 +132,26 @@ void main() {
   vec3 n=normalize(pos+shape*dot(pos,axis)*axis);
   vec3 geo=normalize(vec3(xy.x,(c*xy.y+s*z)*sqrt(1.+shape),c*z-s*xy.y));
   vec2 uv=vec2(fract(.5+(atan(geo.x,geo.z)+longitude)/(2.*PI)),.5-asin(clamp(geo.y,-1.,1.))/PI);
-  vec3 map=texture2D(surface,uv).rgb;
+  vec3 map=globeSample(surface,uv).rgb;
   vec3 col=map;
   float sun=dot(n,light), diffuse=max(0.,sun);
+  if(relief>0.) {
+    // The Mars slope grid encodes east and north rise/run. Perturb only
+    // the lighting normal, preserving the ellipsoid used by the camera.
+    vec2 slope=(globeSample(clouds,uv).rg*255.-128.)*(relief/1024.);
+    vec3 east=cross(axis,n);
+    east/=max(length(east),.0001);
+    vec3 hill=normalize(n-slope.x*east-slope.y*cross(n,east));
+    diffuse=max(0.,dot(hill,light))*smoothstep(-.06,.04,sun);
+  }
   float limb=pow(max(0.,1.-n.z),3.6);
   if(kind==1){
     if(detail.y>0.) map=terrainColor(map,uv);
-    float cloud=texture2D(clouds,vec2(fract(uv.x+time),uv.y)).r*hasClouds;
+    float cloud=globeSample(clouds,vec2(fract(uv.x+time),uv.y)).r*hasClouds;
     cloud=smoothstep(.055,.93,cloud);
     col=mix(map,vec3(.94,.96,.99),cloud*.94);
     col*=.034+1.13*pow(diffuse,.53);
-    col+=texture2D(night,uv).rgb*(1.-smoothstep(-.27,.18,sun))*hasNight*.60;
+    col+=globeSample(night,uv).rgb*(1.-smoothstep(-.27,.18,sun))*hasNight*.60;
     float airLight=smoothstep(-.18,.65,sun);
     col+=vec3(.16,.39,.76)*limb*(.035+.68*airLight);
     col+=vec3(.68,.30,.12)*limb*(1.-smoothstep(.03,.30,abs(sun)))*.12;
@@ -114,6 +161,7 @@ void main() {
     col=tint*(.32+map.r*.87+map.g*.47);
   }else {
 
+    if(kind==5 && brush.z>0.) col*=1.+brushLight(geo);
     col*=.047+1.18*pow(diffuse,.58);
     col+=scatter*limb*airDensity*(.07+.86*smoothstep(-.2,.75,sun));
   }
@@ -167,7 +215,12 @@ export class Globes {
       if (!gl) return;
       const program = gl.createProgram();
       gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vertex));
-      gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fragment));
+      const gradients = gl.getExtension("OES_standard_derivatives") &&
+        gl.getExtension("EXT_shader_texture_lod");
+      const prefix = gradients
+        ? "#extension GL_OES_standard_derivatives : enable\n#extension GL_EXT_shader_texture_lod : enable\n#define WRAPPED_GRADIENTS\n"
+        : "";
+      gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, prefix + fragment));
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS))
         throw new Error(gl.getProgramInfoLog(program));
@@ -183,7 +236,7 @@ export class Globes {
       gl.enableVertexAttribArray(p);
       gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
       this.u = {};
-      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii scatter airDensity falloff terrain cells detail".split(
+      for (const key of "center scale extent surface clouds night ring longitude latitude time opacity hasClouds hasNight hasRing kind tint roll shape radii scatter airDensity falloff terrain cells detail brush relief".split(
         " ",
       ))
         this.u[key] = gl.getUniformLocation(program, key);
@@ -206,17 +259,37 @@ export class Globes {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       // Each ray already returns a premultiplied pixel for the compositor.
       gl.disable(gl.BLEND);
+      this.grain = undefined;
       this.gl = gl;
     } catch (error) {
       console.warn("Using the atlas image renderer.", error.message);
       this.gl = null;
     }
   }
+  grainTexture() {
+    if (this.grain !== undefined) return this.grain;
+    const gl = this.gl;
+    this.grain = gl.createTexture();
+    if (!this.grain) return null;
+    gl.bindTexture(gl.TEXTURE_2D, this.grain);
+    for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 33, 1056, 0,
+      gl.LUMINANCE, gl.UNSIGNED_BYTE, surfaceLattice());
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    if (gl.getError() !== gl.NO_ERROR) {
+      gl.deleteTexture(this.grain);
+      this.grain = null;
+    }
+    return this.grain;
+  }
   asset(key) {
     if (key.endsWith("-ring")) return miniatureAsset(key);
     if (!this.images.has(key))
       this.images.set(key, key === "earth-clouds" || key === "earth-night"
-        ? earthOverlay(key) : loadModelImage(base + key + ".webp"));
+        ? earthOverlay(key) : loadModelImage(base + key + (key === "mars-mola" ? ".png" : ".webp")));
     return this.images.get(key);
   }
   texture(key) {
@@ -248,6 +321,7 @@ export class Globes {
       this.releaseDetail();
     this.detailActive = false;
     this.earthView = null;
+    this.marsActive = false;
     this.w = w;
     this.h = h;
     const gl = this.gl;
@@ -288,6 +362,7 @@ export class Globes {
   }
   detailAssets({ id }) {
     const full = this.images.get(id);
+    if (id === "mars" && this.marsActive) return [full, this.images.get("mars-mola")];
     return id === "earth"
       ? [full, this.images.get("earth-clouds"), this.images.get("earth-night"), ...(this.detailActive ? this.detail.assets : [])]
       : [full];
@@ -338,8 +413,14 @@ export class Globes {
     const clouds = tex && id === "earth" && this.texture("earth-clouds");
     const night = tex && id === "earth" && this.texture("earth-night");
     const ring = tex && outer && this.texture(id + "-ring");
+    this.marsActive = id === "mars" && forceLarge && r > 140 && !!full.image &&
+      !globalThis.navigator?.connection?.saveData;
+    const slopes = this.marsActive && this.asset("mars-mola").image;
+    const terrain = tex && slopes && this.texture("mars-mola");
+    const relief = slopes ? 2.5 * Math.min(1, (r - 140) / 150) : 0;
     const useGPU =
       tex &&
+      (!slopes || terrain) &&
       (!outer || ring) &&
       (id !== "earth" ||
         ((!this.asset("earth-clouds").image || clouds) &&
@@ -371,6 +452,8 @@ export class Globes {
           id === "earth" && this.asset("earth-night").image,
           rings?.image,
           detail,
+          slopes,
+          relief,
         ],
       );
       return "ready";
@@ -388,9 +471,14 @@ export class Globes {
                   ? 6
                   : 5
                 : 2;
+    const brush = surfaceBrush(body, r);
+    const grain = brush && this.grainTexture();
+    gl.uniform1f(u.relief, relief);
+    if (grain) gl.uniform4fv(u.brush, brush);
+    else gl.uniform4f(u.brush, 0, 0, 0, 0);
     const textures = [
       tex,
-      clouds,
+      clouds || grain || terrain,
       night,
       ring,
       detail?.atlas,

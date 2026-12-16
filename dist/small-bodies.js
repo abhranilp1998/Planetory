@@ -378,7 +378,7 @@ export const asteroids = [
     0.0461,
     "Galileo",
     jpl,
-    "The small point beside Ida is Dactyl. Galileo’s flyby provided the first direct evidence of a moon orbiting an asteroid.",
+    "Galileo’s image shows a tiny moon beside Ida. Dactyl was the first moon confirmed around an asteroid.",
   ),
   asteroid(
     "Gaspra",

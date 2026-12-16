@@ -6,6 +6,7 @@ import { objects, sourceFileFor, galaxyIds } from "../dist/cosmic-objects.js";
 import { factsFor, referencesFor, relatedObjects } from "../dist/object-details.js";
 import { scaleFor } from "../dist/object-scale.js";
 import { SOURCES, PLANETS, METEOR_SHOWERS, orbitalPosition, exoplanetPosition } from "../dist/astronomy.js";
+import { lensRange } from "../dist/orbit-focus.js";
 import { zoomLimit } from "../dist/close-view.js";
 import { figure, homePose, turn } from "../dist/orientation.js";
 import { moonOrbits, bodyFrame, spinYaw } from "../dist/planet-frames.js";
@@ -161,7 +162,7 @@ function inspect(n) {
     entry.air = atmosphereOf(id)?.headline;
     if (body?.letter) {
       entry.geometry = "radius globe";
-      entry.texture = "512×256 generated";
+      entry.texture = exoplanetView(body).source ? "512×256 fitted gradient" : "512×256 + 3D procedural shading";
       entry.surface = exoplanetView(body).label;
       const values = measurements[id];
       assert.deepEqual(values.slice(0, 3), [body.radiusEarth, body.periodDays, body.catalogDistanceAU ?? body.distanceAU]);
@@ -177,6 +178,13 @@ function inspect(n) {
       entry.texture = texture((globe ? "textures/" : "models/") + id);
       entry.surface = id === "earth" ? "base + tiles" : "mapped";
       entry.identity = "body map";
+      if (id === "mars") {
+        const map = readFileSync(asset("assets/textures/mars-mola.png"));
+        assert.deepEqual([map.readUInt32BE(16), map.readUInt32BE(20)], [2048,1024]);
+        entry.texture += " + 2048×1024 MOLA slopes";
+        entry.lighting = "exaggerated relief / mapped globe";
+        entry.science = "MGS MOLA / doi:10.17189/1z1b-kv84";
+      }
       if (moonRadii[id]) {
         const evidence = moonSources(id);
         assert.ok(evidence.length >= 2 && moonNote(id), id);
@@ -184,6 +192,8 @@ function inspect(n) {
         entry.texture += " VTAD";
         entry.texture += " / " + texture("models/" + id + "-small") + " preview";
         if (id === "mimas") entry.texture += " / " + texture("models/mimas-normal") + " normal";
+        if (id === "mimas") entry.lighting = "LUN-04 / VTAD normal map in both renderers";
+        if (id === "titan") entry.lighting = "LUN-04 / modeled limb haze in both renderers";
         if (id === "titan") entry.loading = "LOAD-02 / transient loss, retry tested";
         entry.surface = id === "titan" ? "visible haze" : "variable source resolution";
         entry.identity = "LUN-02 / " + moonNote(id);
@@ -206,7 +216,7 @@ function inspect(n) {
     entry.surface = style.color + " simulated";
     entry.air = stellarEnvelope(n);
     entry.spin ||= "illustrative";
-    entry.identity = "P1 shared stellar shader";
+    entry.identity = "STEL-09 / simulated stellar structure";
     const hip = Number(new Map(facts).get("Hipparcos ID")?.split(" ")[1]);
     if (hip) {
       entry.science = "HYG / ESA HIP " + hip + " V, B−V and archive spectrum";
@@ -277,7 +287,7 @@ function inspect(n) {
       (id === "sgr-a" ? "rapid patchy flow" : "slower southern arc");
   }
   if (entry.geometry !== "diagram") {
-    entry.zoom = "cap " + zoomLimit(n);
+    entry.zoom = "guide " + zoomLimit(n) + " / " + Math.floor(lensRange(n, 1080, zoomLimit(n))) + "× at 1080 px";
     entry.camera = poseCheck(id);
   }
   const { inner, outer } = figure(id);

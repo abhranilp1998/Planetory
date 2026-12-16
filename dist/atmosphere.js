@@ -143,7 +143,7 @@ async function prepareCity(controller) {
   const deadline=setTimeout(()=>controller.abort(),15000);
   try {
     const [{loadCity,sceneSummary,walker},{cityRenderer}] = await Promise.all([
-      import("./street-data.js?v=44"), import("./street-render.js?v=atlas-111")
+      import("./street-data.js?v=44"), import("./street-render.js")
     ]);
     const data=await loadCity(target,controller.signal);
     if(controller.signal.aborted || controller!==request) return;

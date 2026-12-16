@@ -21,6 +21,12 @@ function* files(dir) {
 test("Pages receives only site files, with no hidden paths or links", () => {
   const html = [];
   for (const path of files(root)) {
+    if (relative(root, path) === "assets/textures/mars-mola.png") {
+      // Permit only the reviewed numeric slope map, never arbitrary PNGs.
+      assert.equal(createHash("sha256").update(readFileSync(path)).digest("hex"),
+        "7e4f3680a39d3f5c93d97badcfe64884e5b09d1a09c24f687bf51f0c1f476cec");
+      continue;
+    }
     if (["assets/kolkata/12212.pbf", "assets/kolkata/12213.pbf", "assets/kolkata/3052.png", "assets/kolkata/7136.pbf", "assets/kolkata/7137.pbf", "assets/kolkata/elevation.png", "assets/kolkata/heights.png"].includes(relative(root, path))) continue;
     assert.match(path, /\.(?:css|html|js|jpg|svg|txt|webp|woff2)$/);
     if (path.endsWith(".html")) html.push(relative(root, path));

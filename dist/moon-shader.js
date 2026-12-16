@@ -1,3 +1,5 @@
+import { uploadTexture } from "./texture-upload.js";
+
 // The depth buffer also resolves folds in the original Mimas mesh.
 const vertexSource = `
 attribute vec3 position, normal;
@@ -26,7 +28,9 @@ void main(){
     vec2 du=dFdx(st),dv=dFdy(st);
     vec3 t=cross(dy,N)*du.x+cross(N,dx)*dv.x;
     vec3 b=cross(dy,N)*du.y+cross(N,dx)*dv.y;
-    float k=inversesqrt(max(max(dot(t,t),dot(b,b)),1.e-13));
+    // Both derivatives shrink under magnification. Only guard a zero
+    // frame, otherwise zoom progressively flattens the relief.
+    float k=inversesqrt(max(max(dot(t,t),dot(b,b)),1.e-30));
     vec3 detail=texture2D(relief,st).rgb*2.-1.;
     N=normalize(N*detail.z+(t*detail.x+b*detail.y)*k*.82);
   }
@@ -99,27 +103,24 @@ export class MeshPass {
     gl.enable(gl.DEPTH_TEST);
     gl.uniform1i(u.surface, 0);
     gl.uniform1i(u.relief, 1);
+    this.relief = !!derivatives;
     this.maps = [gl.createTexture(), gl.createTexture()];
     this.images = [];
   }
   send(unit, image) {
-    if (this.images[unit] === image) return;
-    this.images[unit] = image;
+    if (this.images[unit] === image) return true;
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, this.maps[unit]);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(
-      gl.TEXTURE_2D,
-      gl.TEXTURE_MIN_FILTER,
-      gl.LINEAR_MIPMAP_LINEAR,
-    );
-    gl.generateMipmap(gl.TEXTURE_2D);
+    // An unsuccessful replacement must never reuse the last moon's map.
+    this.images[unit] = null;
+    if (!uploadTexture(gl, image, true)) return false;
+    this.images[unit] = image;
+    return true;
   }
   draw(id, mesh, b, albedo, normal, exposure, size, area) {
     const { gl, canvas, u } = this;
-    if (!gl || gl.isContextLost()) return false;
+    if (!gl || gl.isContextLost() || (normal && !this.relief)) return false;
     const width = area ? Math.ceil(area.width / 16) * 16 : size;
     const height = area ? Math.ceil(area.height / 16) * 16 : size;
     if (canvas.width !== width || canvas.height !== height) {
@@ -136,9 +137,9 @@ export class MeshPass {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.index, gl.STATIC_DRAW);
       this.last = mesh;
     }
-    this.send(0, albedo);
+    if (!this.send(0, albedo)) return false;
     // Keep both units complete even on WebGL 1 with the bump branch off.
-    if (normal || !this.images[1]) this.send(1, normal || albedo);
+    if ((normal || !this.images[1]) && !this.send(1, normal || albedo)) return false;
     gl.uniform1f(u.titan, +(id === "titan"));
     gl.uniform1f(u.bump, Number(!!normal));
     gl.uniform1f(u.brightness, exposure);

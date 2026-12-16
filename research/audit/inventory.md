@@ -7,6 +7,7 @@ node scripts/atlas-audit.mjs
 node --test tests/audit.test.mjs
 ```
 
+- [Rendered views](model-quality.md) pairs three browser captures per Deep Sky route in two renderer configurations. Geometry and provenance stay separate from the pixel checks.
 - [Register](register.csv) has one row per Deep Sky record, belt encounter, meteor shower, flight stage, Kolkata stop or constellation code. The first six columns identify the record, owning module under `dist/`, available routes and a matching Quick Jump link where checked. The following 19 columns correspond in order to the review dimensions.
 - [Samples](samples.csv) keys secondary records by parent and local ID. Join `parent` to `id` in the register for the owning renderer, route and unresolved checks. Read long survey IDs as **text**. These records use the parent’s controls. A cluster pick, plot point, image feature, layer or preset does not imply a separate page or a unique physical body.
 - [Route candidates](routes.txt) lists deduplicated paths relative to the site root including directory shortcuts and the credits page. Some require prior state. In particular, the globe handoff uses tab storage. This list does not assert that navigation or restoration succeeded in a browser.
@@ -20,7 +21,7 @@ node --test tests/audit.test.mjs
 | Science, info, source | Catalog descriptions, facts and evidence present. Reference URLs parse as HTTPS or point to local files. Published image metadata includes a source and credit. Register includes the main reference or source hint | Primary records, epochs, provenance, permission, current availability and conflicting measurements |
 | Geometry, texture, surface, lighting, air, identity | Model selection, selected meshes present, WebP base map header dimensions, atmosphere class or guide, rendered stellar color inputs and model limits | Actual GPU resolution, illumination, seams, depth, polar gaps, close views and distinction from peers |
 | Spin, orbit, parent, surroundings, scale | Epoch axis lengths and nonzero short spin steps where a frame exists. Sampled positions at 12–13 December 2026 UTC. Positive finite scales where supplied. Parent back-links, child counts and existence of related records | Physical hierarchy versus collection membership, orbital solution, perturbations, occlusions, uncertainties and unit derivations |
-| Zoom, camera, pointer, loading, cross-screen | Base Deep Sky zoom cap for model records, reversible mathematical yaw step, local model inputs, search link membership for main objects, belt and showers | Independent route visits, other zoom modes, end-user gestures, clipping, failure recovery and parity across devices |
+| Zoom, camera, pointer, loading, cross-screen | Deep Sky guide stop and whole-number lens reach at a 1080 px viewport for model records, reversible mathematical yaw step, local model inputs, search link membership for main objects, belt and showers | Independent route visits, other zoom modes, end-user gestures, clipping, failure recovery and parity across devices |
 
 ## Reconciliation and limits
 

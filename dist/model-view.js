@@ -44,7 +44,7 @@ export function smallSources(n) {
   if (moonRadii[n.id]) return moonSources(n.id);
   return rockModel(n) ? rockSources(n) : [];
 }
-export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false) {
+export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false, moving = false) {
   const moon = !!moonRadii[n.id];
   const state = moon ? moonStatus(n.id, detail || r > 74) : rocks.status(n);
   if (state !== "ready") {
@@ -53,6 +53,6 @@ export function drawSmall(c, n, x, y, r, pose, clock = 0, detail = false) {
   }
   if (!pose) pose = homePose(n.id);
   if (moon) drawMoon(c, n.id, x, y, r, pose, detail);
-  else rocks.draw(c, n, x, y, r, pose, clock);
+  else rocks.draw(c, n, x, y, r, pose, clock, moving);
   return "ready";
 }

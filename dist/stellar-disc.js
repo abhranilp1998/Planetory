@@ -21,6 +21,19 @@ import {
 const colors = new Map(chart.map((row) => [row[1], row[6]]));
 const cache = new WeakMap();
 const clamp = (x) => Math.max(0, Math.min(1, x));
+// A single phase once shifted two axes together, leaving near-identical
+// granulation on e.g. Elnath and Mintaka. Scatter the three coordinates
+// independently within the repeating lattice. No observed surface maps.
+function patternOrigin(id) {
+  let state = id;
+  const offset = () => {
+    state = (state + 0x9e3779b9) | 0;
+    let key = Math.imul(state ^ (state >>> 16), 0x21f0aaad);
+    key = Math.imul(key ^ (key >>> 15), 0x735a2d97);
+    return ((key ^ (key >>> 15)) >>> 0) / 134217728;
+  };
+  return [offset(), offset(), offset()];
+}
 // Planck radiance at a fixed wavelength relative to the hotter pole.
 // Compress to display space here, once per star. The three bands are a
 // visual approximation, not a photometric passband or a color calibration.
@@ -69,16 +82,21 @@ export function stellarStyle(n) {
   // without representing giant cool convection cells on blue supergiants.
   // https://arxiv.org/abs/0903.2049
   const hotEnvelope = /^[OB]\d/.test(n.kind) ||
-    ["naos", "rigel", "antares-b", "eta-carinae-b"].includes(n.id);
-  const contrast = n.gravityDarkening ? 0.29 : hotEnvelope ? 0.4 : 1;
+    ["naos", "rigel", "antares-b", "eta-carinae", "eta-carinae-b"].includes(n.id);
+  const earlyA = /^A[0-5]/.test(n.kind) ||
+    ["sirius", "fomalhaut"].includes(n.id) || (n.pairSlot != null && !giant);
+  const contrast = n.gravityDarkening ? 0.29 : hotEnvelope ? 0.4 : earlyA ? 0.57 : 1;
+  const origin = patternOrigin(seed);
   const phase = (seed % 4093) / 153;
-  const granular = giant
-    ? 1.7 + 2.4 * (1 - warm)
-    : 7 + 5 * warm + (seed % 43) * 0.1;
+  const granular = hotEnvelope
+    ? (giant ? 3.7 : 7.2) + origin[1] * 0.098
+    : giant
+      ? 1.7 + 2.4 * (1 - warm)
+      : 7 + 5 * warm + (seed % 43) * 0.1;
   const strength =
     n.id === "sun"
       ? 0.35
-      : !compact && !remnant && !giant && !hotEnvelope && ratio === 1 && warm > 0.41
+      : !compact && !remnant && !giant && !hotEnvelope && !earlyA && ratio === 1 && warm > 0.41
         ? warm * 0.92
         : 0;
   const sites = activeSites(phase, strength);
@@ -90,14 +108,15 @@ export function stellarStyle(n) {
     sites,
     siteVectors,
     phase,
+    origin,
     ratio,
     equator,
     contrast,
     remnant,
     cellSize: compact ? 26 : granular,
-    convection: hotEnvelope ? 0.08 : giant ? 0.46 + 0.5 * warm : 0.11 + 0.06 * (seed % 5),
+    convection: hotEnvelope ? 0.08 : earlyA ? 0.15 : giant ? 0.46 + 0.5 * warm : 0.11 + 0.06 * (seed % 5),
     spots:
-      compact || remnant || hotEnvelope || n.gravityDarkening
+      compact || remnant || hotEnvelope || earlyA || n.gravityDarkening
         ? 0
         : giant
           ? 0.07
@@ -145,6 +164,7 @@ const fragment = `
 precision highp float;
 varying vec2 point;
 uniform vec3 tint;
+uniform vec3 origin;
 uniform vec4 photosphere; // equatorial RGB relative to pole, contrast
 uniform float resolution;
 uniform vec3 sites[5];
@@ -170,9 +190,6 @@ float noise(vec3 p){
                  mix(hash(b+vec3(0,1,0)),hash(b+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash(b+vec3(0,0,1)),hash(b+vec3(1,0,1)),f.x),
                  mix(hash(b+vec3(0,1,1)),hash(b+vec3(1,1,1)),f.x),f.y),f.z);
-}
-float fbm(vec3 v){
-  return .53*noise(v)+.27*noise(v*2.17)+.135*noise(v*4.81)+.065*noise(v*10.2);
 }
 void main(){
   // Intersect an orthographic ray with the rotated oblate star. Moving the
@@ -206,52 +223,60 @@ void main(){
       float density=exp(-h*(9.+14.*(1.-plume))/max(.23,envelope));
       column+=density*(.08+plume*plume*(.62+strands*2.3));
     }
-    float a=column*stepSize*1.7+.39*exp(-(d-1.)*88.);
+    float a=column*stepSize*1.45+.21*exp(-(d-1.)*88.);
     a *= traits.w < 0. ? .18 : .83+.31*traits.y+.51*traits.x;
     // An inner band of hot gas follows the rotating material, separate
     // from the diffuse outer streamers. Its colour contrast is enhanced.
     float band=exp(-max(0.,d-1.)*65./max(.18,envelope))*envelope;
     float activity=.52+.48*noise(normal*55.+vec3(phase,t*.8,-t));
     vec3 chroma=mix(tint,vec3(1.,.27,.13),.62*(1.-traits.z));
-    float coverage=clamp(a+.47*band*activity,0.,1.);
+    float coverage=clamp(a+.20*band*activity,0.,1.);
     vec3 limb=clamp(mix(tint,chroma,band*activity),0.,1.);
     gl_FragColor=vec4(limb*coverage,coverage);
     return;
   }
-  vec3 drift=vec3(t*.21,t*.15,-t*.23)*(.82-.52*traits.x)+vec3(phase,.5*phase,-phase);
-  // Match the fallback's large cells. Keep the shader's sub-cell turbulence.
+  // A rotating, warped material field. Different bands use permutations
+  // of the same body's origin. Never rescale a band as the camera moves.
   float dy=clockTime*(.027-.013*traits.x);
-  float large=surfaceAt(normal*cellSize+vec3(phase,dy,-phase));
-  vec3 flow=normal*(cellSize*3.2)+3.4*large+drift;
-  float roil=surfaceAt(normal*(cellSize*3.25)+vec3(phase,large,large+dy));
+  float large=surfaceAt(normal*cellSize+origin+vec3(0.,dy,0.));
+  float roil=surfaceAt(normal*(cellSize*3.25)+origin.yzx+vec3(0.,large,large+dy));
   // Blend fixed bands in the body frame. Scaling frequency with raster
   // size made cells slide during zoom and split the two renderers.
-  vec3 offset=vec3(roil,phase,dy);
+  vec3 offset=origin.zxy+vec3(roil,phase*.75,dy+phase);
   float grain=surfaceAt(normal*58.+offset);
   if(resolution>80.) grain=mix(grain,surfaceAt(normal*147.+offset),
                                smoothstep(80.,160.,resolution));
-  // Preserve additional turbulence only where the display can resolve it.
-  if(resolution>160.) grain=mix(grain,fbm(flow*3.9),.21*smoothstep(160.,400.,resolution));
-  // Bright upwellings and the darker lanes between adjacent granules.
+  // Roll off broad convection before adding fine detail. A hard clamp
+  // here used to erase entire inspection views on bright and dark giants.
   float lanes=1.-smoothstep(.28,.47,grain+.09*(roil-.5));
-  float heat=.57+(grain-.5)*(.72-.43*traits.x)*(1.-.26*traits.z)+(roil-.5)*.77+
-             (large-.5)*(.58+1.6*traits.x)-.10*lanes*(1.-traits.x);
+  float broad=(roil-.5)*.66+(large-.5)*(.5+1.25*traits.x);
+  float heat=.54+broad/(1.+1.65*abs(broad))+
+             (grain-.5)*(.5-.23*traits.x)*(1.-.26*traits.z)-.065*lanes*(1.-traits.x);
   // The close view resolves the dark network around the convective cells.
   // Sample a continuous 3D field in the rotating frame. Suppress frequencies
   // the raster cannot resolve, especially around the foreshortened limb.
   float detail=smoothstep(520.,1750.,resolution*z);
-  if(detail>0. && traits.w==0.){
-    vec3 cells=normal*605.+drift*.66+vec3(roil,grain,large)*1.7;
-    float local=surfaceAt(cells)+.22*(surfaceAt(cells*2.36+phase)-.5);
-    float channels=1.-smoothstep(.04,.16,abs(local-.46));
-    heat=clamp(heat+detail*((local-.5)*.30+.065-.21*channels),0.,1.);
+  if(detail>0.){
+    // Boundaries form where two rising patches meet. Three fields avoid
+    // the long, winding contours of one thresholded noise function.
+    // Rotate the fields out of register to break up lattice-aligned ridges.
+    vec3 p=normal*(228.+12.*cellSize)+origin+vec3(roil,grain,large+dy)*1.3;
+    float a=surfaceAt(p);
+    float b=surfaceAt((mat3(1.,2.,2.,2.,-2.,1.,2.,1.,-2.)*p)/3.+11.);
+    float c=surfaceAt((mat3(2.,1.,2.,-1.,-2.,2.,-2.,2.,1.)*p)/3.+21.);
+    float peak=max(a,max(b,c));
+    float second=max(min(a,b),min(max(a,b),c));
+    float gap=peak-second;
+    float cells=(peak-.64)*.36+.08-.18*(1.-smoothstep(.01,.15,gap));
+    heat+=detail*cells;
+    if(traits.w!=0.) grain+=detail*(a-.5)*.35;
   }
   heat=clamp(.57+(heat-.57)*photosphere.w,0.,1.);
-  float limb=.62+.38*pow(z,.5+.29*traits.y);
+  float limb=.50+.5*pow(z,.66+.23*traits.y);
   vec3 shadow=tint*tint*.62;
   vec3 bright=mix(tint,vec3(1.),.41);
   vec3 surface=mix(shadow,bright*1.28,heat);
-  surface+=tint*.13*smoothstep(.6,.76,roil)*grain*photosphere.w;
+  surface+=tint*.07*smoothstep(.6,.76,roil)*grain*photosphere.w;
   float patches=surfaceAt(normal*(18.-13.*traits.y)+phase)+.11*roil;
   float region=0.;
   for(int i=0;i<5;i++) region=max(region,dot(normal,sites[i]));
@@ -263,16 +288,16 @@ void main(){
                   smoothstep(1.-width,1.-.11*width,region))*traits.y;
   surface+=tint*.18*traits.y*smoothstep(1.-2.*width,1.-.45*width,region);
   surface*=limb*(1.-.91*spots);
-  surface+=tint*traits.y*.32*smoothstep(.7,.9,grain);
+  surface+=tint*traits.y*.16*smoothstep(.7,.9,grain);
   // Interpolate from equator to pole in squared normalized polar height.
-  if(pole<1.) surface*=1.10*mix(photosphere.rgb,vec3(1.),normal.y*normal.y);
-  if(traits.w>0.) surface=tint*(.49+.6*grain)+1.5*vec3(.72,.96,1.)*
+  if(pole<1.) surface*=mix(photosphere.rgb,vec3(1.),normal.y*normal.y);
+  if(traits.w>0.) surface=tint*(.53+.5*grain)*limb+1.2*vec3(.72,.96,1.)*
     smoothstep(.86,1.,abs(dot(normal,normalize(vec3(.39,.92,0.)))));
-  if(traits.w<0.) surface=mix(tint,vec3(1.),.54*z)*(.88+.10*grain+.11*z);
-  surface+=.32*tint*pow(1.-z,7.);
-  // Roll highlights off gradually to preserve granulation in bright regions.
-  vec3 highlights=max(vec3(0.),surface-.81);
-  surface=mix(surface,min(surface,vec3(.81))+.19*(1.-exp(-highlights/.19)),detail);
+  if(traits.w<0.) surface=mix(tint,vec3(1.),.4*z)*(.66+.13*grain+.21*z);
+  // Apply one continuous highlight response at every scale, including
+  // portraits. Keep the same shoulder in renderStellarPixels.
+  vec3 highlights=max(vec3(0.),surface-.77);
+  surface=min(surface,vec3(.77))+.23*highlights/(.23+highlights);
   gl_FragColor=vec4(surface,1.);
 }`;
 export class StellarDisc {
@@ -351,6 +376,7 @@ export class StellarDisc {
       "pole",
       "cellSize",
       "phase",
+      "origin",
     ])
       this.u[name] = gl.getUniformLocation(program, name);
     this.u.sites = gl.getUniformLocation(program, "sites[0]");
@@ -360,6 +386,7 @@ export class StellarDisc {
     const { gl, u, canvas } = this;
     const {
       phase,
+      origin,
       convection,
       spots,
       compact,
@@ -406,6 +433,7 @@ export class StellarDisc {
     gl.uniform1f(u.resolution, (width * r) / box.w);
     gl.uniform1f(u.envelope, stellarStyle(n).envelope);
     gl.uniform1f(u.phase, phase);
+    gl.uniform3fv(u.origin, origin);
     gl.uniform3f(u.tint, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
     gl.uniform4f(u.photosphere, equator[0], equator[1], equator[2], contrast);
     gl.uniform3fv(u.sites, siteVectors);

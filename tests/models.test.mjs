@@ -290,14 +290,33 @@ test("Moon surface filtering blends four texels and wraps longitude across the s
   const camera = basis({ lat: 0, yaw: 0, roll: 0 });
   for (const [u, v, expected] of [[0.5,0.5,100], [1,0.5,100], [0,0,40], [0.75,1,200]]) {
     const mesh = {
-      vertex: [-1, -1, 0, 1, 0, 0, u, v,
-               1, -1, 0, 1, 0, 0, u, v,
-               0, 1, 0, 1, 0, 0, u, v],
+      vertex: [-1, -1, 0, 0, 0, 1, u, v,
+               1, -1, 0, 0, 0, 1, u, v,
+               0, 1, 0, 0, 0, 1, u, v],
       index: [0, 1, 2],
     };
-    const out = rasterMoon(mesh, camera, tex, "io", 3, new Uint8ClampedArray(36), 1 / 0.095);
+    const out = rasterMoon(mesh, camera, tex, "io", 3, new Uint8ClampedArray(36),
+      1 / (.093 + 1.08 * (.68 / Math.hypot(.61, .49, .68)) ** .59));
     assert.equal(out[16], expected);
   }
+});
+
+test("Mimas tangent shading follows camera orientation and is independent of triangle winding", () => {
+  const texture = {width: 1, height: 1, data: [110,110,110,255]};
+  const relief = {width: 2, height: 1, data: [218,128,218,255,218,128,218,255]};
+  const mesh = {
+    vertex: [-1,-1,0, 0,0,1, 0,1,
+              1,-1,0, 0,0,1, 1,1,
+              0, 1,0, 0,0,1, .5,0],
+    index: [0,1,2],
+  };
+  const sample = roll => rasterMoon(mesh, basis({lat:0, yaw:0, roll}), texture, "mimas",
+    3, new Uint8ClampedArray(36), 1, {}, relief)[16];
+  const east = sample(0), west = sample(Math.PI);
+  assert.ok(west > east + 50);
+  mesh.index.reverse();
+  assert.equal(sample(0),east);
+  assert.equal(sample(Math.PI),west);
 });
 
 test("Solar System and exoplanet renderers wait for decoded surfaces and essential rings", async () => {
@@ -387,6 +406,7 @@ test("Solar System and exoplanet renderers wait for decoded surfaces and essenti
         await decode("./assets/textures/saturn-ring.webp");
       }
       assert.equal(paint(body), "ready", id);
+      assert.equal(engine.detailStatus(body), "loading", id+" preview is not HD");
       const full = "./assets/textures/" + id + ".webp";
       if (id === "neptune") {
         requests.get(full).onerror();

@@ -326,6 +326,8 @@ export function referencesFor(n) {
       ["NASA · Planetary fact sheet", SOURCES.facts],
       ["JPL · Planet positions", SOURCES.orbits],
     );
+  if (n.id === "mars")
+    refs.push(["NASA PDS · Smith and the MOLA team, Mars topography", "https://doi.org/10.17189/1z1b-kv84"]);
   if (["saturn", "uranus", "neptune", "jupiter"].includes(n.id))
     refs.push(
       ["JPL · Planet radii", "https://ssd.jpl.nasa.gov/planets/phys_par.html"],
@@ -395,6 +397,8 @@ export function notesFor(n) {
       );
     if (n.id === "earth")
       notes.push("The model uses the Earth–Moon barycenter.");
+    if (n.id === "mars")
+      notes.push("Close views can shade slopes from Mars Global Surveyor laser altimetry (1998–2001). The MOLA grid includes interpolated gaps. Shading exaggerates slopes up to 2.5× without changing the globe’s outline. Data saver uses the color map alone.");
     if (["Gas giant", "Ice giant"].includes(n.kind))
       notes.push(
         "Giant planets have no solid surface. Atmospheric temperature and effective gravity are given at a pressure of one bar.",

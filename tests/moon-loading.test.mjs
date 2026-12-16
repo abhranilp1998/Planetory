@@ -121,3 +121,16 @@ test("a dual timeout keeps the manual deadline and aborts both pending images", 
   assert.equal(api.requests.length, 2);
   assert.ok(api.requests.every(img => img.canceled));
 });
+
+test("The marker and preview can draw while the moon's full map is explicitly pending",async t=>{
+  const api = await harness(t,"detail-pending",img=>{
+    if(img.key.endsWith("-small")) img.finish();
+  });
+  const ready = api.prepareMoon("europa",true);
+  await new Promise(done=>setImmediate(done));
+  assert.equal(api.moonStatus("europa",true),"ready");
+  assert.equal(api.moonDetailStatus("europa"),"loading");
+  api.requests.find(img=>img.key==="europa").finish();
+  assert.equal(await ready,"ready");
+  assert.equal(api.moonDetailStatus("europa"),"ready");
+});

@@ -5,6 +5,46 @@ import { streetMesh, streetPose, paving } from "./street-mesh.js?v=44";
 const fract = (x) => x - Math.floor(x);
 const vertex = () => new Float64Array(5);
 const NEAR = 0.12;
+// Canvas downsamples the same local art used on the GPU. A short mip
+// chain keeps receding road markings and lettering from breaking up.
+function pyramid(canvas) {
+  const levels = [];
+  for (let level = 0; level < 4; level++) {
+    const { width, height } = canvas;
+    levels.push(canvas.getContext("2d").getImageData(0, 0, width, height));
+    if (level === 3) break;
+    const next = document.createElement("canvas");
+    next.width = width / 2;
+    next.height = height / 2;
+    next.getContext("2d").drawImage(canvas, 0, 0, next.width, next.height);
+    canvas = next;
+  }
+  return levels;
+}
+function sample({ width, height, data }, u, v, rgb) {
+  const x = Math.min(width - 1, Math.max(0, width * u - 0.5));
+  const y = Math.min(height - 1, Math.max(0, height * v - 0.5));
+  const i = Math.min(width - 2, Math.floor(x)), j = Math.min(height - 2, Math.floor(y));
+  const f = x - i, g = y - j;
+  const top = 4 * (i + width * j), bottom = top + width * 4;
+  for (let k = 0; k < 3; k++) {
+    const a = data[top+k] + f * (data[top+k+4] - data[top+k]);
+    const b = data[bottom+k] + f * (data[bottom+k+4] - data[bottom+k]);
+    rgb[k] = a + g * (b - a);
+  }
+}
+// UVs and inverse depths have already been clipped and projected. The
+// triangle's texture-to-screen area ratio estimates its pixel footprint.
+function footprint(a, b, c, area) {
+  const u = c[3]/c[2], v = c[4]/c[2];
+  const texels = (a[3]/a[2] - u) * (b[4]/b[2] - v) -
+    (b[3]/b[2] - u) * (a[4]/a[2] - v);
+  return Math.abs(texels / area);
+}
+function mip(levels, density) {
+  const level = density < 4 ? 0 : density < 16 ? 1 : density < 64 ? 2 : 3;
+  return levels[level];
+}
 function clip(a, b, out) {
   const t = (NEAR - a[2]) / (b[2] - a[2]);
   for (let i = 0; i < 5; i++) out[i] = a[i] + (b[i] - a[i]) * t;
@@ -18,7 +58,7 @@ function project(p, w, h) {
   p[4] *= d;
 }
 function triangle(state, a, b, c, type, lighting, code) {
-  const { w, h, pixels, depth, roads, source } = state;
+  const { w, h, pixels, depth, roads, source, rgb } = state;
   const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
   const x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
   if (x1 < x0) return;
@@ -32,6 +72,7 @@ function triangle(state, a, b, c, type, lighting, code) {
   const area = ax * by - ay * bx;
   if (Math.abs(area) < 0.0001) return;
   const key = fract(code);
+  let signs, local, block, district;
   let red = 196 + 46 * key,
     green = 164 + 59 * key,
     blue = 135 + 60 * key;
@@ -43,10 +84,13 @@ function triangle(state, a, b, c, type, lighting, code) {
     red = 135 + 44 * key;
     green = 131 + 44 * key;
     blue = 123 + 42 * key;
-  } else if (type === 9) {
-    red = 52;
-    green = 65;
-    blue = 70;
+  } else if (type === 9 && !source) {
+    signs = mip(state.signs, footprint(a, b, c, area) * 1024 * 512);
+  } else if (!type) {
+    const density = footprint(a, b, c, area);
+    local = mip(roads[0], density * (768/64)**2);
+    block = mip(roads[1], density * (1024/256)**2);
+    district = mip(roads[2], density * (1024/2200)**2);
   }
   if (source && type > 0 && type !== 10) {
     const color =
@@ -77,21 +121,23 @@ function triangle(state, a, b, c, type, lighting, code) {
         g = green,
         bv = blue;
       if (!type) {
-        const near = Math.max(Math.abs(u), Math.abs(v)) < 127;
-        const scale = near ? 256 : 2200,
-          tex = roads[near ? 0 : 1];
-        const col = Math.min(
-          1023,
-          Math.max(0, Math.floor(1024 * (0.5 + u / scale))),
-        );
-        const row = Math.min(
-          1023,
-          Math.max(0, Math.floor(1024 * (0.5 + v / scale))),
-        );
-        const k = 4 * (row * 1024 + col);
-        r = tex[k];
-        g = tex[k + 1];
-        bv = tex[k + 2];
+        const distance = Math.max(Math.abs(u), Math.abs(v));
+        const near = distance < 31, far = distance >= 126;
+        const span = near ? 64 : far ? 2200 : 256;
+        sample(near ? local : far ? district : block, 0.5 + u/span, 0.5 + v/span, rgb);
+        r = rgb[0]; g = rgb[1]; bv = rgb[2];
+        if (near ? distance > 24 : !far && distance > 95) {
+          const next = near ? 256 : 2200;
+          sample(near ? block : district, 0.5 + u/next, 0.5 + v/next, rgb);
+          const t = near ? (distance - 24) / 7 : (distance - 95) / 31;
+          const mix = t*t*(3-2*t);
+          r += mix * (rgb[0] - r);
+          g += mix * (rgb[1] - g);
+          bv += mix * (rgb[2] - bv);
+        }
+      } else if (signs) {
+        sample(signs, u, v, rgb);
+        r = rgb[0]; g = rgb[1]; bv = rgb[2];
       } else if (
         !source &&
         (type === 1 || type === 8) &&
@@ -119,29 +165,42 @@ function triangle(state, a, b, c, type, lighting, code) {
       depth[index] = d;
     }
 }
-export function softwareCity(canvas) {
+export function softwareCity(canvas, lettering) {
   const context = canvas.getContext("2d", { alpha: false });
   const input = [vertex(), vertex(), vertex()],
     output = [vertex(), vertex(), vertex(), vertex()];
-  let mesh, data, frame;
-  const state = {};
-  return {
+  let mesh, data, frame, refine;
+  const state = { rgb: new Float32Array(3) };
+  const renderer = {
     load(city) {
+      clearTimeout(refine);
       data = city;
       mesh = streetMesh(city).vertices;
-      state.roads = [256, 2200].map(
-        (span) =>
-          paving(city, span, 1024)
-            .getContext("2d")
-            .getImageData(0, 0, 1024, 1024).data,
-      );
+      // The closest paving tile samples the same map paths at 12 px/m.
+      // Increasing resolution everywhere would waste memory at the horizon.
+      state.roads = [
+        pyramid(paving(city, 64, 768)),
+        pyramid(paving(city, 256, 1024)),
+        pyramid(paving(city, 2200, 1024)),
+      ];
+      if (city.focus || city.bowbazar || city.blocks.some(b => b.landmark))
+        state.signs ??= pyramid(lettering());
     },
-    draw(height, turn, pitch, map, lat, source, position = data.site) {
+    draw(height, turn, pitch, map, lat, source, position = data.site, settled = false) {
+      clearTimeout(refine);
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return 0;
+      // Retain the original 225k moving budget. Refine once after the last
+      // camera or layout change, without retaining two large frame buffers.
+      if (!settled && rect.width * rect.height > 100000) {
+        refine = setTimeout(() => {
+          if (canvas.isConnected && !canvas.hidden)
+            renderer.draw(height, turn, pitch, map, lat, source, position, true);
+        }, 155);
+      }
       const ratio = Math.min(
         1.5,
-        Math.sqrt(225000 / (rect.width * rect.height)),
+        Math.sqrt((settled ? 640000 : 225000) / (rect.width * rect.height)),
       );
       const w = Math.round(rect.width * ratio),
         h = Math.round(rect.height * ratio);
@@ -220,4 +279,5 @@ export function softwareCity(canvas) {
       return yaw;
     },
   };
+  return renderer;
 }

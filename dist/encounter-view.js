@@ -78,6 +78,18 @@ export function modelInspector({
     frame = 0,
     previous = null,
     clock = 0;
+  let previewTimer = null;
+  function finishPreview() {
+    if (previewTimer === null) return;
+    clearTimeout(previewTimer);
+    previewTimer = null;
+    request();
+  }
+  function preview() {
+    if (!controls) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(finishPreview, 130);
+  }
   const observer = new ResizeObserver(() => {
     if (!root.isConnected) {
       stop();
@@ -97,6 +109,7 @@ export function modelInspector({
   });
   function stop() {
     wheel.cancel();
+    clearTimeout(previewTimer);
     if (frame) cancelAnimationFrame(frame);
     observer.disconnect();
     image = null;
@@ -120,7 +133,7 @@ export function modelInspector({
     }
     if (running && previous !== null) clock += min(60, now - previous) / 1000;
     previous = now;
-    const painted = paint(ctx, image, clock, pose);
+    const painted = paint(ctx, image, clock, pose, previewTimer !== null || running);
     if (painted === false) {
       available = false;
       updateState("unavailable");
@@ -144,11 +157,13 @@ export function modelInspector({
   }
   const wheel = wheelMotion((delta) => {
     if (state !== "ready" || !root.isConnected) return wheel.cancel();
+    preview();
     setZoom(pose.zoom * Math.exp(-delta * 0.0026));
     if (minus.disabled || plus.disabled) wheel.cancel();
   });
   function reset() {
     wheel.cancel();
+    finishPreview();
     Object.assign(pose, origin());
     clock = 0;
     setZoom(1);
@@ -253,6 +268,7 @@ export function modelInspector({
   canvas.onpointermove = (e) => {
     const last = fingers.get(e.pointerId);
     if (!last) return;
+    preview();
     const distance = fingers.size === 2 ? span() : null;
     fingers.set(e.pointerId, e);
     if (distance) setZoom((pose.zoom * span()) / distance);
@@ -265,7 +281,10 @@ export function modelInspector({
   canvas.onlostpointercapture =
     canvas.onpointerup =
     canvas.onpointercancel =
-      (e) => fingers.delete(e.pointerId);
+      (e) => {
+        fingers.delete(e.pointerId);
+        if (!fingers.size) finishPreview();
+      };
   canvas.addEventListener(
     "wheel",
     (e) => {

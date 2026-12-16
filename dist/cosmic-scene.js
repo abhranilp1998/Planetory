@@ -30,7 +30,8 @@ import {
   retrySmall,
   smallDetailStatus,
 } from "./model-view.js";
-import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
+import { StellarDisc, drawStellarMini, stellarStyle } from "./stellar-disc.js";
+import { stellarView, projectStellarPoint, paintPulsarBeam } from "./stellar-geometry.js";
 import { projectDisks } from "./stellar-companions.js";
 import { stellarComparison } from "./stellar-comparison.js";
 import { volumeCamera } from "./volume-raster.js";
@@ -1061,6 +1062,7 @@ export class CosmicScene {
           this.surfacePose(n, this),
           clock,
           true,
+          this.dragging || Math.abs(this.goalZoom - this.zoom) > .001,
         );
       else if (hasVolume(n)) {
         if (n.remnant) modelState = remnantAsset(n.id).state;
@@ -1325,42 +1327,19 @@ export class CosmicScene {
     r *= pulse;
     glow(c, x, y, r * 2.75, n.color, 0.47, 0.24);
     glow(c, x, y, r * 1.83, n.color, 0.79, 0.32);
-    if (n.starType === "pulsar") {
-      c.save();
-      c.translate(x, y);
-      // The beam co-rotates with the pole. Slow the sweep to show the
-      // projected geometry without flashing at the true pulse frequency.
-      const beamAxis = viewVector(
-        { yaw: this.yaw, lat: this.lat, roll: 0 },
-        {
-          x: 0.39 * Math.cos(t * 1.67),
-          y: 0.39 * Math.sin(t * 1.67),
-          z: 0.92,
-        },
-      );
-      c.rotate(Math.atan2(beamAxis.y, beamAxis.x) - Math.PI / 2);
-      c.scale(1, Math.max(0.015, Math.hypot(beamAxis.x, beamAxis.y)));
-      for (let i = 0; i < 2; i++) {
-        const beam = c.createLinearGradient(0, 0, 0, r * 5);
-        beam.addColorStop(0, "#c9f7ff");
-        beam.addColorStop(0.3, "#60caff8a");
-        beam.addColorStop(1, "#3faaff00");
-        c.fillStyle = beam;
-        c.beginPath();
-        c.moveTo(-0.12 * r, 0);
-        c.lineTo(-0.63 * r, 5 * r);
-        c.lineTo(0.63 * r, 5 * r);
-        c.lineTo(0.12 * r, 0);
-        c.fill();
-        c.rotate(Math.PI);
-      }
-      c.restore();
-    }
     c.restore();
     // Pass roll into the projection so the drawing window stays screen-aligned.
     const { yaw } = this.surfacePose(n, this);
+    let pole;
+    if (n.starType === "pulsar") {
+      const view = stellarView(1, yaw + t * stellarStyle(n).speed, this.lat);
+      const norm = Math.hypot(0.39, 0.92);
+      pole = projectStellarPoint(view, 0.39 / norm, 0.92 / norm, 0);
+      paintPulsarBeam(c, pole, x, y, r, this.roll, false);
+    }
     if (!this.star?.draw(c, n, x, y, r, t, yaw, this.lat, this.roll))
       drawStellarMini(c, n, x, y, r, { yaw, lat: this.lat, roll: this.roll }, t);
+    if (pole) paintPulsarBeam(c, pole, x, y, r, this.roll, true);
     if (dusty) this.debris(c, n, x, y, r, true);
   }
   surfacePose(node, pose) {

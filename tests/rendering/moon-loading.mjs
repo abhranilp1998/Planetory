@@ -83,6 +83,10 @@ async function run(browser, engine, mode, deep) {
     await page.waitForFunction(selector => document.querySelector(selector)?.textContent === "Titan", title);
     if (mode === "rapid") {
       await model.waitFor({ state: "visible" });
+      if (!baseline) {
+        await page.locator('.model-texture-notice[data-state="loading"]:not([hidden])').waitFor();
+        assert.equal(await model.isVisible(),true);
+      }
       log.previewAmber = await checkHaze(page, model, file + "-preview.png");
       for (const id of ["io", "europa", "ganymede", "callisto", "enceladus", "rhea", "dione"]) {
         const started = page.waitForRequest(url + path + id + ".webp");
