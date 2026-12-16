@@ -102,6 +102,9 @@ async function explorer(batch) {
     }
     await frame();
     const problems = [];
+    if (path.startsWith("local/") &&
+        !document.querySelector('.hit[data-id="' + path.split("/")[1] + '"]:not([hidden])'))
+      problems.push("stale or missing model target");
     for (const el of document.querySelectorAll(
       "#hero-title,.hero-actions .action:not([hidden])",
     )) {
@@ -115,6 +118,19 @@ async function explorer(batch) {
         problems.push(el.id + " width");
       if (b.top < -2 || b.bottom > innerHeight + 2)
         problems.push(el.id + " height");
+      if (el.matches("button, a")) {
+        const hit = () => {
+          const rect = el.getBoundingClientRect();
+          return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        };
+        if (!el.contains(hit())) {
+          await frame();
+          await frame();
+          const target = hit();
+          if (!el.contains(target))
+            problems.push(el.id + " obstructed by " + (target?.id || target?.parentNode?.id || target?.tagName));
+        }
+      }
     }
     if (document.documentElement.scrollWidth > innerWidth + 2)
       problems.push("overflow");
@@ -146,6 +162,7 @@ try {
         await fixture.close();
         for (const [width, height] of [
           [1366, 850],
+          [768, 1024],
           [390, 844],
           [360, 740],
           [844, 390],

@@ -99,6 +99,9 @@ test("Exoplanet sizing and thermal materials are seamless and encode the availab
     const view = exoplanetView(p);
     if (!view.source) {
       assert.match(view.note, /unresolved/);
+      assert.ok(view.summary.includes("Radius ≈ " + p.radiusEarth + " ×"));
+      assert.match(view.summary, /Estimated starlight ≈ [0-9.]+ × Earth’s/);
+      assert.match(view.summary, /illustrative/);
       assert.equal(thermalBrightness(p, 1), null);
       continue;
     }

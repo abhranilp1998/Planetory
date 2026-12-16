@@ -521,3 +521,20 @@
     gap: 8px;
   }
 }
+
+/* Keep wrapped actions and their hit areas clear of the 3D controls. */
+@media (min-width: 601px) and (max-aspect-ratio: 113/100) {
+  #sky-stage[data-space="3d"] #credits:has(#auto-orbit) {
+    bottom: calc(var(--foot) + 4px);
+  }
+  #sky-stage[data-space="3d"][data-chart="false"] #subject {
+    bottom: calc(var(--foot) + 34px);
+  }
+  #sky-stage[data-space="3d"] #siblings {
+    top: var(--mast);
+    bottom: auto;
+  }
+  #sky-stage[data-space="3d"] #ancestry {
+    max-width: calc(100% - 230px);
+  }
+}

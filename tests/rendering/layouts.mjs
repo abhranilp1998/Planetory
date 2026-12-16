@@ -13,6 +13,7 @@ const set = [...objects.values()].map((n) => ({
 }));
 const sizes = [
   [1366, 850],
+  [768, 1024],
   [390, 844],
   [360, 740],
   [844, 390],
@@ -87,6 +88,20 @@ async function inspect(list) {
           el.scrollWidth > el.clientWidth + 3)
       )
         problems.push(el.id + " clipped");
+      if (b.width && el.matches("button, a")) {
+        const hit = () => {
+          const rect = el.getBoundingClientRect();
+          return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        };
+        // A new map can finish laying out after the first reduced-motion frame.
+        if (!el.contains(hit())) {
+          await frame();
+          await frame();
+          const target = hit();
+          if (!el.contains(target))
+            problems.push(el.id + " obstructed by " + (target?.id || target?.parentNode?.id || target?.tagName));
+        }
+      }
     }
     // Include composites such as the volume-rendered galaxies, clusters,
     // black holes, star charts and collections that use the base canvas.

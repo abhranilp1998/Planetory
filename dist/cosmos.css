@@ -1429,7 +1429,7 @@ dialog dd {
   }
   #sky-stage[data-model="true"] #subject {
     width: 91vw;
-    bottom: calc(var(--foot) + 196px);
+    bottom: calc(var(--foot) + 214px);
   }
   #sky-stage[data-model="true"] .model-time {
     width: calc(100% - 32px);
@@ -1795,4 +1795,17 @@ dialog dd {
 @media (max-width:600px), (max-height:560px) {
  #sky-stage:has(#blast-panel:not([hidden])) :is(#ancestry,#siblings){display:none}
  #sky-stage #blast-panel{top:calc(var(--mast) + 3px);padding-block:3px}
+}
+
+/* Keep the classification off the bright disk in compact portraits.
+   The full description is available with the object information. */
+@media (max-width: 420px) and (max-height: 700px) {
+  #subject:has(#event-view:not([hidden])) #sky-desc {
+    display: none;
+  }
+  #subject:has(#event-view:not([hidden])) .object-type {
+    font-size: 10px;
+    letter-spacing: 0.09em;
+    text-shadow: 0 1px 3px black, 0 0 6px black;
+  }
 }

@@ -99,6 +99,16 @@ export function loadModelImage(url, initialImage = new Image()) {
   });
 }
 
+// These two decorative layers account for more bytes than the globe itself.
+// Keep the base map and all controls usable with the browser's data saver on.
+export function earthOverlay(key) {
+  if (globalThis.navigator?.connection?.saveData)
+    return { state: "ready", image: null, ready: Promise.resolve(null) };
+  const image = new Image();
+  image.fetchPriority = "low";
+  return loadModelImage("./assets/textures/" + key + ".webp", image);
+}
+
 export function modelNotice(
   parent,
   onRetry,

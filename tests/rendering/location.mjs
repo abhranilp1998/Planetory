@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { launch, configure } from "./browsers.mjs";
 import { serve } from "./server.mjs";
 
-const { url, close } = await serve();
+const engines = process.argv.slice(2);
+const { url, close } = process.env.PAGES === "1"
+  ? { url: "https://abhranilp1998.github.io/Planetory", close() {} }
+  : await serve();
 try {
-  for (const engine of ["chrome", "firefox", "webkit"]) {
+  for (const engine of engines.length ? engines : ["chrome", "firefox", "webkit"]) {
     const browser = await launch(engine);
     try {
       const page = await browser.newPage({ reducedMotion: "reduce", viewport: {width:390,height:844} });

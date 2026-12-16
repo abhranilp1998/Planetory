@@ -1,9 +1,9 @@
 import { requestLocation } from "./device-location.js";
 import { kolkata, presetAt } from "./kolkata.js";
-import { surfaceControls } from "./surface.js?v=area-1";
+import { surfaceControls } from "./surface.js";
 import { installSearch, panorama } from "./flight-places.js";
 import { flight, layerSources, coordinates } from "./atmosphere-data.js?v=39";
-import { atmosphereRenderer } from "./atmosphere-render.js?v=texture-1";
+import { atmosphereRenderer } from "./atmosphere-render.js";
 import { tilePlan, mosaic, mercatorLimit } from "./flight-map.js?v=39";
 
 const $ = (id) => document.getElementById(id);

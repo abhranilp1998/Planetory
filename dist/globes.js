@@ -3,6 +3,7 @@ import { uploadTexture } from "./texture-upload.js";
 import { atmosphereOf } from "./atmospheres.js";
 import {
   loadModelImage,
+  earthOverlay,
   paintModelNotice,
   textureStatus,
 } from "./model-loading.js";
@@ -214,7 +215,8 @@ export class Globes {
   asset(key) {
     if (key.endsWith("-ring")) return miniatureAsset(key);
     if (!this.images.has(key))
-      this.images.set(key, loadModelImage(base + key + ".webp"));
+      this.images.set(key, key === "earth-clouds" || key === "earth-night"
+        ? earthOverlay(key) : loadModelImage(base + key + ".webp"));
     return this.images.get(key);
   }
   texture(key) {

@@ -1,5 +1,5 @@
 import { flightSoftware } from "./flight-software.js?v=atlas-111";
-import { loadModelImage, textureStatus } from "./model-loading.js";
+import { loadModelImage, earthOverlay, textureStatus } from "./model-loading.js";
 import { uploadTexture } from "./texture-upload.js";
 import { flight, flightPose, earthRadiusKm, ionosphere } from "./atmosphere-data.js?v=39";
 import { viewExtent } from "./flight-map.js?v=39";
@@ -167,7 +167,7 @@ function programFor(gl) {
 export function atmosphereRenderer(canvas, ready) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
   let uniforms, uploaded, textures, failed;
-  const maps = ["earth", "earth-clouds"].map((id) => loadModelImage("./assets/textures/" + id + ".webp"));
+  const maps = [loadModelImage("./assets/textures/earth.webp"), earthOverlay("earth-clouds")];
   if (!gl) {
     const watch = () => { for (const map of maps) map.ready.then(ready, ready); };
     watch();

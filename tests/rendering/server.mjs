@@ -14,7 +14,7 @@ const mime = {
   ".html": "text/html",
   ".js": "text/javascript",
 };
-export async function serve() {
+export async function serve({ cache = false } = {}) {
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     try {
@@ -28,6 +28,7 @@ export async function serve() {
       if (!file.startsWith(root) || file.includes(sep + ".")) throw Error();
       const data = await readFile(file);
       res.writeHead(200, {
+        ...(cache ? { "cache-control": "public, max-age=600" } : {}),
         "content-type": mime[extname(file)] ?? "application/octet-stream",
       });
       res.end(data);

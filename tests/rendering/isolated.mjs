@@ -39,6 +39,16 @@ try {
     "rock-views",
     "approach",
     "recovery",
+    "quick-jump",
+    "journey",
+    "profiles",
+    "orbit-drag",
+    "location",
+    "conjunction",
+    "texture-limits",
+    "stellar-previews",
+    "moon-detail",
+    ...(engines.includes("chrome") ? ["loading"] : []),
     "report",
   ]) {
     const p = spawnSync(process.execPath, [task + ".mjs", ...engines], {

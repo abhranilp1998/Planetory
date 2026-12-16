@@ -12,7 +12,16 @@ for (const file of [
   "assets/textures/credits.html",
 ]) {
   const url = new URL("../dist/" + file, import.meta.url);
-  const source = readFileSync(url, "utf8").replaceAll("\r\n", "\n");
+  const original = readFileSync(url, "utf8").replaceAll("\r\n", "\n");
+  // Update opt-in fingerprinted asset URLs before hashing the import map.
+  // Keep named revisions on untouched legacy entries.
+  const source = original.replace(
+    /(\.\/[\w-]+\.(?:js|css))\?v=[a-f0-9]{10}(?=")/g,
+    (_, path) => {
+      const bytes = readFileSync(new URL(path, url), "utf8").replaceAll("\r\n", "\n");
+      return path + "?v=" + createHash("sha256").update(bytes).digest("hex").slice(0, 10);
+    },
+  );
   const map = source.match(
     /<script type="importmap">([\s\S]*?)<\/script>/,
   )?.[1];
@@ -46,5 +55,5 @@ for (const file of [
           '" />',
       ].join("\n"),
   );
-  if (source !== page) writeFileSync(url, page);
+  if (original !== page) writeFileSync(url, page);
 }

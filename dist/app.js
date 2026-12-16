@@ -317,6 +317,7 @@ function setHero({
 }) {
   $("#hero-title").textContent = name;
   $("#hero-title").classList.toggle("long-body", name.length > 10);
+  $("#hero-title").classList.toggle("medium", name.length === 7);
   $("#hero-title").classList.toggle("long", name.length > 7);
   $("#hero-kicker").textContent = kicker;
   $("#hero-sub").textContent = sub;

@@ -12,7 +12,7 @@ for (const name of engines) {
     cpu = read(name + "-cpu");
   const stats = read(name + "-metrics");
   const layout = ["gl", "cpu"].flatMap((mode) =>
-    [1366, 390, 360, 844].flatMap((w) =>
+    [1366, 768, 390, 360, 844].flatMap((w) =>
       ["", "explorer-"].map((kind) => read(name + "-" + mode + "-" + kind + w)),
     ),
   );

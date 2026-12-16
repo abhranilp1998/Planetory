@@ -81,7 +81,8 @@ export function exoplanetView(body) {
     return {
       label: "Radius model",
       summary:
-        "The size follows the measured radius. Surface shading is illustrative.",
+        "Radius ≈ " + body.radiusEarth + " × Earth’s. Estimated starlight ≈ " +
+        Number(incidentFlux(body).toPrecision(2)) + " × Earth’s. Surface detail is illustrative.",
       note: "The globe represents the measured radius. Its blue-to-amber tint encodes estimated starlight at the orbit. The surface is unresolved, so the shading is illustrative.",
     };
   return {

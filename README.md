@@ -10,6 +10,8 @@ Open **Feedback** in either view to email Abhranil Paul, suggest a change or edi
 
 Aim at a planet, moon or host star and keep scrolling or spreading two fingers to approach it. Reverse the gesture to move back out. Drag to turn the view. In Explorer, **Orbits** controls the path and axis guides. In Deep Sky, use **Labels**. Open **Scale & tilt** to read the angle in three dimensions.
 
+The [audit and issue register](research/audit/README.md) links the reproducible inventories, evidence and known limits. On browsers that report Data Saver, the Earth view skips night lights and the cloud image. Descent also skips that cloud image. The base map, zoom and controls remain available.
+
 ## Run locally
 
 From the repository root, start a local HTTP server.
@@ -75,7 +77,7 @@ Chrome and Firefox run with WebGL enabled and disabled. WebKit’s fallback test
 
 ## Publication
 
-GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. After editing an import map, run `node scripts/update-policy.mjs` to refresh its SHA-256 hash before running the tests.
+GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. Run `node scripts/update-policy.mjs` after editing a fingerprinted file or import map. It refreshes 10-digit hexadecimal revisions and the exact SHA-256 script policy. For a legacy named revision, update it or switch its local URL to `?v=0000000000` on all pages first. After publication, run `node scripts/verify-pages.mjs` from a clean checkout of the intended commit. It compares actual GET bodies with local files, including versioned code URLs. Use `--code` to omit nested assets.
 
 ## Close-up controls
 

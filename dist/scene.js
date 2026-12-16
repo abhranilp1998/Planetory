@@ -228,6 +228,9 @@ export class Scene {
     }
     this.system = system;
     this.body = body;
+    // Route changes must repaint the model and hit areas with the new title,
+    // even when reduced motion has put an otherwise static scene at 5 Hz.
+    this.viewChanged = true;
     this.profile = profile;
     this.shower = shower;
     this.target = isMap ? 1 : 0;
@@ -1070,11 +1073,12 @@ export class Scene {
     // Match Deep Sky's idle cadence. Leave a little headroom for jitter
     // so two near-16.7 ms callbacks do not routinely cost a third refresh.
     if (
-      now - this.prevFrame <
+      !this.viewChanged && now - this.prevFrame <
       (moving ? 14 : this.inLibrary ? 180 : this.reduced.matches ? 185 : 32)
     )
       return;
     const dt = Math.min(90, now - this.prevFrame);
+    this.viewChanged = false;
     this.prevFrame = now;
     const factor = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0073);
     const flight = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0048);

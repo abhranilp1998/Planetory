@@ -104,3 +104,18 @@ test("Each page enforces local code and styling, exact import maps and limited c
     }
   }
 });
+
+test("fingerprinted module and stylesheet URLs agree with their source bytes across pages", () => {
+  const files = new Set();
+  for (const page of ["index", "cosmos", "contents", "atmosphere"]) {
+    const html = readFileSync(join(root, page + ".html"), "utf8");
+    for (const [, path, rev] of html.matchAll(/"(\.\/[\w-]+\.(?:js|css))\?v=([a-f0-9]{10})"/g)) {
+      files.add(path);
+      const text = readFileSync(join(root, path), "utf8").replaceAll("\r\n", "\n");
+      assert.equal(rev, createHash("sha256").update(text).digest("hex").slice(0, 10),
+        page + " " + path + " needs node scripts/update-policy.mjs");
+    }
+  }
+  for (const key of ["app.js", "cosmos.js", "atlas-search.js", "atlas-ui.css", "globes.js"])
+    assert.ok(files.has("./" + key), key);
+});
