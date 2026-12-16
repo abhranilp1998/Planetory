@@ -1,4 +1,5 @@
 import { EarthDetail, earthShader } from "./earth-detail.js";
+import { uploadTexture } from "./texture-upload.js";
 import { atmosphereOf } from "./atmospheres.js";
 import {
   loadModelImage,
@@ -137,7 +138,6 @@ function compile(gl, type, source) {
     throw new Error(gl.getShaderInfoLog(object));
   return object;
 }
-const isPOT = (n) => (n & (n - 1)) === 0;
 export class Globes {
   constructor(canvas) {
     this.canvas = canvas;
@@ -150,7 +150,7 @@ export class Globes {
     });
     canvas.addEventListener("webglcontextrestored", () => {
       this.maps.clear();
-      this.detail = null;
+      this.releaseDetail();
       this.initialize();
     });
   }
@@ -223,31 +223,27 @@ export class Globes {
       gl = this.gl;
     if (!img) return null;
     const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    const pot = isPOT(img.width) && isPOT(img.height);
-    gl.texParameteri(
-      gl.TEXTURE_2D,
-      gl.TEXTURE_WRAP_S,
-      pot ? gl.REPEAT : gl.CLAMP_TO_EDGE,
-    );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(
-      gl.TEXTURE_2D,
-      gl.TEXTURE_MIN_FILTER,
-      pot ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
-    );
-    if (pot) gl.generateMipmap(gl.TEXTURE_2D);
+    if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (!tex || !uploadTexture(gl, img, true)) {
+      // Avoid retrying an allocation every frame. Use the decoded image
+      // in software until this context is restored or this map is evicted.
+      if (tex) gl.deleteTexture(tex);
+      this.maps.set(key, null);
+      return null;
+    }
     this.maps.set(key, tex);
     return tex;
   }
+  releaseDetail() {
+    this.detail?.dispose();
+    this.detail = null;
+    this.detailActive = false;
+    this.earthView = null;
+  }
   start(w, h, ratio) {
     // Discard offscreen image data after leaving the close view.
-    if (this.detail && (this.detail.gl !== this.gl || performance.now()-this.detailTime>5000)) {
-      this.detail.dispose();
-      this.detail=null;
-    }
+    if (this.detail && performance.now() - this.detailTime > 5000)
+      this.releaseDetail();
     this.detailActive = false;
     this.earthView = null;
     this.w = w;
@@ -336,17 +332,30 @@ export class Globes {
       return "unavailable";
     if (!surface || (rings && !rings.image)) return "loading";
     const { outer, inner, q } = figure(id);
+    const tex = gl && full.image ? this.texture(id) : null;
+    const clouds = tex && id === "earth" && this.texture("earth-clouds");
+    const night = tex && id === "earth" && this.texture("earth-night");
+    const ring = tex && outer && this.texture(id + "-ring");
+    const useGPU =
+      tex &&
+      (!outer || ring) &&
+      (id !== "earth" ||
+        ((!this.asset("earth-clouds").image || clouds) &&
+          (!this.asset("earth-night").image || night)));
+    // GPU slots and software tiles have different storage. Never share
+    // one cache across a context loss or a rejected texture upload.
+    const backend = useGPU ? gl : null;
+    if (this.detail && this.detail.gl !== backend) this.releaseDetail();
     let detail = null;
     if (id === "earth" && forceLarge && full.image && r>Math.max(340, Math.min(590,this.w*.68))) {
       const now = performance.now();
       this.detailTime = now;
       this.detailActive = true;
-      detail = this.detail ??= new EarthDetail(gl, this.w);
+      detail = this.detail ??= new EarthDetail(backend, this.w);
       this.earthView = {w:this.w,h:this.h,x,y,r,lon,lat,roll,q};
       detail.update(this.earthView,now);
     }
-    const tex = gl && full.image ? this.texture(id) : null;
-    if (!tex) {
+    if (!useGPU) {
       // Use the same body's already-decoded map through the software
       // renderer. This handles WebGL loss and authentic lower resolution.
       this.software ??= new SoftwareGlobe();
@@ -379,9 +388,9 @@ export class Globes {
                 : 2;
     const textures = [
       tex,
-      kind === 1 && this.texture("earth-clouds"),
-      kind === 1 && this.texture("earth-night"),
-      outer && this.texture(id + "-ring"),
+      clouds,
+      night,
+      ring,
       detail?.atlas,
       detail?.lookup,
     ];

@@ -423,6 +423,8 @@ export class CosmicScene {
     if (!this.overlay) this.front.canvas.width = this.front.canvas.height = 1;
     this.prepare(n, true);
     this.glCanvas.hidden = !n.body;
+    // Non-planet views stop calling Globes.start, including its idle expiry.
+    if (old?.id === "earth" && n.id !== "earth") this.globes?.releaseDetail();
 
     this.subjectTarget.hidden = !(n.body || n.starType || n.image || n.system);
     this.subjectTarget.setAttribute(

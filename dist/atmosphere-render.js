@@ -1,5 +1,6 @@
 import { flightSoftware } from "./flight-software.js?v=atlas-111";
 import { loadModelImage, textureStatus } from "./model-loading.js";
+import { uploadTexture } from "./texture-upload.js";
 import { flight, flightPose, earthRadiusKm, ionosphere } from "./atmosphere-data.js?v=39";
 import { viewExtent } from "./flight-map.js?v=39";
 
@@ -165,7 +166,7 @@ function programFor(gl) {
 
 export function atmosphereRenderer(canvas, ready) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
-  let uniforms, uploaded, textures;
+  let uniforms, uploaded, textures, failed;
   const maps = ["earth", "earth-clouds"].map((id) => loadModelImage("./assets/textures/" + id + ".webp"));
   if (!gl) {
     const watch = () => { for (const map of maps) map.ready.then(ready, ready); };
@@ -187,6 +188,7 @@ export function atmosphereRenderer(canvas, ready) {
     gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
     uniforms = Object.fromEntries("regional detail regionalUV detailUV mapBlend focus earth clouds origin east up look sun layerColor aspect shell ionShell diagram hasMap hasClouds overview ion clock".split(" ").map((name) => [name, gl.getUniformLocation(program, name)]));
     uploaded = [];
+    failed = [];
     textures = [];
     for (const [index, name] of ["earth", "clouds", "regional", "detail"].entries()) {
       gl.activeTexture(gl.TEXTURE0 + index);
@@ -219,8 +221,8 @@ export function atmosphereRenderer(canvas, ready) {
   watch();
   const radius = (km) => 1 + km / earthRadiusKm;
   return {
-    get status() { return lost ? "unavailable" : maps.some((map) => map.state === "loading") ? "loading" : textureStatus(maps); },
-    retry() { maps.filter((map) => map.state === "unavailable").forEach((map) => map.retry()); watch(); },
+    get status() { return lost || failed.some(Boolean) ? "unavailable" : maps.some((map) => map.state === "loading") ? "loading" : textureStatus(maps); },
+    retry() { failed = []; maps.filter((map) => map.state === "unavailable").forEach((map) => map.retry()); watch(); },
     draw({ latitude, longitude, altitude, index, shells, ions, orbit, animate, time, maps: overlays, blend, target }) {
       if (lost) return;
       const rect = canvas.getBoundingClientRect();
@@ -233,10 +235,13 @@ export function atmosphereRenderer(canvas, ready) {
       }
       gl.viewport(0,0,w,h);
       for (const [i, asset] of maps.entries()) {
-        if (!asset.image || uploaded[i] === asset.image) continue;
+        if (!asset.image || uploaded[i] === asset.image || failed[i]) continue;
         gl.activeTexture(gl.TEXTURE0+i);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,asset.image);
-        uploaded[i] = asset.image;
+        if (uploadTexture(gl, asset.image)) uploaded[i] = asset.image;
+        else {
+          failed[i] = true;
+          queueMicrotask(ready);
+        }
       }
       const overview = Math.max(0, Math.min(1, Math.log(altitude/45)/4.5));
       const pose = flightPose(latitude, longitude + orbit, altitude, shells ? 0 : overview, !shells);
