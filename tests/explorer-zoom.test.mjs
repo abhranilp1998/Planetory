@@ -5,7 +5,7 @@ import { Scene, localSystem } from "../dist/scene.js";
 import { objects } from "../dist/cosmic-objects.js";
 import { turn, homePose } from "../dist/orientation.js";
 import { satelliteTracks, viewVector } from "../dist/orbit-camera.js";
-import { zoomTarget, approachGeometry } from "../dist/explorer-zoom.js";
+import { zoomTarget, approachGeometry, frontDisk } from "../dist/explorer-zoom.js";
 
 const epoch = Date.UTC(2026, 11, 15);
 function explorer(width) {
@@ -100,6 +100,42 @@ test("Explorer zoom follows the visible disk and never jumps from empty space at
   const a = { x: 10, y: 0, r: 4 },
     b = { x: 60, y: 20, r: 100 };
   assert.deepEqual(approachGeometry(a, b, 0.5), { x: 35, y: 10, r: 20 });
+});
+test("Conjunctions select the nearer surface while labels still reach the far body", () => {
+  const scene = explorer(1300);
+  const targets = satelliteTracks(
+    "jupiter", homePose("jupiter"), { x: 0, y: 0, r: 100 },
+    Date.UTC(2026, 11, 16, 1),
+  ).map((p) => ({ ...p, order: 2, area: 21, r: p.radius }));
+  const a = targets.find((p) => p.id === "europa");
+  const b = targets.find((p) => p.id === "callisto");
+  const at = { x: a.x * 0.3 + b.x * 0.7, y: a.y * 0.3 + b.y * 0.7 };
+  assert.ok(a.depth > b.depth && b.depth < 0);
+  for (const hits of [targets, targets.slice().reverse()]) {
+    scene.centers = hits;
+    assert.equal(scene.pickObject({ closest: () => null }, at), a.id);
+    assert.equal(zoomTarget(hits, at, "", false, 1.7, "jupiter").id, a.id);
+    assert.equal(zoomTarget(hits, at, b.id, false, 1.7, "jupiter").id, b.id);
+  }
+  const star = { id: "sun", r: 28, x: 0, y: 0, depth: 0, order: 3 };
+  const planet = { id: "venus", r: 6, x: 24, y: 0, depth: -9, order: 3 };
+  assert.equal(frontDisk([star, planet], planet), star);
+  assert.equal(frontDisk([star, planet], { x: 29, y: 0 }), planet);
+  planet.depth = 9;
+  assert.equal(frontDisk([star, planet], planet), planet);
+});
+test("The ring plane intercepts a passing moon while Saturn's flattened polar gap stays open", () => {
+  const saturn = {
+    id: "saturn", r: 100, x: 0, y: 0, order: 3, pose: { lat: 0.1, roll: 0 },
+  };
+  const moon = { id: "mimas", r: 8, x: 160, y: 0, order: 2 };
+  assert.equal(frontDisk([moon, saturn], moon), saturn);
+  assert.equal(zoomTarget([saturn, moon], moon, "", false, 2, "saturn"), null);
+  moon.x = 0;
+  moon.y = 98;
+  assert.equal(frontDisk([moon, saturn], moon), moon);
+  saturn.pose.roll = Math.PI / 2;
+  assert.equal(frontDisk([moon, saturn], moon), saturn);
 });
 test("Transparent planet and stellar pixels never send undimmed RGB to a premultiplied canvas", () => {
   for (const file of ["globes", "stellar-disc"]) {

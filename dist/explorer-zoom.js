@@ -1,3 +1,33 @@
+import { intersections, figure } from "./orientation.js";
+
+// Sample the same oblate limb and equatorial plane as the globe renderer.
+// A body passing behind another can still have a visible, selectable edge.
+export function coversPoint(hit, point) {
+  const dx = point.x - hit.x, dy = point.y - hit.y;
+  const distance = Math.hypot(dx, dy);
+  if (!hit.pose || !(hit.r > 0)) return distance <= hit.r;
+  const { q, outer } = figure(hit.id);
+  if (!q && !outer) return distance <= hit.r;
+  if (distance > hit.r * (outer || 1)) return false;
+  const ray = intersections(
+    hit.id, hit.pose.lat, hit.pose.roll, dx / hit.r, -dy / hit.r,
+  );
+  return Number.isFinite(ray.surface) || ray.visible;
+}
+
+// CSS z-index groups are shared by siblings. Their projected depth, not
+// distance to the pointer, determines which painted surface is in front.
+export function frontDisk(hits, point) {
+  let best;
+  for (const hit of hits) {
+    if (hit.sky || !coversPoint(hit, point)) continue;
+    if (!best || hit.order > best.order ||
+      (hit.order === best.order && (hit.depth ?? 0) >= (best.depth ?? 0)))
+      best = hit;
+  }
+  return best;
+}
+
 // Resolve zoom intent from the projected, depth-tested hit list. Choose the
 // actual disk before a neighbour's touch halo. Empty space remains pannable.
 export function zoomTarget(
@@ -8,6 +38,11 @@ export function zoomTarget(
   magnification,
   current,
 ) {
+  if (anchor && !preferred) {
+    const disk = frontDisk(hits, anchor);
+    if (disk) return !map && disk.id === current ? null : disk;
+  }
+  if (!map && preferred === current) return null;
   let candidate = null,
     score = Infinity;
   for (const h of hits) {

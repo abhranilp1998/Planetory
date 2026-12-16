@@ -1,4 +1,4 @@
-import { figure, turn, homePose, ringTarget } from "./orientation.js";
+import { figure, intersections, turn, homePose, ringTarget } from "./orientation.js";
 import {
   modelNotice,
   showModelNotice,
@@ -14,7 +14,7 @@ import {
   smallDetailStatus,
 } from "./model-view.js";
 import { drawOrbitGuide } from "./orbit-guides.js";
-import { zoomTarget, approachGeometry } from "./explorer-zoom.js";
+import { zoomTarget, approachGeometry, coversPoint, frontDisk } from "./explorer-zoom.js";
 import { splitOrbit } from "./deep-projection.js";
 import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
 import {
@@ -497,7 +497,7 @@ export class Scene {
         (d) =>
           d.id === p.hit &&
           !d.sky &&
-          Math.hypot(d.x - p.here.x, d.y - p.here.y) <= d.r,
+          coversPoint(d, p.here),
       );
       if (disk || p.label) {
         this.onBody(p.hit);
@@ -530,16 +530,15 @@ export class Scene {
   pickObject(target, at) {
     const label = target.closest(".body-tag")?.dataset.planet;
     if (label) return label;
+    const disk = frontDisk(this.centers || [], at);
+    if (disk) return disk.id;
     // Prefer the closest drawn disk to oversized touch padding.
     let best,
       score = Infinity;
     for (const hit of this.centers || []) {
       const d = Math.hypot(at.x - hit.x, at.y - hit.y);
       if (d > hit.area) continue;
-      const s =
-        (hit.sky ? 200 : 0) +
-        (d <= hit.r ? -100 - (hit.order || 0) : 0) +
-        d / (hit.r || 1);
+      const s = (hit.sky ? 200 : 0) + d / (hit.r || 1);
       if (s < score) {
         best = hit.id;
         score = s;
@@ -658,6 +657,8 @@ export class Scene {
         this.body.starType && this.body.parent === this.system.id
           ? this.hostTracks(geom, epoch)
           : satelliteTracks(this.body.id, this, geom, epoch);
+      // Keep label priority stable when two moons trade places in depth.
+      this.paintOrder = this.tracks.slice().sort((a, b) => a.depth - b.depth);
       if (this.orbits)
         for (const tr of this.tracks) tr.arcs = splitOrbit(tr.path);
     }
@@ -675,11 +676,9 @@ export class Scene {
         this.moonEpoch ?? epoch,
         this.labels,
       );
-    for (const track of this.tracks) {
-      const { id, depth, radius } = track,
-        body = objects.get(id);
-      const highlight = this.highlightId === id;
-      if (this.orbits) {
+    if (this.orbits) {
+      for (const track of this.tracks) {
+        const highlight = this.highlightId === track.id;
         ctx.lineWidth = highlight ? 1.8 : 0.95;
         ctx.strokeStyle = highlight
           ? "#ffcf88"
@@ -693,9 +692,14 @@ export class Scene {
         }
         ctx.stroke();
       }
+    }
+    const innerRadius = r / Math.sqrt(1 + figure(this.body.id).q);
+    for (const track of this.paintOrder) {
+      const { id, depth, radius } = track,
+        body = objects.get(id);
       if (depth >= 0 !== front) continue;
       const dist = Math.hypot(track.x - x, track.y - y);
-      const behind = !front && dist + radius < r;
+      const behind = !front && dist + radius * (figure(id).outer || 1) < innerRadius;
       if (this.flyIn?.reverse && this.flyIn.moon.id === id) continue;
       if (!behind) {
         const pose = track.pose;
@@ -733,7 +737,7 @@ export class Scene {
       }
       if (this.inLibrary || amp < 0.7) continue;
       if (!behind && this.inBounds(track, radius))
-        this.hit(body, track.x, track.y, radius, false, front ? 5 : 2);
+        this.hit(body, track.x, track.y, radius, false, front ? 5 : 2, depth, track.pose);
     }
     ctx.restore();
     if (front && this.labels && amp > 0.7 && !this.inLibrary)
@@ -770,7 +774,9 @@ export class Scene {
         y = m.y;
       if (x + width > this.w - 9) x = m.x - m.radius - width - 6;
       if (x < 6) x = m.x + m.radius + 6;
-      const invisible = m.depth < 0 && Math.hypot(dx, dy) < g.r;
+      const invisible = m.depth < 0 && Number.isFinite(
+        intersections(this.body.id, this.lat, this.roll, dx / g.r, -dy / g.r).surface,
+      );
       if (invisible) {
         x = g.x + (dx < 0 ? -g.r - width - 5 : g.r + 5);
       }
@@ -991,7 +997,7 @@ export class Scene {
       );
     }
   }
-  hit(body, x, y, r, sky = false, order = 3) {
+  hit(body, x, y, r, sky = false, order = 3, depth = 0, pose = null) {
     const key = "hit-" + body.id;
     this.used.add(key);
     let el = this.tagNodes.get(key);
@@ -1029,7 +1035,7 @@ export class Scene {
       sky ? 9 : this.z > 0.6 ? 15 : body.satellite ? 21 : 19,
       r,
     );
-    this.centers.push({ id: body.id, x, y, r, area, sky, order });
+    this.centers.push({ id: body.id, x, y, r, area, sky, order, depth, pose });
     el.classList.toggle("star-hit", sky);
     el.style.zIndex = String(order);
     el.hidden = false;
@@ -1220,7 +1226,8 @@ export class Scene {
           drawMiniature(ctx, body, q.x, q.y, radius * (0.5 + t * 0.5), pose, t);
         }
         if (t > 0.75 && !this.inLibrary && this.inBounds(q)) {
-          if (!current || t > 0.965) this.hit(body, q.x, q.y, radius);
+          if (!current || t > 0.965)
+            this.hit(body, q.x, q.y, radius, false, 3, q.depth, pose);
           labels.push({ body, q, radius });
         }
       }
@@ -1273,7 +1280,7 @@ export class Scene {
         );
       }
       if (!this.inLibrary && modelState === "ready") {
-        this.hit(this.body, x, y, r);
+        this.hit(this.body, x, y, r, false, 3, 0, { lat: this.lat, roll: this.roll });
         if (this.labels && t < 0.42) {
           const tight = this.w <= 540;
           const right = tight
