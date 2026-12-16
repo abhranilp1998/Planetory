@@ -1,6 +1,6 @@
 # LOAD-02 · Titan and outer moon loading
 
-**P1, local mitigation verified.** The original [public loss of Titan](verification.md#black-holes-showers-and-outer-moons) still has no attributable network trace. In a separate read-only public check on 17 December 2026 IST, Chrome, WebKit and Firefox each loaded [Explorer](https://abhranilp1998.github.io/Planetory/#/local/titan) and [Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#titan). All six visits completed both WebP requests once with HTTP 200, rendered a selectable Titan and opened its haze explanation. This was a pre-publication baseline. The original cause remains open.
+**P1, local mitigation verified.** All six [post-deployment visits](titan-pages.csv) showed a working Titan. Fault injection ran locally. The original [public loss of Titan](verification.md#black-holes-showers-and-outer-moons) still has no attributable network trace. In a separate read-only public check on 17 December 2026 IST, Chrome, WebKit and Firefox each loaded [Explorer](https://abhranilp1998.github.io/Planetory/#/local/titan) and [Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#titan). All six visits completed both WebP requests once with HTTP 200, rendered a selectable Titan and opened its haze explanation. This was a pre-publication baseline. The original cause remains open.
 
 ## Reproducible faults
 

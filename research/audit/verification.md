@@ -1,5 +1,28 @@
 # Verification log · 16–17 December 2026
 
+## Orbit navigation and system models
+
+[Application commit a7e3b64](https://github.com/abhranilp1998/Planetory/commit/a7e3b64eb77dcdbe5406ee99c120ccadbe7deec4) passed [Publish Orbital Atlas](https://github.com/abhranilp1998/Planetory/actions/runs/49902501877). Pages deployment 8613126298 reported success at 20:55:23 UTC on 16 December 2026, 02:25:23 IST on 17 December. The dist tree is `e0dafa5910eba618a75e51ea50a524d330447615`. All 240 local Node tests and the site syntax checks passed. The generated object register contains 880 rows. None of the component markers added a catalog object.
+
+The [public site](https://abhranilp1998.github.io/Planetory/) served matching bytes for 248 top-level and revision requests. A separate full run of `node scripts/verify-pages.mjs` compared all 1,061 files, the root page and revision URLs. All 1,182 comparisons passed, totaling 54,054,942 decompressed bytes including duplicates. No cache-busting query was added. This is evidence for the responding edge at test time. A long-lived browser or other edge can have an older copy.
+
+### Public browser checks
+
+Run the linked tests in tests/rendering with PAGES=1. These runs use the Pages URL. The test harness allows atlas assets and blocks unrelated origins, including external telemetry. They provide no evidence that live observatories or external papers were reachable.
+
+| Check | Interaction and result |
+| --- | --- |
+| [Path focus and flight](../../tests/rendering/orbit-focus.mjs) | Chrome, WebKit and Firefox tracked Neptune in [Explorer](https://abhranilp1998.github.io/Planetory/#/system/sol) and Uranus in [Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#sol) at a fixed epoch. Both passed wheel zoom, manual enlargement and reversal, return, the correct info dialog and the Sun flight. |
+| [Titan](titan-pages.csv) | Six clean visits across both viewers and three browsers. Both files returned HTTP 200 once each per visit. The marker was opaque and the rendered haze passed the patch test. [Forced outages](loading-resilience.md) were local only. The historic incident has no request trace. |
+| [Exoplanets](exoplanets.md) | Chrome, WebKit and Firefox each opened 74 profiles, checked the displayed errors and source links, tested Compare for 18 modeled orbits and opened Kepler-32 c in Explorer. [Kepler-186 f on Pages](evidence/kepler-186-f-public.png) shows the model and archive side by side. |
+| [Stellar companions](stellar.md) | Three engines exercised the 16 historical projections, common angular scale and excluded Arcturus. The tests checked both disks of Capella, Menkalinan and Castor at 320 and 1280 px, including Capella rotation and reset on desktop, with and without WebGL. WebKit's unavailable context was simulated. |
+| [Digital scale](lens-travel.csv) | In Chrome all eight higher-magnification targets passed the scale, route, visual difference and reset checks. Local runs also covered WebKit and Firefox. Values are mean absolute differences across an RGBA crop with reduced motion and a fixed test date. |
+| [Approach controls](../../tests/rendering/approach.mjs) | Seven Chrome, WebKit and Firefox configurations across 320–1366 CSS pixels verified that Earth still requires an explicit atmosphere choice. The Sun and Earth controls continued beyond their previous guide limits. Chrome also passed the [reading panel checks](../../tests/rendering/panels-scroll.mjs), including Contents, Quick Jump and Atmosphere. |
+| [Touch journeys](../../tests/rendering/orbit-touch.mjs) | In Chrome on emulated 360 × 740, 820 × 1180 and 1024 × 768 screens, the Earth pinch enlarged the disk by 3.66–3.67× in both views. Dismiss and reopen, Fly closer, Moon details and return all passed. |
+| [Kepler-32](../../tests/rendering/exoplanet-scroll.mjs) | At 390 × 844 in Chrome, d's label cleared Pole view. A 3.90× Explorer pinch and 3.94× Deep Sky pinch stayed on the projected orbit. Both viewers opened and dismissed the records, then sustained wheel input arrived at c. |
+
+The [local report](orbit-focus.md) explains the guide stops, numerical bounds, remaining softness and Firefox frame variation. Touch input came from the browser protocol. Physical phones, tablets and trackpads remain untested. GitHub Release v1.2.0 was still the latest release. This publication did not create a release or a tag.
+
 ## Scrolling and camera response
 
 The [scrolling review](scrolling.md) records the local timing method, browser matrix, eight issues and remaining limits. The [69 image comparisons](scroll-levels.csv) check the rendered view on zoom and return. Timing and event handling were tested separately with motion enabled.

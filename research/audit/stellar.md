@@ -93,7 +93,7 @@ Run `python3 scripts/hipparcos-review.py /tmp/atlas-hip.csv --download` to refre
 
 ## STEL-06 · Historical double-star directions
 
-**P1 · Implemented and checked locally.** The original solution flags explained the single disk but did not show where Hipparcos placed the second source. Recovered [the 17 rows](stellar-pairs.csv) from the [ESA Gaia Archive](https://gea.esac.esa.int/archive/) on 16 December 2026 UTC. The 1997 Hipparcos catalog gives a historical fit at J1991.25. The image is a rendering of these measurements, independent of the chart's rounded J2000 positions. No telescope image was copied.
+**P1 · Verified locally and [on Pages](verification.md#orbit-navigation-and-system-models).** The original solution flags explained the single disk but did not show where Hipparcos placed the second source. Recovered [the 17 rows](stellar-pairs.csv) from the [ESA Gaia Archive](https://gea.esac.esa.int/archive/) on 16 December 2026 UTC. The 1997 Hipparcos catalog gives a historical fit at J1991.25. The image is a rendering of these measurements, independent of the chart's rounded J2000 positions. No telescope image was copied.
 
 ```sql
 SELECT hip,ncomp,qual,m_hip,theta,rho,e_rho,dhp,e_dhp
@@ -129,7 +129,7 @@ Deep Sky shows 16 compact projections. Star info adds a calibrated map and a com
 
 ## STEL-07 · Relative stellar radii
 
-**P1 · Implemented and checked locally.** The Deep Sky renderer painted one object per chart entry even for systems with published component radii. The scene and its model previews now compare two disks in each of these systems. Only the relative diameters are calibrated from these fits.
+**P1 · Verified locally and [on Pages](verification.md#orbit-navigation-and-system-models).** The Deep Sky renderer painted one object per chart entry even for systems with published component radii. The scene and its model previews now compare two disks in each of these systems. Only the relative diameters are calibrated from these fits.
 
 | System | Radii in solar units | Interpretation |
 |---|---|---|
@@ -139,4 +139,4 @@ Deep Sky shows 16 compact projections. Star info adds a calibrated map and a com
 
 Both disks turn with the same camera in depth order. The initial Castor comparison follows the old AB direction for illustration. Spacing is compressed for inspection. The other viewing angles, surface patterns, tints and spins are illustrative. There is no orbital epoch, live eclipse prediction or inference of size from brightness. The ordinary chart, list portraits and Explorer use single representatives. No new catalog entries were created. WebGL reuses one drawing buffer and crops each viewport. Software rendering reuses at most two detail buffers to avoid continually reallocating for unequal radii.
 
-Run `node --test tests/{science,hipparcos,stellar*}.test.mjs` and, from tests/rendering, `node stellar-companions.mjs chrome webkit firefox`. The local checks verified 16 directions, separations, common scale, return to fitted scale and removal of the diagram on Arcturus at 320 × 640. They checked visible pixels on both sides of each disk, the clear gap and Capella's changing projection on drag and reset at 1280 × 800. All three browsers passed with WebGL and the software fallback. The WebKit fallback simulates unavailable contexts. The phone viewport uses emulated touch. Screenshots caught a global 18 px icon rule shrinking the diagram and a narrow layout placing text over the star. The diagram now sizes independently and the smaller portrait layout reserves space for the controls. Physical phones and the published site require separate verification.
+Run `node --test tests/{science,hipparcos,stellar*}.test.mjs` and, from tests/rendering, `node stellar-companions.mjs chrome webkit firefox`. The local checks verified 16 directions, separations, common scale, return to fitted scale and removal of the diagram on Arcturus at 320 × 640. They checked visible pixels on both sides of each disk, the clear gap and Capella's changing projection on drag and reset at 1280 × 800. All three browsers passed with WebGL and the software fallback. The WebKit fallback simulates unavailable contexts. The phone viewport uses emulated touch. Screenshots caught a global 18 px icon rule shrinking the diagram and a narrow layout placing text over the star. The diagram now sizes independently and the smaller portrait layout reserves space for the controls. Physical phones remain untested.

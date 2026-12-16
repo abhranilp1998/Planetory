@@ -1,0 +1,7 @@
+engine,view,preview_requests,preview_http,detail_requests,detail_http,amber_pixels_of_1024,marker_alpha
+chrome,Deep Sky,1,200,1,200,1024,255
+chrome,Explorer,1,200,1,200,1024,255
+firefox,Deep Sky,1,200,1,200,1024,255
+firefox,Explorer,1,200,1,200,1024,255
+webkit,Deep Sky,1,200,1,200,1024,255
+webkit,Explorer,1,200,1,200,1024,255
