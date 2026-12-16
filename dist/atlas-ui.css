@@ -105,6 +105,25 @@
   margin: 0 0 7px; font: 400 clamp(31px,4vw,46px)/1.1 Atlas Serif,Georgia,serif;
 }
 .atlas-chapter h2 i { color: var(--atlas-gold); vertical-align: .16em; margin-right: 9px; }
+.atlas-chapter summary { list-style: none; cursor: pointer; }
+.atlas-chapter summary::-webkit-details-marker { display: none; }
+.atlas-chapter h2 {
+  display: grid; align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  margin: 0; line-height: 1.14;
+}
+.atlas-chapter h2::after {
+  content: ""; width: 8px; height: 8px; margin: 0 8px;
+  border: solid var(--atlas-gold); border-width: 0 1px 1px 0;
+  transform: rotate(45deg); grid-column: 3; grid-row: 1;
+}
+.atlas-chapter [open] h2::after { transform: rotate(225deg); }
+.atlas-chapter small { grid-column: 2 / -1; color: var(--atlas-muted); font: 13px/1.5 Atlas Sans,system-ui,sans-serif; margin-top: 5px; }
+.atlas-chapter [open] small { display: none; }
+.atlas-chapter ul { padding-top: 10px; }
+.atlas-chapter summary:hover, .atlas-mast a:hover { color: var(--atlas-gold); }
+.atlas-quick .atlas-links a:focus-visible { background: #ffd49a12; color: var(--atlas-gold); }
+.atlas-dialog .atlas-links a { scroll-margin-top: 88px; }
 .atlas-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; padding-top: 20px; }
 .atlas-cover { position: relative; display: grid; align-items: end; min-height: 322px; isolation: isolate; border: 1px solid var(--atlas-line); border-radius: 11px; overflow: hidden; }
 .atlas-cover img, .atlas-cover::after { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
@@ -122,6 +141,10 @@
 }
 @media (max-width: 580px) {
   .atlas-shelf { grid-template-columns: minmax(0,1fr); }
+  .atlas-chapter { padding: 16px 0; }
+  .atlas-chapter h2 { font-size: clamp(27px, 8vw, 34px); }
+  .atlas-search-field select { width: 100%; }
+  .atlas-links small { max-width: 105px; }
   .atlas-cover { min-height: 280px; }
   .atlas-drawer { height: auto; max-height: 86dvh; inset: auto 0 0; border-radius: 16px 16px 0 0; animation-name: atlas-in; }
   .atlas-mast { flex-wrap: wrap; padding-block: 6px; gap: 4px 12px; }

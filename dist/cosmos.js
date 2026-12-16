@@ -1,3 +1,4 @@
+import { solarLayerNames } from "./solar-layers.js";
 import { setAirGuide } from "./air-guide.js";
 import { paintScale, scaleFor } from "./object-scale.js";
 import {
@@ -466,12 +467,13 @@ function autoOrbit(enabled) {
     "</span>";
 }
 scene.stopAuto = () => autoOrbit(false);
+let openAirGuide;
 function paintRoute(n) {
   scene.sequence.configure(n);
   const previous = current;
   current = n;
   paintScale($("#sky-scale"), scaleFor(n), n.id);
-  setAirGuide($("#sky-atmosphere"), n);
+  openAirGuide = setAirGuide($("#sky-atmosphere"), n);
   info.syncScene(previous?.id);
   if (previous?.starType && n.body && previous.parent === n.parent)
     origins.set(n.id, previous.id);
@@ -677,6 +679,11 @@ function route() {
   if (id !== n.id) history.replaceState(null, "", "#" + n.id);
   paintRoute(n);
   const params = new URLSearchParams(query);
+  if (n.id === "sun") {
+    const layer = params.get("layer");
+    if (params.has("wind")) showPanel("telemetry");
+    else if (solarLayerNames.some((_, i) => String(i) === layer)) openAirGuide?.(Number(layer));
+  }
   if (n.id === "sol" && params.has("belt"))
     scene.encounters.browse(belt.find(({ number }) => String(number) === params.get("belt")));
 }
@@ -1402,6 +1409,6 @@ const telemetry = new SolarTelemetry(() => {
 });
 window.addEventListener("hashchange", route);
 window.addEventListener("atlas:repeat-destination", () => {
-  if (location.hash.startsWith("#sol?belt=")) route();
+  if (location.hash.startsWith("#sol?belt=") || location.hash.startsWith("#sun?")) route();
 });
 route();

@@ -3,6 +3,8 @@ import { PLANETS, METEOR_SHOWERS } from "./astronomy.js";
 import belt from "./belt-data.js";
 import { beltLink, chapters, deepSky, explorer, collectionsPage, contentsPage } from "./atlas-destinations.js";
 
+import { flight } from "./atmosphere-data.js?v=39";
+import { solarLayerNames } from "./solar-layers.js";
 import { kolkata } from "./kolkata.js";
 
 const sections = [
@@ -20,7 +22,32 @@ const categories = new Map(
   ].flatMap(([kind, ids]) => ids.map((id) => [id, kind])),
 );
 const localIds = new Set(PLANETS.map(({ id }) => id));
+function catalogAliases(o) {
+  const names = [o.id, o.aliases];
+  for (const [key, value] of o.facts) {
+    if (/catalog|designation/i.test(key)) names.push(value);
+    if (key === "Hipparcos ID") {
+      const number = value.replace(/^HIP\s*/i, "");
+      names.push(value, "Hipparcos " + number, number);
+    }
+  }
+  if (o.system) names.push(o.name + " system", o.name + " star system");
+  if (o.starType) names.push(o.name + " star");
+  if (o.id === "sgr-a") names.push("Sgr A*");
+  if (o.id === "m87-star") names.push("M87 black hole");
+  if (o.id === "m87") names.push("M87 galaxy");
+  return names;
+}
 const targets = [
+  ...flight.slice(0, -1).map(({ id, name }) => ({
+    label: name, href: "./atmosphere.html#" + id, group: "Earth flight",
+    keywords: ["Earth " + name],
+  })),
+  ...solarLayerNames.map((label, index) => ({
+    label, href: deepSky("sun?layer=" + index), group: "Solar atmosphere",
+    keywords: ["solar " + label],
+  })),
+  { label: "Solar wind", href: deepSky("sun?wind"), group: "NOAA observations" },
   ...kolkata.map(({model,name}) => ({
     label: name, group: "Kolkata · Earth surface",
     href: "./atmosphere.html" + (model ? "?kolkata=" + model : "") + "#surface",
@@ -30,7 +57,7 @@ const targets = [
     href: localIds.has(o.id) && o.id !== "earth" ? explorer("planet/" + o.id) : deepSky(o.id),
     group: o.kind,
     filter: categories.get(o.id),
-    keywords: [o.id, o.aliases, ...o.facts.filter(([key]) => /catalog|designation/i.test(key)).map(([, value]) => value)],
+    keywords: catalogAliases(o),
   })),
   ...METEOR_SHOWERS.map((o) => ({
     label: o.name, href: explorer("shower/" + o.id), group: "Meteor shower", filter: "Meteor showers",
@@ -41,7 +68,7 @@ const targets = [
     keywords: [String(number), name],
   })),
 ];
-const clean = (value) => (value ?? "").normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+const clean = (value) => (value ?? "").normalize("NFD").toLowerCase().replace(/[^a-z0-9*]/g, "");
 const compare = new Intl.Collator("en", { numeric: true });
 const record = (target) => ({
   ...target,

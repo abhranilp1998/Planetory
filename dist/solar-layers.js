@@ -23,7 +23,9 @@ const layers = [
   ],
 ];
 
-export function solarLayers(container) {
+export const solarLayerNames = layers.map(([name]) => name);
+
+export function solarLayers(container, initial = 0) {
   const nav = document.createElement("div");
   nav.setAttribute("role", "group");
   nav.setAttribute("aria-label", "Solar atmosphere from the disk outward");
@@ -74,5 +76,5 @@ export function solarLayers(container) {
     citation,
     document.createTextNode("  ·  "),
   );
-  controls[0].click();
+  (controls[initial] || controls[0]).click();
 }

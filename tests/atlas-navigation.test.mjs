@@ -74,3 +74,25 @@ test("physical scales distinguish an object's diameter from orbit and observed r
   assert.ok(ring.km > 1e10);
   assert.equal(scaleReading(.00018).bananas, "≈ 1 banana end to end");
 });
+
+test("Quick jump distinguishes host systems, Hipparcos identifiers and the M87 pair", () => {
+  let stars = 0;
+  for (const o of objects.values()) {
+    const hip = o.facts.find(([k]) => k === "Hipparcos ID")?.[1];
+    if (hip) {
+      stars++;
+      for (const name of [hip, hip.replace("HIP", "Hipparcos"), hip.split(" ")[1]])
+        assert.equal(searchAtlas(name)[0]?.href, "./cosmos.html#" + o.id, name);
+    }
+    if (o.system && o.id !== "sol") {
+      assert.equal(searchAtlas(o.name + " system")[0]?.href, "./cosmos.html#" + o.id);
+      assert.equal(searchAtlas(o.name + " star")[0]?.href, "./cosmos.html#" + o.id + "-star");
+    }
+  }
+  assert.equal(stars, 101);
+  for (const [name, id] of [["M87","m87"], ["M87*","m87-star"], ["Sgr A*","sgr-a"],
+    ["solar wind","sun?wind"], ["photosphere","sun?layer=0"], ["corona","sun?layer=3"]])
+    assert.equal(searchAtlas(name)[0]?.href, "./cosmos.html#" + id, name);
+  for (const { name, id } of flight.slice(0, -1))
+    assert.equal(searchAtlas(name)[0]?.href, earthDescent + "#" + id, name);
+});

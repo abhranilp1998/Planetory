@@ -33,6 +33,7 @@ import {
   collections,
   scaleStops,
 } from "../dist/atlas-destinations.js";
+import { solarLayerNames } from "../dist/solar-layers.js";
 import { searchAtlas } from "../dist/atlas-search.js";
 
 const site = new URL("../dist/", import.meta.url);
@@ -415,6 +416,7 @@ export async function buildAudit() {
   direct.add("./");
   direct.add("./assets/textures/credits.html");
   direct.add(earthDescent + "?from=globe#exosphere");
+  for (const query of [...solarLayerNames, "Solar wind"]) direct.add(searchAtlas(query)[0].href);
   direct.add("./contents.html");
   direct.add("./contents.html#collections");
   assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);

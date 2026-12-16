@@ -46,15 +46,19 @@ function rows(entries, group = "atlas-links") {
 
 let overlay;
 let searchModule;
-function requestSearch() {
-  return searchModule ??= import("./atlas-search.js").catch((error) => {
+function requestSearch(retry = false) {
+  if (searchModule) return searchModule;
+  // A rejected module URL remains in the document's module map.
+  const url = new URL(import.meta.resolve?.("./atlas-search.js") ?? "./atlas-search.js", import.meta.url);
+  if (retry) url.searchParams.set("retry", Date.now());
+  return searchModule = import(url.href).catch((error) => {
     searchModule = undefined;
     throw error;
   });
 }
 function showLookup(mode, trigger) {
-  if (overlay?.open) {
-    overlay.close();
+  if (overlay) {
+    if (overlay.open) overlay.close();
     overlay.remove();
   }
   const dialog = element("dialog", mode === "contents" ? "atlas-dialog atlas-drawer" : "atlas-dialog atlas-quick");
@@ -125,43 +129,58 @@ function buildSearch(body) {
   const status = element("p", "atlas-result-state");
   status.setAttribute("aria-live", "polite");
   const area = element("div");
-  const next = button("Show more", () => render(limit + 36));
+  const next = button("Show more", () => {
+    const firstNew = limit;
+    render(limit + 36);
+    area.querySelectorAll("a")[firstNew]?.focus();
+  });
   next.hidden = true;
   body.append(field, status, area, next);
   area.append(rows(chapters.flatMap(({ entries }) => entries)));
   let search, limit = 36;
   function render(count = 36) {
-    if (!search) return;
+    if (!search) {
+      area.hidden = !!input.value.trim();
+      return;
+    }
+    area.hidden = false;
     limit = count;
     const matches = search(input.value, filter.value);
     const browsing = !input.value.trim() && filter.value === "All";
     status.textContent = browsing ? "Browse a section" : matches.length + (matches.length === 1 ? " match" : " matches");
-    area.replaceChildren(matches.length ? rows(matches.slice(0, count)) : element("p", "", "Try another name or choose All categories."));
+    area.replaceChildren(matches.length ? rows(matches.slice(0, count)) : element("p", "", filter.value === "All" ? "Try a shorter name or a catalog ID such as HIP 32349." : "Try another name or choose All categories."));
     next.hidden = matches.length <= count;
-    if (next.hidden && document.activeElement === next) [...area.querySelectorAll("a")].at(-1)?.focus();
+
   }
-  async function load() {
+  async function load(again = false) {
     status.textContent = "Loading catalog…";
     try {
-      const module = await requestSearch();
+      const module = await requestSearch(again);
       search = module.searchAtlas;
       for (const category of module.filters.slice(1)) filter.append(new Option(category));
       render();
     } catch {
-      status.textContent = "Catalog unavailable. Section links are available below.";
-      const retry = button("Retry catalog", () => { retry.remove(); load(); });
+      status.textContent = "Catalog unavailable. Retry or clear the search to browse sections.";
+      const retry = button("Retry catalog", () => { retry.remove(); load(true); });
       status.after(retry);
     }
   }
   input.oninput = filter.onchange = () => render();
   input.onkeydown = (event) => {
+    // Search inputs otherwise consume Escape to clear the field on some engines.
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.closest("dialog").close();
+      return;
+    }
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
-      area.querySelector("a")?.click();
+      if (!area.hidden) area.querySelector("a")?.click();
     }
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      area.querySelector("a")?.focus();
+      if (!area.hidden) area.querySelector("a")?.focus();
     }
   };
   load();
@@ -219,11 +238,18 @@ if (directory) {
         shelf.append(card);
       }
     } else {
-      for (const { title, icon, entries } of chapters) {
+      const compact = matchMedia("(max-width: 580px)").matches;
+      for (const { title, icon, entries, preview } of chapters) {
         const chapter = element("section", "atlas-chapter");
         const h2 = element("h2", "", title);
         h2.prepend(glyph(icon));
-        chapter.append(h2, rows(entries));
+        const fold = element("details");
+        fold.open = !compact;
+        const summary = element("summary");
+        h2.append(element("small", "", preview));
+        summary.append(h2);
+        fold.append(summary, rows(entries));
+        chapter.append(fold);
         shelf.append(chapter);
       }
     }

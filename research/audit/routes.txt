@@ -1080,6 +1080,11 @@
 ./cosmos.html#stephans-quintet
 ./cosmos.html#suhail
 ./cosmos.html#sun
+./cosmos.html#sun?layer=0
+./cosmos.html#sun?layer=1
+./cosmos.html#sun?layer=2
+./cosmos.html#sun?layer=3
+./cosmos.html#sun?wind
 ./cosmos.html#supernovae
 ./cosmos.html#tarantula
 ./cosmos.html#tiaki

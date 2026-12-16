@@ -36,7 +36,11 @@ async function capture(page, selector, id) {
 }
 async function contents(page) {
   await page.goto(url + "/contents.html");
-  await page.waitForSelector("#atlas-shelf a");
+  await page.waitForSelector(".atlas-chapter summary");
+  for (const fold of await page.locator(".atlas-chapter details").all()) {
+    if (!(await fold.evaluate((d) => d.open))) await fold.locator("summary").click();
+    await fold.locator("a").first().waitFor();
+  }
   await page.locator("#atlas-scale summary").click();
   await page.locator('a[href="#collections"]').click();
   await page.waitForSelector(".atlas-gallery");

@@ -20,7 +20,7 @@ export function setAirGuide(control, subject) {
     return;
   }
   control.setAttribute("aria-haspopup", "dialog");
-  control.onclick = () => {
+  const open = (layer = 0) => {
     const dialog = node("dialog", "", "atlas-dialog air-guide");
     const head = node("header", "", "atlas-dialog-head");
     const name = node("h2", subject.name);
@@ -36,7 +36,7 @@ export function setAirGuide(control, subject) {
     source.target = "_blank";
     source.rel = "noopener noreferrer";
     body.append(node("small", title));
-    if (subject.id === "sun") solarLayers(body);
+    if (subject.id === "sun") solarLayers(body, layer);
     else body.append(node("h3", info.headline), node("p", info.detail), node("p", info.feature));
     body.append(source);
     dialog.append(head,body);
@@ -49,4 +49,6 @@ export function setAirGuide(control, subject) {
     window.addEventListener("hashchange", dismiss);
     dialog.showModal();
   };
+  control.onclick = () => open();
+  return open;
 }
