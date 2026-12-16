@@ -2,13 +2,17 @@
 
 Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101fffee40fce9be649cd015f7926a40e9). The clean checkout, remote main and successful [Pages workflow](https://github.com/abhranilp1998/Planetory/actions/runs/49634232572) agreed. All 116 top-level published HTML, CSS and JS responses matched local bytes. The last tagged release was v1.2.0. Releases and the automatic main → Pages publication of dist/ are independent.
 
-[Object register](register.csv) · [Inventory and legend](inventory.md) · [Science checks](science.md) · [Verification and screenshots](verification.md)
+[Object register](register.csv) · [Inventory and legend](inventory.md) · [Science checks](science.md) · [Verification and screenshots](verification.md) · [P3 proposals](roadmap.md)
 
 **Current status**. The application at b7a7b33 passed the public flight recovery and round trip tests. The largest remaining risks are visual repetition, unresolved source discrepancies, limited phone hardware coverage and incomplete per-object scientific review.
 
 ## Evaluation criteria
 
 Keep Earth first. Use the existing dark stage, restrained gold and legible typography. Keep models clear of controls, preserve context on reverse travel, keep descent optional, provide equivalent keyboard and touch paths and a usable fallback. Separate measured, inferred, illustrative and unavailable quantities. A source link is not verification of every value. Rotating a specimen does not make its surface observed. A passing route, pixel delta or unit assertion is not a visual sign-off.
+
+## Stage log
+
+Stages 1–2 established the inventory and severity register. Stage 3 addressed scientific labels, stale observations and failed uploads. Stages 4–6 covered close-up rendering, depth, navigation, privacy and credit links. Stage 7 covered loading, hit testing and cache revisions. Stages 8–9 included a return to implementation after a Firefox failure on Pages. See the [check matrix and deployment history](verification.md). Stage 10 records proposals only. The audit remains open for the unknowns in the inventory and the limitations below.
 
 ## Route and rendering inventory
 
