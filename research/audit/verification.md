@@ -4,6 +4,15 @@
 
 The [scrolling review](scrolling.md) records the local timing method, browser matrix, eight issues and remaining limits. The [69 image comparisons](scroll-levels.csv) check the rendered view on zoom and return. Timing and event handling were tested separately with motion enabled.
 
+### Deep Sky follow-up
+
+[6838cd2](https://github.com/abhranilp1998/Planetory/commit/6838cd2ae76a955084153f379391ba2f9b58cd2e) passed [Actions](https://github.com/abhranilp1998/Planetory/actions/runs/49896123948) and Pages deployment 8612374100. Remote main matched. All 242 code requests matched again. The published source tree under `dist/` was `2bbecf75020cef6c34b1ac3dd7197b595f514afd`. The separate GitHub Release remained v1.2.0.
+
+- All 223 unit tests passed. The additional high-refresh test counts calls to the scene renderer on a simulated clock. The local three-engine runs repeated the 69 zoom comparisons and exercised the Deep Sky interaction suite with and without WebGL.
+- The public Deep Sky interaction suite passed with normal and reduced motion. In the normal-motion Venus sample, WebKit showed nine changes over 163 ms, Chrome nine over 197 ms and Firefox five over 199 ms. Worst pointer drift was 0.12 CSS px. The observed number of frames varied under load.
+- A separate Firefox run with no other browser suites still showed five distinct Venus steps over 188 ms and 0.13 px maximum drift. With the same 360-event protocol per view described below, 360 Earth samples and 357 Venus samples changed projected width. Both returned to 1×. Median callback intervals were 16.68 ms for both. The 95th percentiles were 18.44 ms for Earth and 33.38 ms for Venus. Thirteen Venus intervals exceeded 34 ms, with a maximum of 35.38 ms. This warrants further Firefox GPU profiling. The trace alone cannot assign the delay to a shader, browser scheduling or presentation.
+- The public close-up suite passed seven configurations from 320 to 1366 CSS px across Chrome, Firefox and WebKit. It exercised 12× Earth, a two-finger gesture in emulated mobile Chrome, drag to change the landing point, optional atmospheric entry, 16× Sun, the solar layer controls and reset. The text-region brightness checks agreed with the local captures. The deliberate tile failure and retry ran locally only.
+
 ### First public scrolling build
 
 [c9cd25d](https://github.com/abhranilp1998/Planetory/commit/c9cd25d9ff4e535e3455e2399b63ad62a201c7b5) passed [Actions](https://github.com/abhranilp1998/Planetory/actions/runs/49893734958) and Pages deployment 8612072855. All 242 public code checks matched the checkout, including versioned URLs and the root document. The command was `node scripts/verify-pages.mjs --code`. The unchanged texture and mesh archive was outside this comparison.
