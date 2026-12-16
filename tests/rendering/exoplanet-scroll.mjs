@@ -44,12 +44,16 @@ async function outerOrbit(page) {
 }
 
 async function checkLabel(page) {
-  const pole = await page.locator("#angle").boundingBox();
   const label = await page.locator('.map-tag[data-planet="kepler-32-d"]').boundingBox();
-  assert.ok(pole && label, "Missing Pole view or outer planet label");
-  const dx = Math.min(pole.x + pole.width, label.x + label.width) - Math.max(pole.x, label.x);
-  const dy = Math.min(pole.y + pole.height, label.y + label.height) - Math.max(pole.y, label.y);
-  assert.ok(dx <= 0 || dy <= 0, "Pole view overlaps Kepler-32 d by " + dx + " × " + dy);
+  assert.ok(label, "Missing outer planet label");
+  for (const selector of ["#angle", "#camera-value", ".view-tools"]) {
+    const box = await page.locator(selector).boundingBox();
+    if (!box && selector === "#camera-value") continue;
+    assert.ok(box, "Missing " + selector);
+    const dx = Math.min(box.x + box.width, label.x + label.width) - Math.max(box.x, label.x);
+    const dy = Math.min(box.y + box.height, label.y + label.height) - Math.max(box.y, label.y);
+    assert.ok(dx <= 0 || dy <= 0, selector + " overlaps Kepler-32 d by " + dx + " × " + dy);
+  }
 }
 
 async function exercise(browser, deep) {
@@ -160,10 +164,39 @@ async function exercise(browser, deep) {
     await page.close();
   }
 }
-const browser = await launch("chrome");
-try {
-  for (const deep of [false, true]) await exercise(browser, deep);
-} finally {
-  await browser.close();
-  close();
+// The readout sits outside the toolbar. Check its real bounds on engines
+// without Chrome's touch protocol, too.
+async function wheelLayout(browser, engine) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true,
+  });
+  const errors = await configure(page, engine, false, url);
+  try {
+    await page.clock.setFixedTime(new Date("2026-12-16T12:00:00Z"));
+    await page.goto(url + "/#/system/kepler-32", { timeout: live ? 60000 : 16000 });
+    const target = page.locator('.hit[data-id="kepler-32-c"]');
+    await target.waitFor();
+    await page.waitForTimeout(1800);
+    await checkLabel(page);
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -60);
+    await page.locator("#camera-value").waitFor();
+    await page.waitForTimeout(610);
+    await page.screenshot({path: resolve(out,engine+"-kepler-label.png"),scale:"css"});
+    await checkLabel(page);
+    assert.deepEqual(errors, []);
+    console.log(engine, await page.locator("#camera-value").innerText(), "control clearance passed");
+  } finally { await page.close(); }
 }
+try {
+  const engines = process.argv.slice(2);
+  for (const engine of engines.length ? engines : ["chrome","webkit","firefox"]) {
+    const browser = await launch(engine);
+    try {
+      if (engine === "chrome") {
+        for (const deep of [false,true]) await exercise(browser, deep);
+      } else await wheelLayout(browser,engine);
+    } finally { await browser.close(); }
+  }
+} finally { close(); }

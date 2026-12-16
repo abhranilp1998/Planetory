@@ -614,6 +614,10 @@
 
 /* Preserve the entire outermost orbit, including Neptune's touch target. */
 @media (max-width: 540px) {
+  .map-mode #angle {
+    padding-inline: 7px;
+    gap: 4px;
+  }
   .map-mode .view-tools {
     grid-auto-flow: column;
     top: 5px;

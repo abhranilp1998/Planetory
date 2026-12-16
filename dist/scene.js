@@ -835,24 +835,25 @@ export class Scene {
     return q.x > -r && q.y > -r && q.x < this.w + r && q.y < this.h + r;
   }
   measureTools() {
-    if (!this.toolBounds) {
-      const toolbar = this.el
-        .querySelector(".view-tools")
-        .getBoundingClientRect();
+    // The monospaced readout is positioned outside the rail. Only measure
+    // when it appears, disappears or changes width, never per wheel frame.
+    const digits = this.zoomLabel.hidden ? 0 : this.zoomLabel.textContent.length;
+    if (!this.toolBounds || this.readoutLength !== digits) {
+      this.readoutLength = digits;
       const scene = this.el.getBoundingClientRect();
-      const angle = this.el.querySelector("#angle")?.getBoundingClientRect();
-      this.angleBounds = angle?.width && {
-        x: angle.x - scene.x - 5,
-        y: angle.y - scene.y - 5,
-        w: angle.width + 10,
-        h: angle.height + 10,
+      const bounds = (el) => {
+        const box = el?.getBoundingClientRect();
+        if (!box?.width) return;
+        return {
+          x: box.x - scene.x - 5, y: box.y - scene.y - 5,
+          w: box.width + 10, h: box.height + 10,
+        };
       };
-      this.toolBounds = {
-        x: toolbar.x - scene.x - 4,
-        y: toolbar.y - scene.y - 4,
-        w: toolbar.width + 8,
-        h: toolbar.height + 8,
-      };
+      this.toolBounds = bounds(this.el.querySelector(".view-tools"));
+      this.extraControls = [
+        bounds(this.el.querySelector("#angle")),
+        digits && bounds(this.zoomLabel),
+      ].filter(Boolean);
     }
     return this.toolBounds;
   }
@@ -900,9 +901,8 @@ export class Scene {
               : initialY - (i - Math.floor((bottom - initialY) / 21)) * 21;
         if (candidate < top) break;
         if (underRail(candidate)) continue;
-        const angle = this.angleBounds;
-        if (angle && x + width > angle.x && x < angle.x + angle.w &&
-            candidate + 12 > angle.y && candidate - 12 < angle.y + angle.h) continue;
+        if (this.extraControls.some(box => x + width > box.x && x < box.x + box.w &&
+            candidate + 12 > box.y && candidate - 12 < box.y + box.h)) continue;
         if (
           used.some(
             (q) =>
@@ -1050,8 +1050,7 @@ export class Scene {
       w: 2 * sunRadius,
       h: 2 * sunRadius,
     });
-    occupied.push(this.measureTools());
-    if (this.angleBounds) occupied.push(this.angleBounds);
+    occupied.push(this.measureTools(), ...this.extraControls);
     for (const { body, q, radius } of labels) {
       const width =
         Math.ceil(body.name.length * (this.w > 760 ? 8.5 : 7.3)) + 9;
