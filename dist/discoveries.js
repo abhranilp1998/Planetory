@@ -1,3 +1,4 @@
+import { hipparcos } from "./hipparcos-flags.js";
 import measurements from "./measured-systems.js";
 import starData from "./bright-stars.js";
 
@@ -176,6 +177,38 @@ const alphaCentauri = {
   },
 };
 
+// The archive solution describes a catalog entry. The literature determines
+// what the illustration can reasonably represent today.
+const componentNotes = {
+  69673: [
+    "Hipparcos suggested a companion to Arcturus. Later infrared interferometry found no evidence for the proposed star. The model shows the orange giant alone.",
+    "Lacour et al. · Arcturus in the infrared",
+    "https://www.aanda.org/articles/aa/pdf/2008/26/aa09611-08.pdf#page=8",
+  ],
+  36850: [
+    "Castor consists of three pairs of stars. This disk represents Castor Aa, the brightest member of the first pair.",
+    "Torres et al. · The Castor system",
+    "https://arxiv.org/abs/2210.16322",
+  ],
+  65378: [
+    "Mizar A and Mizar B each contain a close pair. This one disk stands in for all four stars.",
+    "Mamajek et al. · Mizar and Alcor",
+    "https://arxiv.org/pdf/0911.5028#page=3",
+  ],
+  14576: [
+    "Algol dims when one star eclipses another. A third star orbits the pair. This disk illustrates the hotter primary, Algol A.",
+    "Baron et al. · Imaging the Algol triple",
+    "https://arxiv.org/abs/1205.0754",
+  ],
+};
+const hipSolution = {
+  "2C": "Two-component fit",
+  "1C": "Linked catalog entry",
+  "1O": "Orbital fit",
+  "1G": "Acceleration fit",
+  "1X": "Stochastic fit",
+};
+
 // Interpolate the existing display palette in B−V. Fixed bins gave
 // Alpha Centauri A (0.71) and B (0.90) the same tint. These RGB stops
 // are illustrative and do not correct for reddening or blended spectra.
@@ -204,6 +237,10 @@ export const chartStars = starData.map(
     const id = name.toLowerCase().replaceAll(" ", "-");
     const profile = giantProfiles[hip];
     const pair = alphaCentauri[hip];
+    const note = componentNotes[hip];
+    const flag = hipparcos[hip];
+    const solution = flag && hipSolution[flag.slice(0, 2)];
+    const two = flag?.startsWith("2C");
     const spectrum = profile?.spectrum ?? catalogSpectrum;
     const color = chartTint(ci);
     const type = profile || /I[ab]|II/.test(spectrum) ? "giant" : "star";
@@ -211,7 +248,7 @@ export const chartStars = starData.map(
       id,
       name,
       kind: profile?.kind ?? spectrum + " star",
-      profileIntro: profile?.intro,
+      profileIntro: note?.[0] ?? profile?.intro,
       starType: type,
       color,
       ...pair,
@@ -245,10 +282,17 @@ export const chartStars = starData.map(
         ["Right ascension (J2000)", ra + " h"],
         ["Declination (J2000)", dec + "°"],
         ["Hipparcos ID", "HIP " + hip],
+        ...(solution ? [["Hipparcos fit (1997)", solution]] : []),
+        ...(two ? [["Model scope", "One illustrative disk"]] : []),
       ],
       source: "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + hip,
       sourceLabel: "SIMBAD · HIP " + hip,
       additionalSources: [
+        ...(note ? [note.slice(1)] : []),
+        ["ESA · Hipparcos " + hip,
+          "https://hipparcos-tools.cosmos.esa.int/cgi-bin/HIPcatalogueSearch.pl?hipId=" + hip],
+        ...(flag ? [["ESA · Hipparcos solution types and quality",
+          "https://hipparcos-tools.cosmos.esa.int/pstex/sect2_01.pdf#page=24"]] : []),
         ...(pair ? [
           ["Kervella et al. · VLTI radii", "https://arxiv.org/abs/1610.06185"],
           ["ESO · Alpha Centauri family", "https://www.eso.org/public/news/eso0307/"],
@@ -265,7 +309,10 @@ export const chartStars = starData.map(
         ],
       ],
       credit:
-        "Selected and rounded HYG v4.0 data by David Nash · CC BY-SA 4.0. Star colors approximate the catalog color index.",
+        "Selected and rounded HYG v4.0 data by David Nash · CC BY-SA 4.0. Star colors approximate the catalog color index." +
+        (two ? " The 1997 Hipparcos entry used two components (fit quality " + flag[2] +
+          "). This fit alone does not establish a bound pair or count every member." : "") +
+        (pair ? " The J2000 chart uses rounded HYG directions. The pair’s separation is schematic and the chart is unsuitable for astrometry." : ""),
     };
   },
 );

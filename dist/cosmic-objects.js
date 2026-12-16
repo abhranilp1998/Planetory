@@ -527,7 +527,7 @@ add({
     ["Exoplanets", String(worldIds.length - 8)],
   ],
   evidence:
-    "Exoplanets show catalogued sizes at different scales. Grids mark unresolved surfaces. Thermal models use the available phase measurements",
+    "Exoplanets show catalogued sizes at different scales. Illustrative patterns distinguish size ranges. Two thermal models use Webb phase measurements",
 });
 add({
   id: "black-holes",
@@ -557,7 +557,7 @@ for (const star of chartStars) {
   entry.facts = [
     ...entry.facts,
     ...star.facts.filter(
-      ([label]) => label.includes("J2000") || label === "Hipparcos ID",
+      ([label]) => label.includes("J2000") || label.startsWith("Hipparcos"),
     ),
   ];
   entry.additionalSources = [

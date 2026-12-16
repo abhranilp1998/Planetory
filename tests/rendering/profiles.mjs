@@ -17,6 +17,10 @@ try {
       page.setDefaultTimeout(15000);
       const errors = await configure(page, engine, false, url);
       for (const [id, overview, source] of [
+        ["mizar", /all four stars/, /Mamajek/],
+        ["castor", /Castor Aa/, /Torres/],
+        ["algol", /Algol A/, /Baron/],
+        ["arcturus", /no evidence/, /Lacour/],
         ["capella", /104 days/, /Torres/],
         ["dubhe", /Big Dipper/, /HR 4301/],
         ["almach", /Gamma¹/, /HR 603/],

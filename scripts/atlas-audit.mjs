@@ -15,6 +15,7 @@ import { spectra } from "../dist/belt-spectra.js";
 import { damitQuality } from "../dist/damit-quality.js";
 import { damitCatalog } from "../dist/damit-catalog.js";
 import { beltFits } from "../dist/belt-fits.js";
+import { hipparcos } from "../dist/hipparcos-flags.js";
 import { stellarStyle } from "../dist/stellar-disc.js";
 import { atmosphereOf, stellarEnvelope } from "../dist/atmospheres.js";
 import { measurements, papers } from "../dist/planet-studies.js";
@@ -186,7 +187,13 @@ function inspect(n) {
     entry.air = stellarEnvelope(n);
     entry.spin ||= "illustrative";
     entry.identity = "P1 shared stellar shader";
-    if (n.hip) entry.science = "HYG HIP " + n.hip + " / B−V tint";
+    const hip = Number(new Map(facts).get("Hipparcos ID")?.split(" ")[1]);
+    if (hip) {
+      entry.science = "HYG / ESA HIP " + hip + " V, B−V and archive spectrum";
+      if (hipparcos[hip]) entry.science += " / " + hipparcos[hip];
+      if (hipparcos[hip]?.startsWith("2C"))
+        entry.identity = "P1 STEL-05 two-component fit / one disk";
+    }
     if (n.gravityDarkening) {
       const { pole, equator } = n.gravityDarkening;
       entry.lighting = pole + " / " + equator + " K fit";

@@ -1,3 +1,4 @@
+import { exoplanetView } from "./materials.js";
 import { bindPreview } from "./model-preview.js";
 import { figure } from "./orientation.js";
 import { makeTransit } from "./transit.js";
@@ -256,7 +257,7 @@ export class ObjectInfo {
         node(
           "span",
           "oi-type",
-          n.body?.letter ? "Exoplanet · Artist’s view" : n.kind,
+          n.body?.letter ? "Exoplanet · " + exoplanetView(n.body).label : n.kind,
         ),
         title,
       );

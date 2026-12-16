@@ -100,3 +100,19 @@ The [P1 preflight snapshot](p1-preflight.csv) records a local integration candid
 The galaxy checkout passed 206 offline tests. [All 15 model orientations and the galaxy controls](galaxies.md) were checked in three browsers. Each engine also completed the universe, Earth, Moon and atmospheric round trip.
 
 [f297321](https://github.com/abhranilp1998/Planetory/commit/f297321019ac2f86620bd9f1f100e4ff306ce436) passed [Actions and Pages](https://github.com/abhranilp1998/Planetory/actions/runs/49877937940). All 235 root and code requests matched. The actual Pages site passed the three-engine galaxy renderer and interaction checks, including 45 pointer drags, resets and Sources tabs across the 15 destinations.
+
+[68332b7](https://github.com/abhranilp1998/Planetory/commit/68332b7b027799ffe064b9af5dcb50fc110ddd6d) passed 207 Node tests and [Actions and Pages](https://github.com/abhranilp1998/Planetory/actions/runs/49878754654). All 235 code requests matched. The [public stellar snapshot](p1-stars-live.csv) records 123 objects at two poses on Chrome, Firefox, WebKit and SwiftShader in WebGL and fallback configurations. The checks drew the published modules in an offscreen test canvas on the public Deep Sky page. The Alpha Centauri UI checks additionally sampled the displayed scene and exercised companion selection, reset and rotation. [Renderer measurements and performance tradeoffs](stellar.md) include an intermediate regression and its correction.
+
+The subsequent [Hipparcos review](stellar.md) passed 209 offline tests and syntax checks for every top-level JavaScript file. Three engines opened all 101 star dialogs at 320 × 640, checked ESA links and reviewed the 17 model-scope notices. They opened the 74 planet profiles at 360 × 740 with the revised illustration and thermal headings. The four individual multiple-system profiles were checked again after a wording change to Mizar. All phone and tablet sizes in this review were simulated. The connected Android handset was asleep and no physical phone session was run.
+
+To verify the publication, use the [main Pages workflow](https://github.com/abhranilp1998/Planetory/actions/workflows/pages.yml) for the targeted commit and run the following on its checkout. Publication and a GitHub Release are separate actions.
+
+```sh
+node scripts/verify-pages.mjs
+cd tests/rendering
+export PAGES=1
+node hipparcos.mjs chrome firefox webkit
+node planet-studies.mjs chrome firefox webkit
+node profiles.mjs chrome firefox webkit
+node journey.mjs chrome firefox webkit
+```
