@@ -28,6 +28,7 @@ try {
         viewport: { width: 1024, height: 760 },
         reducedMotion: "reduce",
       });
+      if (process.env.PAGES === "1") page.setDefaultNavigationTimeout(60000);
       const errors = await configure(page, engine, software, url);
       const label = engine + (software ? "-software" : "");
       const shot = async (id) => PNG.sync.read(

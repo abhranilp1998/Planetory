@@ -104,6 +104,7 @@ try {
       try {
         const page = await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:"reduce"});
         page.setDefaultTimeout(12000);
+        if (process.env.PAGES === "1") page.setDefaultNavigationTimeout(60000);
         const errors = await configure(page, engine, cpu, url);
         await page.goto(url + "/cosmos.html#" + selected[0]);
         console.log(engine, cpu, width, height, await probe(page));

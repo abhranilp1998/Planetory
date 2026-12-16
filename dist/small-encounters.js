@@ -249,18 +249,6 @@ export function createEncounters(onLocate) {
 
 const NASA = "https://science.nasa.gov/";
 const METEORS = NASA + "solar-system/meteors-meteorites/";
-const parents = {
-  QUA: ["2003 EH1", "quadrantids"],
-  LYR: ["C/1861 G1 Thatcher", "lyrids"],
-  ETA: ["1P/Halley", "facts"],
-  SDA: ["96P/Machholz (suspected)", "delta-aquariids"],
-  PER: ["109P/Swift–Tuttle", "facts"],
-  ORI: ["1P/Halley", "facts"],
-  LEO: ["55P/Tempel–Tuttle", "facts"],
-  GEM: ["3200 Phaethon", "geminids"],
-  URS: ["8P/Tuttle", null],
-};
-
 function el(type, cls, text) {
   const node = document.createElement(type);
   if (cls) node.className = "enc-" + cls;
@@ -584,7 +572,6 @@ function meteorDetails(event) {
     ["Atlas time", stamp(epoch)],
     ["Trail animation", (life / 1000).toFixed(2) + " s"],
   ];
-  const parent = parents[shower?.code];
   const scale = el("details", null);
   scale.className = "object-scale";
   paintScale(scale, { label: "Illustrative meteoroid diameter", km: 0.00001 });
@@ -596,20 +583,21 @@ function meteorDetails(event) {
       "p",
       null,
       shower
-        ? "Trace the streaks back across the sky and they appear to meet in " +
+        ? "Parallel paths appear to meet near " +
             shower.radiant +
-            ". Earth is passing through a stream of debris."
+            ". The radiant marks the direction the stream appears to come from."
         : "A meteoroid produces a bright streak as it enters the atmosphere. A fragment that reaches the ground is called a meteorite.",
     ),
   );
   if (shower) {
     data.push(
-      ["Shower speed", shower.speedKmS + " km/s"],
-      ["Radiant at peak", shower.radiant],
+      ["Entry speed", shower.speedKmS + " km/s"],
+      ["Near peak radiant", shower.radiant],
       ["Right ascension", shower.ra + "°"],
       ["Declination", (shower.dec >= 0 ? "+" : "") + shower.dec + "°"],
+      ["Associated body", shower.parentBody],
+      ["Ideal peak rate", shower.zhr + " per hour"],
     );
-    if (parent) data.push(["Associated body", parent[0]]);
   }
   content.append(
     facts(data),
@@ -618,13 +606,13 @@ function meteorDetails(event) {
       "foot",
       "The atlas simulates each meteor. Trail lengths, timings and numbers belong to this animation. " +
         (shower
-          ? "The shower data describe typical conditions near the peak."
+          ? "The AMS 2026 peak rate assumes a dark sky with the radiant overhead. The finder uses peak coordinates and omits daily drift. It does not predict your local sky."
           : "This sporadic meteor has no assigned parent."),
     ),
   );
   if (shower)
     content.append(link("American Meteor Society · Showers", SOURCES.showers));
-  if (parent && !parent[1])
+  if (shower && !shower.nasaPage)
     content.append(
       link(
         "AMS · Meteor shower calendar",
@@ -634,9 +622,8 @@ function meteorDetails(event) {
   else
     content.append(
       link(
-        "NASA · " +
-          (parent?.[1] && parent[1] !== "facts" ? shower.name : "Meteors"),
-        METEORS + (parent?.[1] || "facts") + "/",
+        "NASA · " + (shower ? shower.name : "Meteors"),
+        METEORS + (shower?.nasaPage || "facts") + "/",
       ),
     );
   return content;

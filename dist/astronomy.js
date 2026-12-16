@@ -281,6 +281,21 @@ export function orbitPath(id, segments = 120, date = Date.now()) {
   );
 }
 
+// Codes identify the traditional finder pattern. A radiant can be just
+// outside the corresponding formal IAU boundary. The final field links
+// the parent-body association on NASA Science (AMS calendar for Ursids).
+const showerOrigins = {
+  QUA: ["Boo", "2003 EH1", "quadrantids"],
+  LYR: ["Lyr", "C/1861 G1 Thatcher", "lyrids"],
+  ETA: ["Aqr", "1P/Halley", "eta-aquarids"],
+  SDA: ["Aqr", "96P/Machholz (suspected)", "delta-aquariids"],
+  PER: ["Per", "109P/Swift–Tuttle", "perseids"],
+  ORI: ["Ori", "1P/Halley", "orionids"],
+  LEO: ["Leo", "55P/Tempel–Tuttle", "leonids"],
+  GEM: ["Gem", "3200 Phaethon", "geminids"],
+  URS: ["UMi", "8P/Tuttle", null],
+};
+
 function shower(
   name,
   code,
@@ -294,7 +309,9 @@ function shower(
   speedKmS,
   zhr,
 ) {
+  const [pattern, parentBody, nasaPage] = showerOrigins[code];
   return {
+    pattern, parentBody, nasaPage,
     name,
     code,
     id: code.toLowerCase(),

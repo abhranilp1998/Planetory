@@ -358,6 +358,7 @@ function renderUI(v) {
   $("#main").classList.toggle("library-mode", library);
   $("#profile-extra").hidden = kind !== "profile";
   $("#angle").hidden = !["local", "profile", "map"].includes(kind);
+  $("#orbits").hidden = kind === "shower";
   $("#trails").hidden =
     library || body.id !== "earth" || kind === "map" || kind === "shower";
   showAngle(0);
@@ -400,7 +401,7 @@ function renderUI(v) {
       : kind === "profile"
         ? "Planet profile"
         : kind === "shower"
-          ? "Meteor observation"
+          ? "Meteor simulation"
           : "Local region";
   $("#map-link span").textContent =
     kind === "map"
@@ -438,9 +439,9 @@ function renderUI(v) {
     setHero({
       name: s.name,
       kicker: "Meteor shower",
-      sub: "Radiant in " + s.radiant,
+      sub: "Radiant near " + s.radiant,
       copy:
-        "Follow simulated trails from a common radiant. The typical activity window runs " +
+        "Trace the simulated streaks back to their radiant. Typical activity runs " +
         moonDay(s.start) +
         " – " +
         moonDay(s.end) +
@@ -642,11 +643,11 @@ function showLibrary(kind) {
         next(a) - next(b),
     );
     el.innerHTML =
-      '<div class="calendar-head"><div class="eyebrow"><span class="accent-line"></span> Earth observations</div><a class="calendar-return" href="#' +
+      '<div class="calendar-head"><div class="eyebrow"><span class="accent-line"></span> Annual sky calendar</div><a class="calendar-return" href="#' +
       explorerPath +
       '">' +
       icon("radar") +
-      ' Return to explorer</a></div><h1>Phenomena</h1><p class="intro">Explore the annual meteor showers. Select a radiant to watch an animated reconstruction.</p><div class="library-grid">' +
+      ' Return to explorer</a></div><h1>Phenomena</h1><p class="intro">Choose a shower to explore its radiant and simulated trails. Dates follow the 2026 AMS calendar and vary by year.</p><div class="library-grid">' +
       list
         .map(
           (s) =>
@@ -655,7 +656,7 @@ function showLibrary(kind) {
             '"><span class="data-label">' +
             (active.has(s.id)
               ? '<span class="active-shower"><b></b> In season</span>'
-              : "Peak " + dateLabel(s.month, s.day)) +
+              : "Typical peak " + dateLabel(s.month, s.day)) +
             "</span><h2>" +
             s.name +
             "</h2><p>" +
@@ -805,7 +806,8 @@ window.addEventListener("keydown", (e) => {
   )
     return;
   if (scene.inLibrary) return;
-  if (e.key.toLowerCase() === "i" && view.kind !== "shower") {
+  if (e.key.toLowerCase() === "i") {
+    if (view.kind === "shower") return openTrails();
     info.open(view.kind === "map" ? view.system.id : view.body.id);
     return;
   }
@@ -841,22 +843,21 @@ function clock() {
   const d = new Date(simulation.now()),
     iso = d.toISOString();
   info.syncTime(d.getTime(), simulation.live);
-  const replay =
-    view.kind === "shower" &&
-    !activeShowers(d).some((s) => s.id === view.shower.id);
+  const shower = view.kind === "shower";
+  // The clock can follow UTC while every streak is generated locally.
+  // Even outside a shower's usual window there is no recorded event to replay.
   const badge = $("#time-badge");
-  badge.lastElementChild.textContent = replay
-    ? "REPLAY"
-    : simulation.live
-      ? "LIVE"
-      : simulation.rate === 0
-        ? "PAUSED"
-        : "SIM";
-  badge.classList.toggle("time-shifted", replay || !simulation.live);
-  if (view.kind === "shower") {
-    const seasonLabel = replay
-      ? "Meteor shower · Seasonal replay"
-      : "Meteor shower · In season";
+  badge.lastElementChild.textContent = simulation.rate === 0
+    ? "PAUSED"
+    : shower || !simulation.live
+      ? "SIM"
+      : "LIVE";
+  badge.classList.toggle("time-shifted", shower || !simulation.live);
+  if (shower) {
+    const inSeason = activeShowers(d).includes(view.shower);
+    const seasonLabel = inSeason
+      ? "Meteor simulation · In season"
+      : "Meteor simulation · Off season";
     if ($("#hero-kicker").textContent !== seasonLabel)
       $("#hero-kicker").textContent = seasonLabel;
   }
@@ -888,7 +889,7 @@ function clock() {
       if (badge)
         badge.innerHTML = active.has(shower.id)
           ? '<span class="active-shower"><b></b> In season</span>'
-          : "Peak " + dateLabel(shower.month, shower.day);
+          : "Typical peak " + dateLabel(shower.month, shower.day);
     }
   }
 }

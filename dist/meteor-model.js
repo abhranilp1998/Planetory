@@ -4,13 +4,16 @@ import { modelInspector } from "./encounter-view.js";
 // spin, shock layer and trail are illustrations. This is a comoving camera,
 // so the stream passes the rock instead of leaving the frame in a fraction
 // of a second. Shower speeds influence playback, not a physical trajectory.
-// https://science.nasa.gov/learn/basics-of-space-flight/chapter1-3/
+// https://science.nasa.gov/solar-system/meteors-meteorites/facts/
 // https://science.nasa.gov/image-article/apod-2026-august-3-vaporizing-meteor-photobombs-the-lacerta-nebula/
 const { sin, cos, sqrt, max, min, PI } = Math;
 const tau = 2 * PI;
 
 function randomFor(event) {
   let seed = (event.epoch | 0) ^ Math.imul(event.number || 1, 0x9e3779b1);
+  // Distinct replay examples even when two showers start at the same
+  // paused atlas date. No physical composition follows from this seed.
+  for (const c of event.shower?.code ?? "") seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
   return () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
@@ -154,7 +157,10 @@ export function createMeteorRenderer(event) {
     Number.isFinite(event.dx) && Number.isFinite(event.dy)
       ? Math.atan2(event.dy, event.dx)
       : (event.angle ?? 0.36);
-  const speed = (event.shower?.speedKmS ?? 36) / 65;
+  // Between the slow and fast ends of this sample, show greater wake
+  // extent and faster advection. These are visual cues, not ablation laws.
+  const speed = min(1, max(0, ((event.shower?.speedKmS ?? 36) - 30) / 40));
+  const wake = 4.6 + 3.6 * speed;
   const seed = random() * tau;
   const entry = 0.11 + 0.22 * random();
   const particles = Array.from({ length: 560 }, () => ({
@@ -270,7 +276,7 @@ export function createMeteorRenderer(event) {
     // The nose is fixed in the direction of motion while the stone tumbles.
     // A denser layer wraps around the front and thins into the wake.
     glow(0.6, 0, 0, 3.75, 94, 35, 8);
-    const t = time * (0.75 + 0.59 * speed);
+    const t = time * (0.81 + 0.64 * speed);
     for (let i = 0; i < particles.length; i++) {
       const { phase, azimuth, spread, rate } = particles[i];
       if (i < 235) {
@@ -295,7 +301,7 @@ export function createMeteorRenderer(event) {
           0.28 * f * sin(3 * f + azimuth);
         const y = radial * cos(a),
           z = radial * sin(a);
-        const x = -0.21 - f * 6.6;
+        const x = -0.21 - f * wake;
         const fade = (1 - f) * (1 - f);
         if (i < 483) {
           const brightness = fade * (1 - Math.exp(-16 * f));
@@ -305,8 +311,8 @@ export function createMeteorRenderer(event) {
             z,
             0.44 + 0.36 * spread,
             16 * brightness,
-            8 * brightness,
-            5 * brightness,
+            (8 + 4 * speed) * brightness,
+            (5 + 10 * speed) * brightness,
           );
           if (i % 3 === 0) {
             for (let j = 0; j < 7; j++) {
@@ -324,7 +330,7 @@ export function createMeteorRenderer(event) {
             }
           }
         } else {
-          const outward = 1.11 + f * 1.4;
+          const outward = 1.11 + f * (1.8 - .85 * speed);
           for (let j = 0; j < 7; j++) {
             const bright = fade * (1 - j / 7) ** 2;
             const drift = outward + 0.01 * j;
@@ -374,15 +380,15 @@ export function meteorModel(event) {
     subject: "Simulated meteoroid",
     credit(caption) {
       const source = document.createElement("a");
-      source.textContent = "Compressed air";
+      source.textContent = "How meteors form";
       source.href =
-        "https://science.nasa.gov/learn/basics-of-space-flight/chapter1-3/";
+        "https://science.nasa.gov/solar-system/meteors-meteorites/facts/";
       source.target = "_blank";
       source.rel = "noopener noreferrer";
       caption.append(
-        "Enlarged simulation in slow motion. ",
+        "The camera follows a tumbling fragment in slow motion. Its shape, spin and glow are illustrative. ",
+        event.shower ? "Faster streams show longer wakes here. " : "",
         source,
-        " around the meteoroid heats up and glows as its surface vaporizes.",
       );
     },
     paint(ctx, image, clock, pose) {

@@ -357,11 +357,17 @@ export async function buildAudit() {
       file: "astronomy.js",
       search: searchAtlas(name).find((r) => r.href === routes)?.href,
       parent: "earth",
-      geometry: "simulated event",
+      science: "AMS 2026 / peak RA " + ra + "° Dec " + dec + "° / ZHR " + zhr,
+      geometry: "tangent plane / illustrative 3D meteoroid",
+      surface: "procedural stone",
+      air: "simulated wake",
+      surroundings: shower.parentBody,
+      camera: "finder and moving close-up",
+      spin: "illustrative",
       info: shower.radiant,
       scale: speedKmS + " km/s",
       source: SOURCES.showers,
-      identity: "P1 shared meteor illustration",
+      identity: "MET-01 / " + shower.pattern + " peak finder / illustrative wake",
     });
   }
   for (const layer of flight) {

@@ -238,9 +238,6 @@ export class Scene {
       this.entry = this.reduced.matches || fromMap ? 1 : 0;
       this.meteors = [];
     }
-    if (shower) {
-      this.nextMeteor = this.skyTime + 380;
-    }
   }
 
   alignSystem() {
@@ -559,11 +556,12 @@ export class Scene {
     if (this.shower)
       return {
         x: this.w * (mobile ? 0.75 : 0.752) + this.shift.x,
-        y: this.h * (mobile ? 0.37 : 0.695) + this.shift.y,
+        // On short phones the heading begins above the midpoint of the stage.
+        y: this.h * (mobile ? (this.h < 440 ? 0.35 : 0.37) : 0.695) + this.shift.y,
         r:
           Math.min(
             this.w * (mobile ? 0.16 : 0.145),
-            this.h * (mobile ? 0.105 : 0.208),
+            this.h * (mobile ? (this.h < 440 ? 0.09 : 0.105) : 0.208),
           ) * this.close,
       };
     const r = mobile
@@ -1302,6 +1300,7 @@ export class Scene {
           );
           if (
             labelFree &&
+            !(this.shower && tight && this.h < 440) &&
             yLabel < (tight ? this.h * 0.5 : this.h - 34) &&
             yLabel > 0 &&
             right < this.w - 35
