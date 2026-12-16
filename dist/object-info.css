@@ -705,3 +705,94 @@ dialog.oi-dialog.oi-leave::backdrop {
     font-size: 13px;
   }
 }
+
+.stellar-pair {
+  display: grid;
+  grid-template-columns: minmax(92px, 44%) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0 18px;
+  color: #edebea;
+  font: 400 14px/1.5 Geist, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.stellar-pair svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  font: 500 14px Geist, system-ui, sans-serif;
+  text-anchor: middle;
+  fill: #d1d7df;
+  overflow: visible;
+}
+@media (max-width: 360px) {
+  #subject.stellar-pair-view .object-actions :is(.primary-action, .sub-action) {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}
+@media (max-height: 670px) and (max-width: 600px) {
+  #subject.stellar-pair-view #sky-desc {
+    max-height: 3lh;
+    overflow: auto;
+    pointer-events: auto;
+  }
+}
+@media (max-height: 605px) and (max-width: 600px) {
+  #subject.stellar-pair-view #sky-desc {
+    max-height: 2lh;
+  }
+}
+.stellar-pair strong, .stellar-pair span {
+  display: block;
+}
+.stellar-pair strong {
+  color: #ffcf94;
+  font-size: 0.9em;
+  font-weight: 540;
+}
+.stellar-pair small {
+  grid-column: 1 / -1;
+  font-size: 0.94em;
+  color: #b6bece;
+}
+.stellar-pair button {
+  background: #202937;
+  color: #f8f4ea;
+  border: 1px solid #cdddf155;
+  border-radius: 22px;
+  min-height: 42px;
+  padding: 6px 9px;
+  margin-top: 8px;
+  font: 500 0.92em Geist, system-ui, sans-serif;
+  cursor: pointer;
+}
+.stellar-pair button:is(:hover, :focus-visible) {
+  border-color: #ffcf94;
+}
+.stellar-pair button[aria-pressed="true"] {
+  color: #201811;
+  background: #ffcf94;
+}
+.stellar-pair.compact {
+  grid-template-columns: 38px 1fr;
+  padding: 0 0 13px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+@media (max-height: 700px), (max-width: 700px) {
+  .stellar-pair.compact {
+    padding-bottom: 8px;
+    font-size: 12px;
+    grid-template-columns: 24px 1fr;
+    gap: 7px;
+  }
+  .stellar-pair.compact :is(span, strong) {
+    display: inline;
+    font-size: inherit;
+  }
+  .stellar-pair.compact strong::after {
+    content: "  ·  ";
+    white-space: pre;
+  }
+}

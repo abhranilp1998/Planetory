@@ -69,6 +69,16 @@ function sample(grid, i, j, t, u) {
     (grid[j] + (grid[j + 4] - grid[j]) * t) * u
   );
 }
+// At large magnifications linear sampling makes the density grid visible.
+// Blend in a separable cubic B-spline. Its nonnegative weights preserve
+// nonnegative dust and emission, including across a bright core.
+function cubic(data, i, step, t, blend) {
+  const u = 1 - t;
+  const lo = data[i], hi = data[i + step];
+  const left = (data[i - step] - 2 * lo + hi) * u * u * u;
+  const right = (lo - 2 * hi + data[i + step * 2]) * t * t * t;
+  return lo * u + hi * t + blend * (left + right) / 6;
+}
 // Two scales of volume emission, a nearer dust screen and small point
 // sources. Bilinear splats avoid flickering when a star moves across a pixel.
 // Each particle retains its depth. Extinction is weighted toward the near
@@ -159,6 +169,13 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
   soften(halo, softWidth, 3);
   if (model.remnant && resolution > 350)
     soften(grid, gridWidth, resolution > 560 ? 2 : 1);
+  // Work on just the visible columns, keeping one extra row of scratch.
+  const cell = (2 * (area.w ?? n)) / (du * resolution);
+  const blend = Math.min(1, Math.max(0, (cell - 3) / 3));
+  const first = Math.max(0, Math.floor((1 + left) * resolution / 2) - 1) * 4;
+  const end = Math.min(gridWidth, Math.ceil((1 + left + du) * resolution / 2) + 4) * 4;
+  if (blend && cache.line?.length !== stride) cache.line = new Float32Array(stride);
+  const line = cache.line;
   const broad = h * h * 0.000000746 * model.density;
   let p = 0;
   for (let y = 0; y < height; y++) {
@@ -169,6 +186,11 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
       dy = b - (b | 0);
     const row = (gy | 0) * stride,
       low = (b | 0) * step;
+    const smooth = blend && row >= stride && row + 2 * stride < grid.length;
+    if (smooth) {
+      for (let k = first; k < end; k++)
+        line[k] = cubic(grid, row + k, stride, ty, blend);
+    }
     for (let x = 0; x < n; x++, p++) {
       const u = (1 + left + ((x + 0.5) * du) / n) / 2,
         gx = u * resolution + 0.5,
@@ -179,18 +201,24 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
         j = i + stride,
         l = low + (a | 0) * 4,
         q = l + step;
-      const dust = sample(grid, i + 3, j + 3, tx, ty) * intensity;
+      const index = i - row;
+      const rounded = smooth && index >= 4 && index + 8 < stride;
+      const dust = (rounded ? cubic(line, index + 3, 4, tx, blend)
+        : sample(grid, i + 3, j + 3, tx, ty)) * intensity;
       const transmission = 1 / (1 + dust);
       const star = model.remnant ? Math.min(0.62, cores[p] * 0.35) : cores[p];
       const haze = broad * (1 + 0.24 * star);
       let r =
-        sample(grid, i, j, tx, ty) * intensity +
+        (rounded ? cubic(line, index, 4, tx, blend)
+          : sample(grid, i, j, tx, ty)) * intensity +
         sample(halo, l, q, dx, dy) * haze;
       let g =
-        sample(grid, i + 1, j + 1, tx, ty) * intensity +
+        (rounded ? cubic(line, index + 1, 4, tx, blend)
+          : sample(grid, i + 1, j + 1, tx, ty)) * intensity +
         sample(halo, l + 1, q + 1, dx, dy) * haze;
       let b =
-        sample(grid, i + 2, j + 2, tx, ty) * intensity +
+        (rounded ? cubic(line, index + 2, 4, tx, blend)
+          : sample(grid, i + 2, j + 2, tx, ty)) * intensity +
         sample(halo, l + 2, q + 2, dx, dy) * haze;
       const power = Math.max(r, g, b);
       const dim = transmission / (0.058 + power);

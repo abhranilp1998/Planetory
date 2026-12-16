@@ -386,7 +386,9 @@ for (const system of [solar, ...EXOPLANET_SYSTEMS]) {
           p.periodDays.toLocaleString("en-US", { maximumFractionDigits: 3 }) +
             " Earth days",
         ],
-        ["Semimajor axis", p.distanceAU + " AU"],
+        p.catalogDistanceAU != null
+          ? ["Modeled semimajor axis", "≈" + Number(p.distanceAU.toPrecision(3)) + " AU"]
+          : ["Semimajor axis", p.distanceAU + " AU"],
         ["Host star", isSolar ? "Sun" : system.name],
         ...(exoplanetView(p).facts || []),
         ...(isSolar

@@ -53,11 +53,7 @@ export function zoomTarget(
     const near = Math.max(h.area, h.r + 10);
     if (!map && !direct && d > near) continue;
     if (h.sky && d > near) continue;
-    if (
-      !direct &&
-      d > (map && magnification >= 4.8 ? Math.max(near, 32) : near)
-    )
-      continue;
+    if (!direct && d > near) continue;
     if (!direct && !anchor) continue;
     const value =
       (h.sky ? 5000 : 0) +

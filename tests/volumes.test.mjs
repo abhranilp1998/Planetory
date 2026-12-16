@@ -279,3 +279,21 @@ test("Chart previews retain the correct pixel stride across sizes and resizes", 
     [368, true],
   ]);
 });
+
+test("A magnified emission sample rounds the grid cusp and reuses one row", () => {
+  const n = 121, data = [0,0,0, 1,0.5,0.25, 0], cache = {};
+  const model = {data, density:1};
+  const sample = (w, u = -0.01) => volumePixels(model, [1,0,0,0,1,0,0,0,1],
+    n, new Uint8ClampedArray(n*n*4), cache, {w,u,v:0.01,du:0.02,dv:0.02});
+  const base = sample(12);
+  const zoom = sample(121);
+  const index = (60*n+60)*4+3;
+  assert.ok(base[index]-base[index+4] >= 3);
+  assert.ok(Math.abs(zoom[index]-zoom[index+4]) < 2);
+  assert.ok(zoom[index] > zoom[index+24] && zoom[index+24] > 0);
+  const line = cache.line;
+  assert.equal(line.length,cache.gridWidth*4);
+  sample(121, 0.8);
+  assert.deepEqual(sample(121),zoom);
+  assert.equal(cache.line,line);
+});

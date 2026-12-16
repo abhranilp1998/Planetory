@@ -385,9 +385,21 @@ export class StellarDisc {
     const { u: left, v: top, du, dv } = box;
     const width = Math.max(192, Math.ceil(box.width / 64) * 64);
     const height = Math.max(192, Math.ceil(box.height / 64) * 64);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    // Both stars use the same GL context. Retain enough space for the
+    // larger viewport so unequal disks don't resize the canvas twice
+    // every frame. Bound the combined area on clipped close approaches.
+    let w = width, h = height;
+    if (n.pairSlot != null) {
+      const maxW = Math.max(width, canvas.width);
+      const maxH = Math.max(height, canvas.height);
+      if (maxW * maxH <= 4800000) {
+        w = maxW;
+        h = maxH;
+      }
+    }
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
     }
     gl.viewport(0, 0, width, height);
     gl.uniform4f(u.viewport, left + du / 2, top - dv / 2, du / 2, dv / 2);
@@ -406,7 +418,7 @@ export class StellarDisc {
     gl.uniform1f(u.cellSize, cellSize);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    c.drawImage(canvas, box.left, box.top, box.w, box.h);
+    c.drawImage(canvas, 0, h - height, width, height, box.left, box.top, box.w, box.h);
     paintProminences(
       c,
       stellarStyle(n),
@@ -476,10 +488,11 @@ function paintDisc(c, n, x, y, r, yaw, lat, roll) {
 // memory by area so many tiny hosts fit in the same budget as a few zooms.
 const previews = new Map();
 const previewBudget = 1024 * 1024;
-let softwareDetail,
-  previewArea = 0;
-function surfaceFor(style, small, size) {
-  let surface = small ? previews.get(style) : softwareDetail;
+// One detail buffer per simultaneous disk, independent of depth order.
+const softwareDetail = [];
+let previewArea = 0;
+function surfaceFor(style, small, size, slot = 0) {
+  let surface = small ? previews.get(style) : softwareDetail[slot];
   if (small) {
     if (surface) {
       previews.delete(style);
@@ -502,7 +515,7 @@ function surfaceFor(style, small, size) {
   if (small) {
     previews.set(style, surface);
     previewArea += size * size;
-  } else softwareDetail = surface;
+  } else softwareDetail[slot] = surface;
   return surface;
 }
 
@@ -514,7 +527,7 @@ function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, haloExtent = 0) {
     : Math.min(448, Math.max(192, Math.ceil((r * 2.45) / 64) * 64));
   const surface =
     typeof document !== "undefined" && c.drawImage
-      ? surfaceFor(style, small, size)
+      ? surfaceFor(style, small, size, n.pairSlot)
       : null;
   if (!surface) {
     paintDisc(c, n, x, y, r, yaw, lat, roll);

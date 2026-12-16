@@ -94,4 +94,17 @@ test("Touch distinguishes a tap, a drag, a second finger and a held preview", (t
   nodes.get("button").onclick();
   assert.equal(opened, "saturn");
   assert.ok(!classes.has("shown"));
+  fire("pointerdown");
+  fire("focusout", {target:nodes.get("button"),relatedTarget:null});
+  t.mock.timers.tick(460);
+  assert.ok(classes.has("pinned"), "dismissing the previous preview must not cancel a new hold");
+  fire("pointerup");
+  nodes.get(".peek-close").onclick();
+  fire("pointermove",{pointerType:"mouse"});
+  t.mock.timers.tick(210);
+  assert.ok(classes.has("shown"));
+  fire("focusout",{target:{},relatedTarget:null});
+  assert.ok(classes.has("shown"), "unrelated toolbar blur before click");
+  nodes.get("button").onclick();
+  assert.ok(!classes.has("shown"));
 });

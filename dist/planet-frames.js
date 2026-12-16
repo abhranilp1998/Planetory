@@ -153,7 +153,7 @@ for (const item of [
       const E = angle(t);
       return unit(mix(a, -sin(E), b, minor * cos(E)));
     },
-    path: Array.from({ length: 97 }, (_, j) => point((j * TAU) / 96)),
+    pointAtAnomaly: point,
   });
 }
 

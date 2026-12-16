@@ -16,15 +16,34 @@ function record(el) {
       : el.hash?.split("/").at(-1));
   return objects.get(id);
 }
-export function installPreviews(openInfo, contextFacts) {
+export function installPreviews(openInfo, contextFacts, scene) {
+  const stage = scene?.stage || scene?.el;
+  function resolve(target, x, y, touch) {
+    const direct = target.closest(selector);
+    // Named callouts deliberately extend beyond the projected disk.
+    if (stage?.contains(target) && !target.closest(".body-tag,.pin-label,.pin-quick") &&
+        !target.closest(".hero,nav,.view-tools,.scene-footer,.zoom-choice,#subject,#credits,#siblings,#collections,dialog,input")) {
+      const box = stage.getBoundingClientRect();
+      const at = { x: x - box.left, y: y - box.top };
+      const picked = scene.previewAt(at, touch ? 11 : 5);
+      if (picked) return { ...picked, el: stage };
+      // A system's circular focus button is much larger than its star.
+      if (direct?.id === "focus-object" && scene.node?.system) return;
+    }
+    const n = record(direct);
+    if (n) return { ids: [n.id], el: direct };
+  }
   const popup = document.createElement("aside");
   popup.className = "quick-look";
   popup.id = "preview";
   popup.setAttribute("aria-label", "Object preview");
   popup.innerHTML =
-    '<div class="peek-type"></div><strong></strong><div class="peek-data"></div><button type="button">View details ' +
+    '<div class="peek-type"></div><strong></strong><div class="peek-data"></div><div class="peek-actions"><button type="button">View details ' +
     icon("forward") +
-    "</button>";
+    "</button>" +
+    '<button type="button" class="peek-follow">Fly closer</button></div>' +
+    '<button type="button" class="peek-close" aria-label="Dismiss preview">' + icon("close") + '</button>';
+  const follow = popup.querySelector(".peek-follow");
   const action = popup.querySelector("button");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let over,
@@ -35,18 +54,28 @@ export function installPreviews(openInfo, contextFacts) {
     held = false,
     blockedUntil = 0,
     hoverAfter = 0,
-    update = 0,
+    leaveTimer,
+    checkTimer,
+    settled,
+    key,
     position;
   document.body.append(popup);
   const hide = () => {
     clearTimeout(timer);
     clearTimeout(dismissTimer);
-    over = pressed = active = null;
+    clearTimeout(checkTimer);
+    clearTimeout(leaveTimer);
+    clearTimeout(settled);
+    leaveTimer = null;
+    if (scene) scene.previewIds = null;
+    over = pressed = active = key = null;
     held = false;
     popup.classList.remove("shown", "pinned");
     popup.setAttribute("aria-hidden", "true");
   };
   hide();
+  if (scene) scene.clearPreview = hide;
+  popup.querySelector(".peek-close").onclick = hide;
   function place(x, y) {
     const w = popup.offsetWidth,
       h = popup.offsetHeight;
@@ -59,6 +88,10 @@ export function installPreviews(openInfo, contextFacts) {
     );
     let top = y - h - (held ? 34 : 15);
     if (top < 10) top = y + (held ? 32 : 22);
+    // On a phone prefer the reading area below the globe. Keep the
+    // navigation available and avoid covering the held target.
+    if (innerWidth <= 540 && innerHeight - y > h + 42)
+      top = held ? Math.max(y + 32, innerHeight * .49) : y + 22;
     popup.style.transform =
       "translate3d(" +
       Math.round(left) +
@@ -66,85 +99,118 @@ export function installPreviews(openInfo, contextFacts) {
       Math.round(Math.max(10, Math.min(innerHeight - h - 10, top))) +
       "px,0)";
   }
-  function reveal(el, x, y, pin) {
-    const n = record(el);
-    if (
-      !n ||
-      !el.isConnected ||
-      el.closest(".flying") ||
-      document.querySelector("dialog:modal")
-    )
-      return;
+  function reveal(pick, x, y, pin) {
+    const { el, ids, orbit } = pick;
+    const records = ids.map(id => objects.get(id)).filter(Boolean);
+    const n = records[0];
+    if (!n || !el.isConnected || el.closest(".flying") ||
+        document.querySelector("dialog:modal")) return;
+    const multiple = records.length > 1;
     held = pin;
     active = n;
-    popup.querySelector(".peek-type").textContent = n.body?.letter
-      ? exoplanetView(n.body).label
-      : n.kind;
-    popup.querySelector("strong").textContent = displayName(n);
-    popup.querySelector(".peek-data").replaceChildren();
-    const rows = contextFacts?.(n) || n.facts.slice(0, 2);
-    for (const [label, value] of rows) {
-      const row = document.createElement("div"),
-        dt = document.createElement("span"),
-        dd = document.createElement("b");
-      dt.textContent = label;
-      dd.textContent = value;
-      row.append(dt, dd);
-      popup.querySelector(".peek-data").append(row);
+    if (scene) scene.previewIds = ids;
+    const type = popup.querySelector(".peek-type");
+    const heading = popup.querySelector("strong");
+    const data = popup.querySelector(".peek-data");
+    type.textContent = orbit ? "Orbital path · schematic" :
+      n.body?.letter ? exoplanetView(n.body).label : n.kind;
+    heading.textContent = displayName(n);
+    data.replaceChildren();
+    follow.hidden = multiple || !scene?.canApproach(n.id);
+    popup.querySelector(".peek-close").hidden = !pin;
+    action.hidden = multiple || !groupOf(n);
+    if (multiple) {
+      type.textContent = orbit ? "Projected paths" : "Objects in view";
+      heading.textContent = orbit ? "Orbits here" : "Nearby objects";
+      for (const item of records) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = displayName(item);
+        button.onclick = () => { hide(); openInfo(item.id); };
+        data.append(button);
+      }
+    } else {
+      const rows = orbit
+        ? n.facts.filter(([name]) => /orbital period|semimajor|mean distance|orbit direction/i.test(name)).slice(0,2)
+        : contextFacts?.(n) || n.facts.slice(0, 2);
+      for (const [label, value] of rows) {
+        const row = document.createElement("div"),
+          dt = document.createElement("span"), dd = document.createElement("b");
+        dt.textContent = label;
+        dd.textContent = value;
+        row.append(dt, dd);
+        data.append(row);
+      }
     }
-    action.hidden = !pin || !groupOf(n);
     popup.classList.toggle("pinned", pin);
     popup.setAttribute("aria-hidden", "false");
     place(x, y);
     popup.classList.add("shown");
     if (pin) dismissTimer = setTimeout(hide, 8500);
+    else if (el === stage) {
+      // Orbiting bodies can move away from a stationary cursor.
+      const verify = () => {
+        if (popup.matches(":hover,:focus-within")) return;
+        const target = document.elementFromPoint(x,y);
+        const current = target && resolve(target,x,y,false);
+        if (!current || signature(current) !== key) hide();
+        else checkTimer = setTimeout(verify, 200);
+      };
+      checkTimer = setTimeout(verify, 350);
+    }
   }
   action.onclick = () => {
     const n = active;
     hide();
     if (n) openInfo(n.id);
   };
-  function hover(e) {
-    if (held || e.pointerType !== "mouse" || e.buttons || performance.now() < hoverAfter) return;
-    const el = e.target.closest(selector);
-    if (!el || el === over || el.closest(".flying") || !record(el)) return;
+  follow.onclick = () => {
+    const n = active;
+    hide();
+    if (n) scene.approach(n.id);
+  };
+  const signature = pick => (pick.orbit ? "path/" : "body/") + pick.ids.join("/");
+  function leave() {
     clearTimeout(timer);
-    over = el;
-    position = [e.clientX, e.clientY];
-    timer = setTimeout(
-      () => reveal(el, ...position, false),
-      reduce.matches ? 0 : 185,
-    );
+    over = null;
+    // Give a mouse a short bridge from the target to the action buttons.
+    if (active && !held && !leaveTimer) leaveTimer = setTimeout(hide, 210);
   }
-  document.addEventListener("pointerout", (e) => {
-    if (!held && over && !over.contains(e.relatedTarget)) hide();
+  popup.onpointerenter = () => {
+    clearTimeout(timer);
+    clearTimeout(leaveTimer);
+    clearTimeout(dismissTimer);
+    leaveTimer = dismissTimer = null;
+  };
+  popup.onpointerleave = () => { if (!held) leave(); };
+  function hover(e) {
+    if (held || e.pointerType !== "mouse" || e.buttons || performance.now() < hoverAfter ||
+        popup.contains(e.target)) return;
+    clearTimeout(settled);
+    const pick = resolve(e.target, e.clientX, e.clientY, false);
+    if (!pick) return leave();
+    const token = signature(pick);
+    if (token === key && over) return;
+    clearTimeout(leaveTimer);
+    leaveTimer = null;
+    clearTimeout(timer);
+    over = pick.el;
+    position = [e.clientX, e.clientY];
+    timer = setTimeout(() => {
+      hide();
+      key = token;
+      over = pick.el;
+      reveal(pick, ...position, false);
+    }, reduce.matches && !active ? 0 : 185);
+  }
+  document.addEventListener("pointerout", e => {
+    if (!held && over && !over.contains(e.relatedTarget) && !popup.contains(e.relatedTarget))
+      leave();
   });
-  document.addEventListener(
-    "pointermove",
-    (e) => {
-      if (
-        pressed &&
-        Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 7
-      )
-        hide();
-      hover(e);
-      if (
-        held ||
-        !over ||
-        e.buttons ||
-        e.pointerType !== "mouse" ||
-        reduce.matches
-      )
-        return;
-      position = [e.clientX, e.clientY];
-      if (active && !update)
-        update = requestAnimationFrame(() => {
-          update = 0;
-          if (over && !held) place(...position);
-        });
-    },
-    { passive: true },
-  );
+  document.addEventListener("pointermove", e => {
+    if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 7) hide();
+    hover(e);
+  }, { passive: true });
   document.addEventListener("focusin", (e) => {
     if (popup.contains(e.target)) return;
     const el = e.target.closest(selector);
@@ -152,10 +218,15 @@ export function installPreviews(openInfo, contextFacts) {
     hide();
     over = el;
     const r = el.getBoundingClientRect();
-    reveal(el, r.x + r.width / 2, r.y, false);
+    reveal({el, ids:[record(el).id]}, r.x + r.width / 2, r.y, false);
   });
-  document.addEventListener("focusout", () => {
-    if (!held) hide();
+  document.addEventListener("focusout", e => {
+    // A touch on the next target blurs the card just dismissed. The new
+    // long press is already pending by then.
+    // Some browsers also blur the last toolbar control before sending
+    // the preview click, with no relatedTarget. It does not own this card.
+    if (e.target !== over && !popup.contains(e.target)) return;
+    if (!held && !pressed && !popup.contains(e.relatedTarget) && !popup.matches?.(":hover")) hide();
   });
   document.addEventListener(
     "pointerdown",
@@ -164,11 +235,11 @@ export function installPreviews(openInfo, contextFacts) {
       const wasPinned = held;
       hide();
       if (wasPinned) blockedUntil = 0;
-      const el = e.target.closest(selector);
-      if (e.pointerType === "mouse" || !el || !record(el) || !e.isPrimary)
-        return;
+      if (e.pointerType === "mouse" || !e.isPrimary) return;
+      const pick = resolve(e.target, e.clientX, e.clientY, true);
+      if (!pick) return;
       pressed = { x: e.clientX, y: e.clientY };
-      timer = setTimeout(() => reveal(el, e.clientX, e.clientY, true), 450);
+      timer = setTimeout(() => reveal(pick, e.clientX, e.clientY, true), 450);
     },
     true,
   );
@@ -199,9 +270,20 @@ export function installPreviews(openInfo, contextFacts) {
   // A stationary cursor is no longer pointing at the same feature as
   // the scene or rail moves underneath it. Leave pinned touch cards alone.
   document.addEventListener("wheel", (event) => {
-    if (event.ctrlKey || event.metaKey || held) return;
+    if (event.ctrlKey || event.metaKey || popup.contains(event.target)) return;
     hoverAfter = performance.now() + 180;
-    if (over || active) hide();
+    hide();
+    if (!stage?.contains(event.target)) return;
+    const {clientX:x, clientY:y} = event;
+    settled = setTimeout(() => {
+      const target = document.elementFromPoint(x,y);
+      if (!stage.contains(target)) return;
+      const pick = resolve(target, x, y, false);
+      if (!pick || !(pick.orbit || scene.canApproach(pick.ids[0]))) return;
+      key = signature(pick);
+      over = pick.el;
+      reveal(pick, x, y, false);
+    }, 390);
   }, { capture: true, passive: true });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") hide();

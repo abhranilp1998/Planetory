@@ -214,7 +214,7 @@ installPreviews(showObject, (n) => {
         ((Math.round(target.azimuth * 10) % 3600) / 10).toFixed(1) + "°",
       ],
     ];
-});
+}, scene);
 setupFeedback(() => {
   endTour();
   info.close(true);

@@ -23,7 +23,7 @@ The [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/docs/pscp
 | Kepler-33 | 1.289 | 1.292 |
 | Kepler-223 | 1.041 | 1.043 |
 
-Kepler-32 c has a catalog semimajor axis of 0.09 AU and a period of 8.7522 days. The resulting 1.27 solar masses differs substantially from the system’s 0.58. The atlas keeps these values and now describes the limitation beside the light-time estimate and in system and planet sources. Distance and irradiance estimates remain sensitive to the adopted orbit. Orbit displays illustrate circular motion. Replacing the parameters requires selecting consistent studies, documenting epochs and uncertainties, then checking every derived value.
+Kepler-32 c has a catalog semimajor axis of 0.09 AU and a period of 8.7522 days. The resulting 1.27 solar masses differs substantially from the system’s 0.58. The [orbit review](exoplanets.md#sci-01--p1--orbit-consistency) retains those catalog fields and distinguishes the simulated semimajor axis. All 18 planets in the three flagged systems now use a common stellar mass per system for their circular orbits, scale and derived estimates. This fixes the internal mismatch in the display. It cannot resolve disagreements between the source studies or model transit timing variations.
 
 ## SCI-02 · Stellar classifications
 

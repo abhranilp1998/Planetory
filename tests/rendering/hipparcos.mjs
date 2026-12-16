@@ -32,7 +32,7 @@ try {
         const overview = await dialog.innerText();
         assert.ok(overview.includes("HIP "+hip),name);
         if (hipparcos[hip]?.startsWith("2C"))
-          assert.ok(overview.includes("One illustrative disk"),name);
+          assert.ok(overview.includes(hip===36850 ? "Two disks in Deep Sky" : "One illustrative disk"),name);
         if (["arcturus","castor","mizar","algol"].includes(id)) {
           assert.ok(overview.includes(objects.get(id).description),name);
           await page.screenshot({path:resolve(out,engine+"-"+id+".png")});

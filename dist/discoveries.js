@@ -1,4 +1,5 @@
 import { hipparcos } from "./hipparcos-flags.js";
+import { skyPairs, radiusPairs } from "./stellar-companions.js";
 import measurements from "./measured-systems.js";
 import starData from "./bright-stars.js";
 
@@ -112,7 +113,7 @@ export const moreSystems = measurements.map(
 
 // Some HYG spectral fields describe a companion or a composite spectrum.
 // Retain the catalog's astrometry and photometry. Identify the subject of
-// each single-disk illustration separately, keyed by Hipparcos number.
+// each illustration separately, keyed by Hipparcos number.
 const bsc = (hr) => [
   "Yale Bright Star Catalog · HR " + hr,
   "https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/bsc5p.html",
@@ -125,7 +126,7 @@ const giantProfiles = {
   24608: {
     kind: "Pair of giants",
     spectrum: "G8 III + G0 III",
-    intro: "Capella’s two bright giants circle each other in about 104 days. The illustration shows the cooler giant alone. The chart combines their light.",
+    intro: "Capella’s two bright giants circle each other in about 104 days. In Deep Sky, compare the larger, cooler Aa with hotter Ab. Their spacing is compressed.",
     reference: [
       "Torres et al. · Capella’s binary orbit",
       "https://doi.org/10.1088/0004-637X/700/2/1349",
@@ -186,9 +187,10 @@ const componentNotes = {
     "https://www.aanda.org/articles/aa/pdf/2008/26/aa09611-08.pdf#page=8",
   ],
   36850: [
-    "Castor consists of three pairs of stars. This disk represents Castor Aa, the brightest member of the first pair.",
-    "Torres et al. · The Castor system",
-    "https://arxiv.org/abs/2210.16322",
+    "Castor consists of three pairs of stars. Deep Sky compares Castor Aa and Ba, the brightest stars of two pairs, with the gap greatly compressed.",
+  ],
+  28360: [
+    "Menkalinan’s two bright stars eclipse each other. Compare their sizes in Deep Sky. Star B is about 93% as wide as A. Their spacing is compressed.",
   ],
   65378: [
     "Mizar A and Mizar B each contain a close pair. This one disk stands in for all four stars.",
@@ -237,6 +239,8 @@ export const chartStars = starData.map(
     const id = name.toLowerCase().replaceAll(" ", "-");
     const profile = giantProfiles[hip];
     const pair = alphaCentauri[hip];
+    const skyPair = skyPairs[hip];
+    const radiusPair = radiusPairs[hip];
     const note = componentNotes[hip];
     const flag = hipparcos[hip];
     const solution = flag && hipSolution[flag.slice(0, 2)];
@@ -252,6 +256,8 @@ export const chartStars = starData.map(
       starType: type,
       color,
       ...pair,
+      ...(skyPair && { skyPair: { ...skyPair, quality: flag[2] } }),
+      ...(radiusPair && { radiusPair }),
       hip,
       coordinates: { ra, dec, mag },
       description:
@@ -283,12 +289,18 @@ export const chartStars = starData.map(
         ["Declination (J2000)", dec + "°"],
         ["Hipparcos ID", "HIP " + hip],
         ...(solution ? [["Hipparcos fit (1997)", solution]] : []),
-        ...(two ? [["Model scope", "One illustrative disk"]] : []),
+        ...(two ? [["Model scope", radiusPair ? "Two disks in Deep Sky" : "One illustrative disk"]] : []),
+        ...(radiusPair ? [radiusPair.first, radiusPair.second].map((star) => [
+          star.label + " radius", star.radius + " ± " + star.error + " solar radii",
+        ]) : []),
       ],
       source: "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + hip,
       sourceLabel: "SIMBAD · HIP " + hip,
       additionalSources: [
-        ...(note ? [note.slice(1)] : []),
+        ...(note?.[1] ? [note.slice(1)] : []),
+        ...(radiusPair ? [radiusPair.reference] : []),
+        ...(skyPair ? [["ESA · Component labels, angles and brightness",
+          "https://hipparcos-tools.cosmos.esa.int/pstex/sect2_01.pdf#page=28"]] : []),
         ["ESA · Hipparcos " + hip,
           "https://hipparcos-tools.cosmos.esa.int/cgi-bin/HIPcatalogueSearch.pl?hipId=" + hip],
         ...(flag ? [["ESA · Hipparcos solution types and quality",
@@ -312,6 +324,7 @@ export const chartStars = starData.map(
         "Selected and rounded HYG v4.0 data by David Nash · CC BY-SA 4.0. Star colors approximate the catalog color index." +
         (two ? " The 1997 Hipparcos entry used two components (fit quality " + flag[2] +
           "). This fit alone does not establish a bound pair or count every member." : "") +
+        (radiusPair ? " Deep Sky preserves the published radius ratio. Spacing, depth, surface detail, tints and motion are illustrative. A single portrait stands for the system elsewhere." : "") +
         (pair ? " The J2000 chart uses rounded HYG directions. The pair’s separation is schematic and the chart is unsuitable for astrometry." : ""),
     };
   },

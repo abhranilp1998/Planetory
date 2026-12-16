@@ -2,6 +2,7 @@ import { exoplanetView } from "./materials.js";
 import { bindPreview } from "./model-preview.js";
 import { figure } from "./orientation.js";
 import { makeTransit } from "./transit.js";
+import { stellarComparison } from "./stellar-comparison.js";
 import { icon } from "./icons.js";
 import { objects } from "./cosmic-objects.js";
 import {
@@ -381,6 +382,7 @@ export class ObjectInfo {
   }
   overview(n) {
     this.content.append(node("p", "oi-description", n.description));
+    if (n.skyPair) this.content.append(stellarComparison(n.skyPair));
     if (n.body?.letter)
       this.content.append(makeTransit(n.body, byId(n.parent).system));
     if (n.body && !n.satellite) this.sunlight(n);

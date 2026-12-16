@@ -190,7 +190,14 @@ for (const moon of moonOrbits.values()) {
     id,
     position: (t) => toParent(moon.position(t)),
     size: id === "moon" ? 0.13 : 0.071 + 0.12 * Math.sqrt(sizeKm / 5300),
-    path: moon.path.map(toParent),
+    // Retain one sampling tier per moon in the parent frame. Camera
+    // rotations and time steps need only reproject the stored vertices.
+    path(steps) {
+      if (this.samples?.length !== steps + 1)
+        this.samples = Array.from({ length: steps + 1 }, (_, j) =>
+          toParent(moon.pointAtAnomaly((j * TAU) / steps)));
+      return this.samples;
+    },
   });
 }
 
@@ -199,6 +206,7 @@ export function satelliteTracks(
   pose,
   { x, y, r },
   epochMs = Date.now(),
+  steps = 96,
 ) {
   const group = orbits.get(hostId);
   if (!group) return [];
@@ -213,6 +221,6 @@ export function satelliteTracks(
     ...screen(orbit.position(epochMs)),
     pose: bodyPose(orbit.id, system, null, epochMs),
     radius: Math.max(5.5, r * orbit.size),
-    path: orbit.path.map(screen),
+    path: orbit.path(steps).map(screen),
   }));
 }

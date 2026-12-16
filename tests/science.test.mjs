@@ -24,16 +24,17 @@ test("Reviewed spectra inform both the star chart and the rendered giant", () =>
     assert.ok(referencesFor(n).some(([label]) => label.includes(reference)));
     assert.ok(stellarStyle(n).cellSize < stellarStyle(objects.get("sun")).cellSize);
   }
-  assert.match(objects.get("capella").description, /104 days.*cooler giant alone/);
+  assert.match(objects.get("capella").description, /104 days.*cooler Aa.*hotter Ab.*compressed/);
 });
 
 test("Flag large within-system disagreements in the composite orbit data", () => {
   for (const system of EXOPLANET_SYSTEMS) {
     // Screening approximation in solar units, ignoring planet mass.
-    const masses = system.planets.map((p) => p.distanceAU ** 3 / (p.periodDays / 365.25) ** 2);
+    const masses = system.planets.map((p) => (p.catalogDistanceAU ?? p.distanceAU) ** 3 / (p.periodDays / 365.25) ** 2);
     const inconsistent = Math.max(...masses) / Math.min(...masses) > 1.2;
     for (const { id } of [system, ...system.planets]) {
       const n = objects.get(id);
+      if (n.body) assert.equal(n.body.catalogDistanceAU != null, inconsistent, id);
       assert.equal(orbitCaveat(n).includes("different masses"), inconsistent, id);
       assert.ok(notesFor(n).includes(orbitCaveat(n)));
       assert.ok(referencesFor(n).some(([, url]) => url.endsWith("/pscp_about.html")));

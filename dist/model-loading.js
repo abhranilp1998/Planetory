@@ -7,6 +7,7 @@ export function modelAsset(url, read, timeout = 15000) {
     state: "loading",
     value: null,
     retrying: false,
+    timedOut: false,
     retry() {
       if (asset.state === "unavailable") {
         const separator = url.includes("?") ? "&" : "?";
@@ -23,10 +24,12 @@ export function modelAsset(url, read, timeout = 15000) {
     const attempt = ++generation;
     asset.state = "loading";
     asset.retrying = retrying;
+    asset.timedOut = false;
     asset.ready = new Promise((resolve) => {
       const controller = new AbortController();
       let settled = false;
       const deadline = setTimeout(() => {
+        asset.timedOut = true;
         finish(null);
         controller.abort();
       }, timeout);
@@ -36,6 +39,7 @@ export function modelAsset(url, read, timeout = 15000) {
         if (attempt !== generation) return;
         if (settled) {
           if (value != null && asset.state === "unavailable") {
+            asset.timedOut = false;
             asset.ready = Promise.resolve(value);
             asset.value = value;
             asset.state = "ready";

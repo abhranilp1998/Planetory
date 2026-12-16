@@ -1,5 +1,6 @@
 import { polarMoon } from "./polar-surface.js";
 import { wheelMotion, wheelPixels } from "./wheel.js";
+import { lensRange, orbitHits, orbitSteps, stepZoom } from "./orbit-focus.js";
 import { drawOrbitGuide } from "./orbit-guides.js";
 import {
   figure,
@@ -30,6 +31,9 @@ import {
   smallDetailStatus,
 } from "./model-view.js";
 import { StellarDisc, drawStellarMini } from "./stellar-disc.js";
+import { projectDisks } from "./stellar-companions.js";
+import { stellarComparison } from "./stellar-comparison.js";
+import { volumeCamera } from "./volume-raster.js";
 import {
   modelNotice,
   showModelNotice,
@@ -286,6 +290,7 @@ export class CosmicScene {
   // Capture only during a flight. The moving focus projects the outgoing view
   // onto the incoming object at the same screen position and apparent size.
   set(n) {
+    this.clearPreview?.();
     const old = this.node,
       point = this.points.get(n.id);
     // In a collection the label box is larger than the model within it.
@@ -349,6 +354,11 @@ export class CosmicScene {
     this.hovered = null;
     this.stage.style.cursor = "";
     this.node = n;
+    this.pairSummary?.remove();
+    this.stage.querySelector("#subject")?.classList.toggle("stellar-pair-view", !!(n.skyPair || n.radiusPair));
+    this.pairSummary = n.skyPair && stellarComparison(n.skyPair, true);
+    if (this.pairSummary)
+      this.stage.querySelector("#subject .object-actions")?.before(this.pairSummary);
     this.clusters.selected = null;
     this.clusters.points = [];
     this.night = n.id === "night-sky";
@@ -673,6 +683,13 @@ export class CosmicScene {
             : n.companion
               ? 0.49
               : 0.635);
+      if (portrait && (n.skyPair || n.radiusPair)) {
+        // Clear the location rail and the extra line of historical data.
+        const available = h - Math.min(376, h * 0.55) - 130;
+        this.focus.y = Math.min(cy, 130 + available / 2);
+        this.focus.width = Math.min(this.focus.width,
+          Math.max(90, available * (n.radiusPair ? 1.26 : 0.91)));
+      }
       if (n.id === "rigil-kentaurus") {
         this.focus.width = span * 0.43;
         this.focus.pairCenter = { x: cx, y: cy };
@@ -710,9 +727,11 @@ export class CosmicScene {
     if (!this.orbitScene) return;
     const n = this.node,
       now = Date.now();
-    // Sample the orbit once per epoch; reproject on every camera move.
+    const steps = orbitSteps(this.zoom, 112);
+    // Sample the orbit once per epoch and zoom tier, reproject on every camera move.
     if (
       now - this.orbitStamp < 1000 &&
+      this.orbitSteps === steps &&
       this.lastYaw === this.yaw &&
       this.lastLat === this.lat &&
       this.lastRoll === this.roll
@@ -721,6 +740,7 @@ export class CosmicScene {
     this.lastYaw = this.yaw;
     this.lastLat = this.lat;
     this.lastRoll = this.roll;
+    this.orbitSteps = steps;
     this.orbitStamp = now;
     const { x, y, width } = this.focus;
     const geometry = { x, y, r: width / 2 };
@@ -751,8 +771,8 @@ export class CosmicScene {
       camera = this;
     const family = this.hostSystem || n.system;
     if (family) {
-      if (!this.sample || now - this.sample.stamp >= 1000) {
-        this.sample = { stamp: now, tracks: sampleOrbits(family, now) };
+      if (!this.sample || this.sample.steps !== steps || now - this.sample.stamp >= 1000) {
+        this.sample = { stamp: now, steps, tracks: sampleOrbits(family, now, steps) };
       }
       // Keep the same phase, eccentricity, inclination and node, but open
       // the inner display radius to accommodate the enlarged stellar disk.
@@ -772,7 +792,7 @@ export class CosmicScene {
             clamp(width * 0.058, 20, 44) *
             (0.74 + 0.26 * Math.sqrt(n.system.radius || 1)),
         });
-    } else tracks = satelliteTracks(n.id, this, geometry, now);
+    } else tracks = satelliteTracks(n.id, this, geometry, now, orbitSteps(this.zoom, 96));
     this.orbits = tracks.map(({ id, x, y, depth, path, radius, pose }) => {
       const body = objects.get(id)?.body;
       const size = radius
@@ -835,6 +855,7 @@ export class CosmicScene {
         !this.flight && !this.inspecting && !this.touring && !this.blast && this.node.id,
         this.zoom, this.globes?.earthView, this.approachPoint || this.focus,
         hasVolume(this.node),
+        !this.node.system && this.zoom > zoomLimit(this.node) + 0.01,
       );
       this.onDraw?.(t);
     }
@@ -1189,7 +1210,10 @@ export class CosmicScene {
       );
     } else if (target.starType) {
       const r = Math.max(4.4, size * (chapter ? 0.305 : 0.3));
-      drawStellarMini(c, target, x, y, r, pose, t);
+      if (target.radiusPair) {
+        for (const p of projectDisks(target, volumeCamera(target.id, pose), r))
+          drawStellarMini(c, p.star, x + p.x, y + p.y, p.r, pose, t);
+      } else drawStellarMini(c, target, x, y, r, pose, t);
       if (target.companion) {
         const partner = objects.get(target.companion.id ?? target.id + "-b");
         if (partner)
@@ -1286,6 +1310,11 @@ export class CosmicScene {
     c.restore();
   }
   drawStar(c, n, x, y, r, t) {
+    if (n.radiusPair) {
+      for (const p of projectDisks(n, volumeCamera(n.id, this), r))
+        this.drawStar(c, p.star, x + p.x, y + p.y, p.r, t);
+      return;
+    }
     const dusty = n.id === "fomalhaut" || n.id === "vega";
     if (dusty) this.debris(c, n, x, y, r, false);
     c.save();
@@ -1387,7 +1416,7 @@ export class CosmicScene {
     const { focus } = this;
     c.save();
     for (const orbit of this.orbits) {
-      const active = this.hovered === orbit.id;
+      const active = this.hovered === orbit.id || this.previewIds?.includes(orbit.id);
       c.beginPath();
       for (const arc of orbit[side]) {
         for (let i = 0; i < arc.length; i++) {
@@ -1811,6 +1840,34 @@ export class CosmicScene {
     }
     return chosen;
   }
+  pathHits(at, tolerance) {
+    if (!this.orbits?.length || this.flight || this.inspecting || this.touring) return [];
+    const source = {
+      x: this.focus.x + (at.x - this.x) / this.zoom,
+      y: this.focus.y + (at.y - this.y) / this.zoom,
+    };
+    return orbitHits(this.orbits, source, tolerance, this.zoom);
+  }
+  previewAt(at, tolerance) {
+    if (this.flight || this.inspecting || this.touring || !this.orbitScene) return;
+    const solid = nearbyOrbiters(this.points, at.x, at.y, 0);
+    if (solid.length) return { ids:solid };
+    if (!this.node.system && this.width > 0) {
+      const u = (at.x - this.x) / (this.width / 2), v = (this.y - at.y) / (this.width / 2);
+      const ray = intersections(this.node.id, this.lat, this.roll, u, v);
+      if (Number.isFinite(ray.surface) || ray.visible) return { ids:[this.node.id] };
+    }
+    const paths = this.pathHits(at, tolerance);
+    if (paths.length) return { ids: paths.map(p => p.id), orbit: true };
+    const nearby = nearbyOrbiters(this.points, at.x, at.y, tolerance + 4);
+    if (nearby.length) return { ids: nearby };
+  }
+  canApproach(id) {
+    return !this.flight && !this.inspecting && !this.touring && this.points.has(id);
+  }
+  approach(id) {
+    if (this.canApproach(id)) this.travel(1, id);
+  }
   constrainPan() {
     const z = this.goalZoom;
     const fit = this.inspecting ? { x: this.w / 2, y: this.h / 2 } : this.focus;
@@ -1839,6 +1896,8 @@ export class CosmicScene {
     if (pin && this.points.has(pin)) return pin;
     if (this.orbitScene) {
       const hits = nearbyOrbiters(this.points, from.x, from.y, 14);
+      if (hits.length && !nearbyOrbiters(this.points, from.x, from.y, 0).length &&
+          this.pathHits(from, 6).length) return;
       if (hits.length === 1) return hits[0];
     } else if (chartFor(this.node.id)) {
       const id = this.nearest(from.x, from.y);
@@ -1862,7 +1921,8 @@ export class CosmicScene {
     }
   }
   get zoomLimit() {
-    return this.inspecting || this.polar || this.touring ? 6 : zoomLimit(this.node);
+    return this.inspecting || this.polar || this.touring ? 6 :
+      lensRange(this.node, this.w, zoomLimit(this.node));
   }
   changeZoom(factor, px, py, cross = true, to, angle = 0, pin) {
     if (!this.node || !(factor > 0) || this.zoomArrival) return;
@@ -1878,10 +1938,13 @@ export class CosmicScene {
     const focus = this.inspecting
       ? { x: this.w / 2, y: this.h / 2 }
       : this.focus;
-    const from = { x: px ?? focus.x, y: py ?? focus.y };
+    const manual = px == null && !to;
+    const here = manual && !pin && this.goalZoom > 1 && this.approachPoint || focus;
+    const from = { x: px ?? here.x, y: py ?? here.y };
     const before = this.goalZoom;
     const limit = this.zoomLimit;
-    const next = clamp(before * factor, 1, limit);
+    const next = stepZoom(before, clamp(before * factor, 1, limit),
+      zoomLimit(this.node), manual && !this.node.system);
     if (cross && factor > 1) {
       const now = performance.now();
       const lock = this.zoomIntent;
@@ -1891,7 +1954,8 @@ export class CosmicScene {
         lock &&
         now - lock.time < 600 &&
         Math.hypot(from.x - lock.x, from.y - lock.y) < 12;
-      const id = this.zoomTarget(from, held ? lock.id : pin, px != null && !to);
+      const id = held && lock.path ? undefined :
+        this.zoomTarget(from, held ? lock.id : pin, px != null && !to);
       const point = this.points.get(id);
       if (point && Number.isFinite(point.px)) {
         // A displaced callout is a handle for its disk. Keep that disk
@@ -1910,7 +1974,14 @@ export class CosmicScene {
           this.travel(1, id);
           return;
         }
-      } else this.zoomIntent = null;
+      } else {
+        const path = !held && this.pathHits(from, 6)[0];
+        const snap = held ? lock.snap : path && !to
+          ? { x: from.x + path.dx, y: from.y + path.dy } : null;
+        this.zoomIntent = path || (held && lock.path)
+          ? { ...from, time: now, path: true, snap } : null;
+        if (!to && snap) Object.assign(from, snap);
+      }
     } else this.zoomIntent = null;
     this.approachPoint = to || from;
     this.goalZoom = next;

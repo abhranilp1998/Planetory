@@ -7,6 +7,8 @@ import { serve } from "./server.mjs";
 import { EXOPLANET_SYSTEMS } from "../../dist/astronomy.js";
 import { exoplanetView } from "../../dist/materials.js";
 import { measurements, hosts, papers } from "../../dist/planet-studies.js";
+import { objects } from "../../dist/cosmic-objects.js";
+import { orbitReading } from "../../dist/object-details.js";
 
 const out = resolve(process.env.RESULTS || "test-results");
 await mkdir(out, { recursive: true });
@@ -24,7 +26,7 @@ try {
       const errors = await configure(page, engine, false, url);
       await page.goto(url + "/cosmos.html#trappist-1-b");
       const dialog = page.locator("dialog[open]");
-      let count = 0;
+      let count = 0, derived = 0;
       for (const system of EXOPLANET_SYSTEMS) for (const body of system.planets) {
         const { id, name } = body;
         await page.evaluate(id => { location.hash = id; }, id);
@@ -40,14 +42,35 @@ try {
         const row = measurements[id];
         assert.ok(overview.includes(String(row[8])) && overview.includes(String(-row[9])), id);
         if (id === "kepler-32-c") assert.match(overview, /0\.0693 AU.*0\.09 AU/);
+        if (body.catalogDistanceAU != null) {
+          derived++;
+          const model = Number(body.distanceAU.toPrecision(3)) + " AU";
+          assert.ok(overview.includes("Modeled semimajor axis") && overview.includes("≈" + model), id);
+          assert.ok(overview.includes("Catalog semimajor axis") && overview.includes(String(row[2])), id);
+          if (row[10] == null) assert.match(overview, /uncertainty unlisted/);
+          else assert.ok(overview.includes(String(row[10])) && overview.includes(String(-row[11])), id);
+          const time = await dialog.locator(".oi-values strong").innerText();
+          assert.equal(time, orbitReading(objects.get(id)).duration, id);
+          if (["kepler-32-c", "kepler-186-f", "kepler-90-i"].includes(id)) {
+            await dialog.locator(".oi-data").scrollIntoViewIfNeeded();
+            await page.screenshot({ path: resolve(out, engine + "-" + id + "-orbit.png") });
+          }
+          await dialog.locator(".oi-tabs button").filter({hasText:"Compare"}).tap();
+          assert.ok((await dialog.locator(".oi-result").innerText()).includes(model + " (model)"), id);
+          assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), id);
+        }
         await dialog.locator(".oi-tabs button").filter({hasText:"Sources"}).tap();
         const refs = await dialog.locator("a.oi-ref").evaluateAll(nodes =>
           nodes.map(a => [a.textContent, decodeURIComponent(a.href)]));
-        for (const index of [...row.slice(4,8), ...hosts[system.id].slice(3)]) {
+        for (const index of [...row.slice(4,8), ...hosts[system.id].slice(3,6)]) {
           const [label, code] = papers[index];
           assert.ok(refs.some(([text, link]) => text.includes(label) && link.includes("/" + code + "/")), id);
         }
         assert.ok((await dialog.innerText()).includes(view.note), id);
+        if (body.catalogDistanceAU != null) {
+          assert.ok(refs.some(([,url]) => url.includes("/orbits-and-keplers-laws/")), id);
+          assert.match(await dialog.innerText(), /sensitivity check/i);
+        }
         assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
           [...el.querySelectorAll("a.oi-ref")].every(a => a.scrollWidth <= a.clientWidth + 1)), id);
         if (id === "kepler-90-i") {
@@ -58,9 +81,18 @@ try {
         await dialog.waitFor({state:"hidden"});
         count++;
       }
-      assert.deepEqual(errors, []);
       assert.equal(count, 74);
-      console.log(engine, count, "globe summaries, radius errors, source links and phone layout");
+      assert.equal(derived, 18);
+      await page.setViewportSize({ width: 1366, height: 850 });
+      await page.goto(url + "/#/planet/kepler-32-c");
+      await page.locator("#orbital-data").filter({hasText:"Modeled axis"}).waitFor();
+      assert.match(await page.textContent("#orbital-data"), /0\.0693 AU/);
+      await page.locator("#orbital-data").click();
+      await dialog.waitFor();
+      assert.match(await dialog.innerText(), /0\.0693 AU.*0\.09 AU/);
+      await page.screenshot({ path: resolve(out, engine + "-explorer-orbit.png") });
+      assert.deepEqual(errors, []);
+      console.log(engine, count, "profiles,", derived, "modeled orbits, comparisons and Explorer");
     } finally { await browser.close(); }
   }
 } finally { close(); }

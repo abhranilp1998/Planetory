@@ -1,5 +1,6 @@
 import { figure, intersections, turn, homePose, ringTarget } from "./orientation.js";
 import { wheelMotion, wheelPixels } from "./wheel.js";
+import { lensRange, orbitHits, orbitSteps, stepZoom } from "./orbit-focus.js";
 import {
   modelNotice,
   showModelNotice,
@@ -151,6 +152,7 @@ export class Scene {
     );
   }
   setView(system, body, isMap, profile, shower = null) {
+    this.clearPreview?.();
     this.wheel?.cancel();
     this.pull = 0;
     const different = system.id !== this.system.id;
@@ -321,8 +323,11 @@ export class Scene {
     }
     this.pull = 0;
     const z = this.targetClose;
-    const maxZoom = map || this.shower ? 6 : zoomLimit(objects.get(this.body.id));
-    const next = limit(z * Math.exp(-delta * 1.06), 1, maxZoom);
+    const node = objects.get(map ? this.system.id : this.body.id);
+    const reference = zoomLimit(node);
+    const maxZoom = this.shower ? 6 : lensRange(node, this.w, reference);
+    const next = stepZoom(z, limit(z * Math.exp(-delta * 1.06), 1, maxZoom),
+      reference, !anchor && !map);
     if (delta < 0 && !this.shower && this.centers && (map || anchor)) {
       const prior = this.zoomIntent;
       const held =
@@ -332,8 +337,13 @@ export class Scene {
         Math.hypot(anchor.x - prior.x, anchor.y - prior.y) < 24;
       const favorite = held
         ? prior.id
-        : pointed || (!anchor && (this.highlightId || this.body.id));
-      const focus = zoomTarget(
+        : pointed || (!anchor && (this.highlightId || (!this.approachPoint && this.body.id)));
+      const path = anchor && !favorite && !held && !frontDisk(this.centers, anchor)
+        && this.pathHits(anchor, 6)[0];
+      const onPath = held ? prior.path : !!path;
+      const snap = held ? prior.snap : path && !this.pointers.size
+        ? { x: anchor.x + path.dx, y: anchor.y + path.dy } : null;
+      const focus = !onPath && zoomTarget(
         this.centers,
         anchor,
         favorite,
@@ -342,31 +352,36 @@ export class Scene {
         this.body.id,
       );
       this.zoomIntent =
-        focus && anchor
-          ? { ...anchor, id: focus.id, time: performance.now() }
+        (focus || onPath) && anchor
+          ? { ...anchor, id: focus?.id, path: onPath, snap, time: performance.now() }
           : null;
+      if (snap && !this.pointers.size) anchor = snap;
       const gate = focus && anchor ? 1.68 : 2.5;
-      if ((focus && next >= gate) || (map && !anchor && next >= 5.95)) {
-        this.onZoom(0, focus?.id || this.body.id);
+      if (focus && next >= gate) {
+        this.onZoom(0, focus.id);
         return;
       }
     }
     if (z === next) return;
+    if (!anchor && this.approachPoint && z > 1) anchor = this.approachPoint;
     const center = map ? this.mapGeometry() : this.localGeometry();
     for (const k of ["x", "y"]) {
       const base = center[k] - this.shift[k];
       const relative = anchor ? anchor[k] - base : 0;
       this.pan[k] = relative + ((this.pan[k] - relative) * next) / z;
     }
-    this.approachPoint = anchor;
+    this.approachPoint = next === 1 ? null : anchor;
     this.targetClose = next;
     this.boundPan();
   }
   boundPan() {
     const base =
       this.target >= 0.53 ? this.mapGeometry() : this.localGeometry();
+    // The orbit of an outer satellite can extend well beyond the primary.
+    const extent = Math.max(1.6, ...(this.tracks || []).map(t =>
+      Math.hypot(t.x - base.x, t.y - base.y) / (base.r || base.radius)));
     const distance =
-      ((base.radius || base.r) / this.close) * (this.target >= 0.53 ? 1 : 1.6);
+      ((base.radius || base.r) / this.close) * (this.target >= 0.53 ? 1.2 : extent);
     const max = distance * (this.targetClose - 1);
     for (const k of ["x", "y"]) this.pan[k] = limit(this.pan[k], -max, max);
   }
@@ -453,7 +468,7 @@ export class Scene {
         this.pan.y = this.shift.y;
         const at = point(e);
         this.wheel.push(limit(pixels, -180, 180), {
-          at, id: this.pickObject(e.target, at), outward: this.close <= 1.001,
+          at, id: this.zoomPick(e.target, at), outward: this.close <= 1.001,
         });
       },
       { passive: false },
@@ -570,6 +585,33 @@ export class Scene {
     el.addEventListener("pointercancel", (e) => end(e, true));
     el.addEventListener("lostpointercapture", (e) => end(e, true));
   }
+  pathHits(at, tolerance) {
+    if (!this.orbits || this.shower || this.inLibrary || this.flyIn || this.mapExit) return [];
+    return orbitHits(this.target >= 0.53 ? this.mapPaths : this.tracks, at, tolerance);
+  }
+  zoomPick(target, at) {
+    const label = target.closest(".body-tag")?.dataset.planet;
+    if (label) return label;
+    const disk = frontDisk(this.centers || [], at);
+    if (disk) return disk.id;
+    if (this.pathHits(at, 6).length) return "";
+    return this.pickObject(target, at);
+  }
+  previewAt(at, tolerance) {
+    if (this.flyIn || this.mapExit || this.inLibrary || this.shower) return;
+    const disk = frontDisk(this.centers || [], at);
+    if (disk) return { ids: [disk.id] };
+    const paths = this.pathHits(at, tolerance);
+    if (paths.length) return { ids: paths.map(p => p.id), orbit: true };
+  }
+  canApproach(id) {
+    return this.target >= 0.53
+      ? this.system.planets.some(p => p.id === id) || id === (this.system.id === "sol" ? "sun" : this.system.id + "-star")
+      : this.tracks?.some(p => p.id === id);
+  }
+  approach(id) {
+    if (this.canApproach(id)) this.onZoom(0, id);
+  }
   pickObject(target, at) {
     const label = target.closest(".body-tag")?.dataset.planet;
     if (label) return label;
@@ -625,7 +667,9 @@ export class Scene {
       y:
         this.h *
           (mobile
-            ? outer
+          ? this.h <= 535 && !outer
+            ? 0.252
+            : outer
               ? 0.303
               : 0.285
             : shortWide
@@ -700,7 +744,7 @@ export class Scene {
       this.tracks =
         this.body.starType && this.body.parent === this.system.id
           ? this.hostTracks(geom, epoch)
-          : satelliteTracks(this.body.id, this, geom, epoch);
+          : satelliteTracks(this.body.id, this, geom, epoch, orbitSteps(this.close, 96));
       // Keep label priority stable when two moons trade places in depth.
       this.paintOrder = this.tracks.slice().sort((a, b) => a.depth - b.depth);
       if (this.orbits)
@@ -722,7 +766,7 @@ export class Scene {
       );
     if (this.orbits) {
       for (const track of this.tracks) {
-        const highlight = this.highlightId === track.id;
+        const highlight = this.highlightId === track.id || this.previewIds?.includes(track.id);
         ctx.lineWidth = highlight ? 1.8 : 0.95;
         ctx.strokeStyle = highlight
           ? "#ffcf88"
@@ -796,6 +840,13 @@ export class Scene {
         .querySelector(".view-tools")
         .getBoundingClientRect();
       const scene = this.el.getBoundingClientRect();
+      const angle = this.el.querySelector("#angle")?.getBoundingClientRect();
+      this.angleBounds = angle?.width && {
+        x: angle.x - scene.x - 5,
+        y: angle.y - scene.y - 5,
+        w: angle.width + 10,
+        h: angle.height + 10,
+      };
       this.toolBounds = {
         x: toolbar.x - scene.x - 4,
         y: toolbar.y - scene.y - 4,
@@ -849,6 +900,9 @@ export class Scene {
               : initialY - (i - Math.floor((bottom - initialY) / 21)) * 21;
         if (candidate < top) break;
         if (underRail(candidate)) continue;
+        const angle = this.angleBounds;
+        if (angle && x + width > angle.x && x < angle.x + angle.w &&
+            candidate + 12 > angle.y && candidate - 12 < angle.y + angle.h) continue;
         if (
           used.some(
             (q) =>
@@ -907,27 +961,31 @@ export class Scene {
   }
   pathFor(p, now) {
     const day = Math.floor(now / 86400000);
-    if (this.orbitCache.get(p.id)?.day !== day) {
+    const steps = orbitSteps(this.mapExit?.scale ?? this.close, 120);
+    const cached = this.orbitCache.get(p.id);
+    if (cached?.day !== day || cached.steps !== steps) {
       const path =
         this.system.id === "sol"
-          ? orbitPath(p.id, 120, now)
-          : Array.from({ length: 121 }, (_, k) => ({
-              x: Math.cos((k * TAU) / 120) * p.distanceAU,
-              y: Math.sin((k * TAU) / 120) * p.distanceAU,
+          ? orbitPath(p.id, steps, now)
+          : Array.from({ length: steps + 1 }, (_, k) => ({
+              x: Math.cos((k * TAU) / steps) * p.distanceAU,
+              y: Math.sin((k * TAU) / steps) * p.distanceAU,
               z: 0,
             }));
-      this.orbitCache.set(p.id, { day, path });
+      this.orbitCache.set(p.id, { day, steps, path });
     }
     return this.orbitCache.get(p.id).path;
   }
   drawMapLines(project, t, now) {
+    this.mapPaths = null;
     if (t < 0.001 || !this.orbits) return;
+    this.mapPaths = [];
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = t;
     ctx.lineWidth = 0.8;
     this.system.planets.forEach((p, i) => {
-      const highlighted = p.id === this.highlightId;
+      const highlighted = p.id === this.highlightId || this.previewIds?.includes(p.id);
       ctx.lineWidth = highlighted ? 2 : 0.8;
       ctx.strokeStyle = highlighted
         ? "#ffd19b"
@@ -935,8 +993,9 @@ export class Scene {
           ? "#c89f6c99"
           : "#a7b0bd54";
       ctx.beginPath();
-      this.pathFor(p, now).forEach((v, j) => {
-        const q = project(v, p.distanceAU);
+      const path = this.pathFor(p, now).map(v => project(v, p.distanceAU));
+      this.mapPaths.push({ id:p.id, path });
+      path.forEach((q, j) => {
         if (j) ctx.lineTo(q.x, q.y);
         else ctx.moveTo(q.x, q.y);
       });
@@ -992,6 +1051,7 @@ export class Scene {
       h: 2 * sunRadius,
     });
     occupied.push(this.measureTools());
+    if (this.angleBounds) occupied.push(this.angleBounds);
     for (const { body, q, radius } of labels) {
       const width =
         Math.ceil(body.name.length * (this.w > 760 ? 8.5 : 7.3)) + 9;
@@ -1127,7 +1187,8 @@ export class Scene {
     this.close = mix(this.close, this.targetClose, factor);
     for (const k of ["x", "y"])
       this.shift[k] = mix(this.shift[k], this.pan[k], factor);
-    const scale = this.close.toFixed(1) + "×";
+    const digital = this.target === 0 && this.close > zoomLimit(objects.get(this.body.id)) + 0.01;
+    const scale = this.close.toFixed(1) + (digital ? "× · digital" : "×");
     if (this.zoomLabel.textContent !== scale)
       this.zoomLabel.textContent = scale;
     this.zoomLabel.hidden = this.close < 1.025 || this.inLibrary;
@@ -1397,10 +1458,11 @@ export class Scene {
     for (const [key, el] of this.tagNodes)
       if (!this.used.has(key)) el.hidden = true;
     const local = !this.inLibrary && !this.shower && this.target===0 && this.z<.01;
-    this.zoomIn.disabled=local && this.targetClose>=zoomLimit(objects.get(this.body.id));
+    const node = objects.get(this.target >= 0.53 ? this.system.id : this.body.id);
+    this.zoomIn.disabled=this.targetClose >= (this.shower ? 6 : lensRange(node, this.w, zoomLimit(node)));
     this.showApproach(
       local && this.body.id, this.close, this.globes.earthView,
-      this.approachPoint || {x:l.x-this.shift.x,y:l.y-this.shift.y},
+      this.approachPoint || {x:l.x-this.shift.x,y:l.y-this.shift.y}, false, digital,
     );
     this.onDraw?.(now);
   }

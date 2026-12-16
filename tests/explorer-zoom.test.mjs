@@ -83,7 +83,7 @@ test("Explorer can enter each modeled satellite and return to its parent", () =>
   }
   assert.equal(visited.size, 15);
 });
-test("Explorer zoom follows the visible disk and never jumps from empty space at the limit", () => {
+test("Explorer zoom follows the visible disk and keeps empty space beyond the old 6× stop", () => {
   const anchor = { x: 90, y: 90 };
   const points = [
     { id: "sun", x: 90, y: 90, r: 20, order: 2, area: 20 },
@@ -96,7 +96,7 @@ test("Explorer zoom follows the visible disk and never jumps from empty space at
   scene.centers = points;
   scene.zoom(-3, { x: 200, y: 220 });
   assert.equal(scene.target, 1);
-  assert.equal(scene.targetClose, 6);
+  assert.ok(Math.abs(scene.targetClose - Math.exp(3*1.06)) < 1e-8);
   const a = { x: 10, y: 0, r: 4 },
     b = { x: 60, y: 20, r: 100 };
   assert.deepEqual(approachGeometry(a, b, 0.5), { x: 35, y: 10, r: 20 });

@@ -46,7 +46,7 @@ const profiles = {
       b: "The closest planet is barely wider than Earth. A year here passes in less than four Earth days.",
       c: "Compare c with e. They have nearly identical radii, but c makes just over three circuits for each one by e.",
       d: "The largest planet in this system sits in the middle. It covers about 70% more of the star’s disk than b does in a central transit.",
-      e: "This orbit marks the outer edge of the close group. The gap between the orbits of e and f is nearly three times the distance from e to the star.",
+      e: "This orbit marks the outer edge of the close group. In the model, the gap from e to f is more than twice the distance from e to the star.",
       f: "The fifth world takes nearly six times as long as e to circle the star. It is about 17% wider than Earth.",
     },
   },
@@ -197,7 +197,7 @@ const profiles = {
   "kepler-90": {
     tag: "An eighth planet found with AI",
     intro:
-      "Eight planets fit within Earth’s distance from the Sun. A neural network helped spot the faint signal of i, third in line from the star.",
+      "The eight planets span roughly one Earth–Sun distance from their star. A neural network helped spot the faint signal of i, third in line from the star.",
     source: [
       "NASA · Finding Kepler-90 i in Kepler data",
       "https://www.nasa.gov/news-release/artificial-intelligence-nasa-data-used-to-discover-eighth-planet-circling-distant-star/",
@@ -210,7 +210,7 @@ const profiles = {
       e: "The middle member of a trio of similar-size planets completes almost four orbits each Earth year. Compare its silhouette with d and f.",
       f: "The last of the midsize trio, f is nearly the same width as d. Yet a year here lasts more than twice as long.",
       g: "The first of two giants covers about seven times as much of the star as its inner neighbor f in the transit model.",
-      h: "This Jupiter-size world is the widest of the eight. Its orbit is a little smaller than Earth’s and its year is about a month shorter.",
+      h: "This Jupiter-size world is the widest of the eight. Its modeled orbit is about the size of Earth’s and its year is about a month shorter.",
     },
   },
   "kepler-33": {

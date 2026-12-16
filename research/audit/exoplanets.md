@@ -12,7 +12,40 @@ The [NASA Exoplanet Archive](https://doi.org/10.26133/NEA45) is operated by Calt
 
 ## SCI-01 · P1 · Orbit consistency
 
-[The mass screen](science.md) still flags Kepler-186, Kepler-32 and Kepler-90. For those 18 planets the overview compares the catalog value with the two-body estimate in AU, approximately the cube root of stellar mass in solar units times the squared period in Julian years. Planet mass is neglected. The 20% screen is an editorial threshold. In particular the inputs for Kepler-32 c are all attributed to [Fabrycky et al. 2012](https://ui.adsabs.harvard.edu/abs/2012ApJ...750..114F/abstract). With 0.58 solar masses and 8.7522 days the comparison gives 0.0693 AU. The listed 0.09 AU still drives the map, light time and estimated flux. The atlas does not assume that combining papers caused the discrepancy. A coherent dynamical fit remains open.
+**Implemented and checked locally against the 8ff681b baseline.** [The mass screen](science.md) flags Kepler-186, Kepler-32 and Kepler-90. Their 18 planets previously used mutually inconsistent central estimates to draw the orbits, calculate light travel times and estimate starlight. In Kepler-32 c, for example, the 0.09 AU catalog value and 8.7522-day period imply about 1.27 solar masses. The atlas adopts 0.58 for its star. The 20% spread used to identify the three systems is an editorial screen. It says nothing about statistical significance or the correctness of individual fits.
+
+**Provenance.** On 16 December 2026 UTC the generator retrieved 74 composite records with signed errors for stellar mass, period and axis. All earlier values and paper links survived the refresh. The separate [Planetary Systems table](https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html) returned 252 rows for the three flagged hosts, including alternative studies. For each of 18 planets, the period, axis and host mass in its composite record matched an individual fit with the cited ADS bibcode and both error fields. These 54 checks allow different papers per field. The stellar mass used in the simulation comes from the innermost planet’s record. A missing uncertainty stays missing. Replacing one missing error with zero in a test copy caused the verifier to reject that fit.
+
+**What changed.** [Kepler’s third law](https://science.nasa.gov/resource/orbits-and-keplers-laws/) gives the model axis from the adopted host mass and each archived period. With mass in solar units, period in days and [JPL units](https://ssd.jpl.nasa.gov/astro_par.html), the calculation is `a = cbrt(1.3271244e20 × mass × (86400 × period / (2π))²) / 149597870700` AU. The viewer keeps the archived axis and its errors separate. Positions, map scale, comparisons, light time, flux and the illustrative palette use the same unrounded model value. The notes vary both mass and period together to their lower and upper reported values to illustrate sensitivity. That range has no confidence level. The other 56 orbits retain their original axes.
+
+| Planet | Archive axis and quoted errors (AU) | Derived axis (AU) | New / prior flux |
+|---|---:|---:|---:|
+| Kepler-32 f | 0.013 · unlisted | 0.01339 | 0.943 |
+| Kepler-32 e | 0.033 · unlisted | 0.03316 | 0.990 |
+| Kepler-32 b | 0.05 · unlisted | 0.05330 | 0.880 |
+| Kepler-32 c | 0.09 · unlisted | 0.06931 | 1.686 |
+| Kepler-32 d | 0.13 · unlisted | 0.1312 | 0.982 |
+| Kepler-186 b | 0.0343 ± 0.0046 | 0.03783 | 0.822 |
+| Kepler-186 c | 0.0451 ± 0.007 | 0.05741 | 0.617 |
+| Kepler-186 d | 0.0781 ± 0.01 | 0.08608 | 0.823 |
+| Kepler-186 e | 0.11 ± 0.015 | 0.1216 | 0.818 |
+| Kepler-186 f | 0.432 +0.171/−0.053 | 0.3926 | 1.211 |
+| Kepler-90 b | 0.074 ± 0.016 | 0.07616 | 0.944 |
+| Kepler-90 c | 0.089 ± 0.012 | 0.08810 | 1.020 |
+| Kepler-90 i | 0.1201380843 · unlisted | 0.1234 | 0.948 |
+| Kepler-90 d | 0.32 ± 0.05 | 0.3178 | 1.014 |
+| Kepler-90 e | 0.42 ± 0.06 | 0.4236 | 0.983 |
+| Kepler-90 f | 0.48 ± 0.09 | 0.5197 | 0.853 |
+| Kepler-90 g | 0.71704 ± 0.00729 | 0.7365 | 0.948 |
+| Kepler-90 h | 0.97062 ± 0.00986 | 0.9963 | 0.949 |
+
+The flux ratio is the square of the archive axis divided by the derived axis, with the host held fixed. Digits here aid reproduction. For Kepler-32 c the atlas now gives 34.6 seconds of light travel time and 12.2 times Earth’s irradiance. The period and stellar mass limits give a sensitivity range of 0.0673–0.0713 AU.
+
+- **Kepler-32.** The [archive](https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-32) attributes the period, 0.09 AU axis and 0.58 ± 0.05 solar masses to [Fabrycky et al.](https://doi.org/10.1088/0004-637X/750/2/114). Even a single citation can contain estimates that fail this test. [Swift et al.](https://arxiv.org/pdf/1301.0023#page=4) give c an axis of 0.067 ± 0.001 AU with a different host mass of 0.54 ± 0.02. This uncertainty belongs to the Swift solution alone.
+- **Kepler-186.** [Bolmont et al., section 2 and Tables 1–2](https://arxiv.org/pdf/1404.4368#page=3) explain the mismatch between transit-only and stellar constraints. All five modeled axes reproduce their set B to four decimal places with 0.478 solar masses. The atlas retains the archive radii and epochs. Its Kepler-186 f radius still comes from another stellar solution.
+- **Kepler-90.** The [KOI-351 archive](https://exoplanetarchive.ipac.caltech.edu/overview/KOI-351) and [Weiss et al.](https://www.ipac.caltech.edu/publication/2024ApJS..270....8W) include an alternative 1.108-solar-mass series. The atlas keeps its 1.2 ± 0.1 host. The periods for g and h come from [Shaw et al.](https://arxiv.org/pdf/2507.13588#page=8), whose analysis fits transit timing variations and radial velocities. The atlas’s circular clock cannot reproduce those variations.
+
+**Limits.** This resolves the common orbital scale in the visual model. Stellar fits remain uncertain. Planet masses, mutual perturbations and correlated errors are omitted. No photometric or dynamical refit was performed. Timing, transit silhouettes and surface colors remain illustrations.
 
 ## VIS-02 · P1 · Distinguish illustrations and inferences
 
@@ -29,10 +62,10 @@ TRAPPIST-1 b and c retain independent 15 μm false-color models. Checked nominal
 Run the data refresh only in a review checkout. A new query can change the snapshot. Use its real UTC date. The offline tests deliberately fail on any divergence in the adopted fields.
 
 ```sh
-python3 scripts/planet-studies.py /tmp/atlas-planets.csv YYYY-MM-DD --download
+python3 scripts/planet-studies.py /tmp/atlas-planets.csv YYYY-MM-DD --download --solutions /tmp/atlas-fits.csv
 node --test tests/planet-studies.test.mjs tests/identities.test.mjs tests/science.test.mjs
 cd tests/rendering
 node planet-studies.mjs chrome webkit firefox
 ```
 
-Local phone-size browser checks opened all 74 profiles, compared the source links, checked horizontal overflow and closed the dialogs. The pixel fixture exercised both rendering paths at two orientations. The test of spatial correlation holds object ID and flux constant across all four drawing conventions. These tests cannot establish the appearance of an unobserved surface or the current availability of every external paper.
+The local Chrome, Firefox and WebKit runs used a simulated 360 × 740 touch viewport. They opened all 74 profiles, checked radius errors and bibliographic links, inspected both axis values and light time for all 18 revised profiles, tapped Compare, checked overflow and closed each dialog. At 1366 × 850 the runs also opened Explorer’s orbital data for Kepler-32 c. These are browser checks. Physical devices remain untested. The earlier pixel fixture exercised both rendering paths at two orientations. The test of spatial correlation holds object ID and flux constant across all four drawing conventions. These tests cannot establish the appearance of an unobserved surface or the current availability of every external paper.

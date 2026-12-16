@@ -32,8 +32,14 @@ export function scaleFor(n) {
     km: diameter,
   };
   if (n.system) {
-    const km = n.system.planets.at(-1)?.distanceAU * AU;
-    if (km > 0) return { label: "Outermost planet’s semimajor axis", km };
+    const outer = n.system.planets.at(-1);
+    const km = outer?.distanceAU * AU;
+    if (km > 0) return {
+      label: outer.catalogDistanceAU != null
+        ? "Outermost planet’s modeled semimajor axis"
+        : "Outermost planet’s semimajor axis",
+      km,
+    };
   }
   for (const [key, value] of n.facts ?? []) {
     if (key === "Ring diameter" && /microarcseconds/.test(value)) {

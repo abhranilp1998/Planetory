@@ -366,6 +366,7 @@ function renderUI(v) {
     library || body.id !== "earth" || kind === "map" || kind === "shower";
   showAngle(0);
   $("#main").classList.toggle("profile-mode", kind === "profile");
+  $("#main").classList.toggle("moon-view", kind === "local" && !!body.satellite);
   $("#main").classList.toggle("map-mode", kind === "map");
   $("#system-crumb").textContent = system.name;
   $("#system-crumb").setAttribute("aria-label", system.name + " info");
@@ -521,7 +522,9 @@ function renderUI(v) {
     if (!local) {
       $("#profile-extra").innerHTML =
         '<button id="orbital-data" aria-label="More orbital data"><span class="data-label">Orbital data ↗</span>' +
-        fact("Semimajor axis", fmt(body.distanceAU, 4) + " AU") +
+        (body.catalogDistanceAU != null
+          ? fact("Modeled axis", "≈" + Number(body.distanceAU.toPrecision(3)) + " AU")
+          : fact("Semimajor axis", fmt(body.distanceAU, 4) + " AU")) +
         (exo
           ? fact("Radius", fmt(body.radiusEarth, 3) + " Earth radii")
           : fact("Gravity", body.gravity + " m/s²")) +
@@ -729,6 +732,7 @@ let angleStep = 0;
 function showAngle(index) {
   angleStep = index;
   $("#angle span").textContent = angles[index][1];
+  scene.toolBounds = null;
 }
 $("#angle").onclick = () => {
   scene.viewRings(angles[angleStep][0]);
@@ -772,7 +776,7 @@ fullscreen.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", syncFullscreen);
 document.addEventListener("webkitfullscreenchange", syncFullscreen);
-installPreviews((id) => info.open(id));
+installPreviews((id) => info.open(id), null, scene);
 setupFeedback(() => {
   info.close(true);
   const id = view.kind === "map" ? view.system.id :

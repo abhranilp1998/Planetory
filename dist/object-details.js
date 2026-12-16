@@ -10,7 +10,7 @@ import {
   moonIds,
   asteroidIds,
 } from "./cosmic-objects.js";
-import { orbitalPosition, SOURCES } from "./astronomy.js";
+import { orbitalPosition, SOURCES, twoBodyAxisAU } from "./astronomy.js";
 
 // NASA's metric Planetary Fact Sheet. Average orbital speed (km/s),
 // axial tilt (degrees), density (kg/m³) and mean temperature (°C).
@@ -193,6 +193,11 @@ const systemRange = (n) => {
   const p = n.system.planets;
   return [p[0], p.at(-1)];
 };
+function withErrors(value, upper, lower, unit) {
+  if (upper == null || lower == null) return value + " " + unit + " · uncertainty unlisted";
+  const error = upper === -lower ? " ± " + upper : " +" + upper + "/−" + (-lower);
+  return value + error + " " + unit;
+}
 export function factsFor(n) {
   const rows = [...n.facts];
   const p = n.body;
@@ -210,11 +215,14 @@ export function factsFor(n) {
     );
   } else if (p?.letter) {
     const system = objects.get(n.parent).system;
-    const [, , , , , , , , upper, lower] = measurements[p.id];
-    const uncertainty = upper === -lower ? " ± " + upper : " +" + upper + "/−" + (-lower);
+    const [, , , , , , , , upper, lower, axisHigh, axisLow] = measurements[p.id];
+    if (p.catalogDistanceAU != null) {
+      const index = rows.findIndex(([label]) => label === "Modeled semimajor axis");
+      rows.splice(index + 1, 0, ["Catalog semimajor axis", withErrors(p.catalogDistanceAU, axisHigh, axisLow, "AU")]);
+    }
     if (p.year) rows.push(["Discovery year", String(p.year)]);
     rows.push(
-      ["Radius", fmt(p.radiusEarth, 3) + uncertainty + " Earth radii"],
+      ["Radius", withErrors(fmt(p.radiusEarth, 3), upper, lower, "Earth radii")],
       ["Host distance", fmt(system.distanceLy) + " light-years"],
       ["Orbits per Earth year", fmt(365.256 / p.periodDays)],
       ["Detection method", "Transit"],
@@ -256,8 +264,8 @@ function studiesFor(n) {
     });
   }
   if (n.body?.letter)
-    include(measurements[n.id].slice(4, 8), ["radius", "period", "orbit size", "transit epoch"]);
-  include(system.slice(3), ["stellar radius", "temperature", "mass"]);
+    include(measurements[n.id].slice(4, 8), ["radius", "period", "catalog axis", "transit epoch"]);
+  include(system.slice(3, 6), ["stellar radius", "temperature", "mass"]);
   return Array.from(columns, ([index, names]) => {
     const [label, code] = papers[index];
     return [label + " · " + names.join(", "),
@@ -265,25 +273,37 @@ function studiesFor(n) {
   });
 }
 
-// NASA's composite table can combine different stellar and orbital fits.
-// See research/audit/science.md for the mass consistency check.
+const usesModel = (n) => n.body?.catalogDistanceAU != null ||
+  n.system?.planets[0]?.catalogDistanceAU != null;
+
 export function orbitCaveat(n) {
   const host = n.body?.letter ? n.parent : n.system ? n.id : null;
   if (!host || host === "sol") return "";
-  const mixed = ["kepler-186", "kepler-32", "kepler-90"].includes(host);
-  let provenance = "The catalog may combine measurements from different studies.";
-  if (mixed) {
-    provenance = "These periods and orbit sizes imply different masses for the same star.";
-    if (n.body) {
-      const mass = hosts[host][2];
-      const axis = Math.cbrt(mass * (n.body.periodDays / 365.25) ** 2);
-      provenance += " A two-body estimate using " + mass + " solar masses gives " +
-        Number(axis.toPrecision(3)) + " AU. The catalog lists " + n.body.distanceAU + " AU.";
-    }
+  if (usesModel(n)) {
+    const intro = "The catalog’s central values imply different masses for the same star. ";
+    const mass = hosts[host][2];
+    if (!n.body) return intro + "The map derives each orbit from its period and one stellar mass (" +
+      mass + " solar masses). The orbits are circular and transit times are approximate.";
+    return intro + "A two-body model using " + mass + " solar masses gives " +
+      Number(n.body.distanceAU.toPrecision(3)) + " AU. The catalog lists " + Number(n.body.catalogDistanceAU.toPrecision(5)) +
+      " AU. Light time, starlight and the map use the modeled semimajor axis.";
   }
-  return provenance + (n.body
+  return "The catalog may combine measurements from different studies." + (n.body
     ? " Light time and starlight estimates use the listed semimajor axis."
     : " Circular orbits illustrate the timing. Transit times are approximate.");
+}
+function orbitSensitivity(n) {
+  const [, , mass, , , , massHigh, massLow] = hosts[n.parent];
+  const row = measurements[n.id];
+  const [periodHigh, periodLow] = row.slice(12);
+  if ([massHigh, massLow, periodHigh, periodLow].some(x => x == null))
+    return "Incomplete input errors prevent an orbit sensitivity estimate.";
+  const edge = (dm, dp) => Number(twoBodyAxisAU(mass + dm, row[1] + dp).toPrecision(3));
+  return "Kepler’s third law uses the star’s mass (" + withErrors(mass, massHigh, massLow, "solar masses") +
+    ") and the planet’s period (" + withErrors(row[1], periodHigh, periodLow, "days") +
+    "). Varying both to their quoted limits gives " + edge(massLow, periodLow) +
+    "–" + edge(massHigh, periodHigh) + " AU. This sensitivity check excludes planet mass, " +
+    "mutual interactions and alternative stellar fits. It gives no confidence interval.";
 }
 export function referencesFor(n) {
   const refs = [[n.sourceLabel, n.source], ...studiesFor(n), ...(n.additionalSources || [])];
@@ -292,6 +312,15 @@ export function referencesFor(n) {
       "NASA Exoplanet Archive · Combining measurements",
       "https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html",
     ]);
+  if (usesModel(n)) {
+    refs.push(["NASA · Kepler’s laws", "https://science.nasa.gov/resource/orbits-and-keplers-laws/"]);
+    if (!n.body) refs.push(["JPL · Solar gravity and units", "https://ssd.jpl.nasa.gov/astro_par.html"]);
+    const host = n.body ? n.parent : n.id;
+    if (host === "kepler-186")
+      refs.push(["Bolmont et al. · Kepler-186, solution B", "https://arxiv.org/abs/1404.4368"]);
+    if (host === "kepler-90")
+      refs.push(["Shaw et al. · Timing variations of g and h", "https://arxiv.org/abs/2507.13588"]);
+  }
   if (physical[n.id])
     refs.push(
       ["NASA · Planetary fact sheet", SOURCES.facts],
@@ -351,10 +380,11 @@ export function notesFor(n) {
   const notes = [...(method ? [method] : []), n.evidence + "."];
   const caveat = orbitCaveat(n);
   if (caveat) notes.push(caveat);
+  if (n.body?.catalogDistanceAU != null) notes.push(orbitSensitivity(n));
   if (hosts[n.id] || hosts[n.parent])
     notes.push("NASA Exoplanet Archive composite values checked " + retrieved +
       ". The host uses the innermost planet’s catalog entry." +
-      (n.body?.letter ? " Radius errors follow the cited fit. Starlight is estimated from the star’s radius and temperature at the listed orbit size." : ""));
+      (n.body?.letter ? " Catalog errors follow the cited fits. Starlight is estimated from stellar radius, temperature and orbital distance." : ""));
   if (physical[n.id]) {
     notes.push(
       "Distances use the JPL orbital model at the displayed time. One AU is about 149.6 million km.",
@@ -470,6 +500,11 @@ export function defaultPeer(o) {
   if (o.starType) return o.id === "sirius" ? "betelgeuse" : "sirius";
   return o.id === "andromeda" ? "whirlpool" : "andromeda";
 }
+function comparisonAxis(p) {
+  return p.catalogDistanceAU != null
+    ? Number(p.distanceAU.toPrecision(3)) + " AU (model)"
+    : fmt(p.distanceAU, 5) + " AU";
+}
 export function comparisonRows(n) {
   if (n.asteroid) return n.facts;
   if (n.satellite)
@@ -494,7 +529,7 @@ export function comparisonRows(n) {
       ],
       [
         "Semimajor axis",
-        p.distanceAU ? fmt(p.distanceAU, 5) + " AU" : "384,400 km",
+        p.distanceAU ? comparisonAxis(p) : "384,400 km",
       ],
       ["Solar day", p.dayHours ? fmt(p.dayHours) + " h" : "Unknown"],
       ["Gravity", p.gravity ? fmt(p.gravity) + " m/s²" : "Not listed"],
@@ -505,8 +540,8 @@ export function comparisonRows(n) {
     return [
       ["Planets", String(n.system.planets.length)],
       ["Host type", n.system.starType],
-      ["Inner orbit", fmt(inner.distanceAU, 5) + " AU"],
-      ["Outer orbit", fmt(outer.distanceAU, 5) + " AU"],
+      ["Inner orbit", comparisonAxis(inner)],
+      ["Outer orbit", comparisonAxis(outer)],
       ["Shortest year", fmt(inner.periodDays, 3) + " d"],
       ["Longest year", fmt(outer.periodDays, 3) + " d"],
     ];
@@ -577,7 +612,7 @@ export function comparisonText(a, b) {
     const orbit = (n) => systemRange(n)[1].distanceAU;
     const [wide, compact] = [a, b].sort((x, y) => orbit(y) - orbit(x));
     return (
-      "The outermost listed orbit in the " +
+      "The outermost orbit shown in the " +
       displayName(wide) +
       " is about " +
       ratio(orbit(wide), orbit(compact)) +

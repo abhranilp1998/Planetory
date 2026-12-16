@@ -65,7 +65,10 @@ export function closeView(stage, guide) {
   marker.className = "zoom-site";
   marker.hidden = true;
   marker.setAttribute("aria-hidden", "true");
-  stage.append(panel, marker);
+  const readout = document.createElement("span");
+  readout.className = "lens-readout";
+  readout.hidden = true;
+  stage.append(panel, marker, readout);
   let dismissed = false,
     last = null,
     point = null;
@@ -79,7 +82,7 @@ export function closeView(stage, guide) {
     else if (last === "earth") enterEarth(point);
     else guide.click();
   };
-  return function update(id, zoom, view, anchor, archive = false) {
+  return function update(id, zoom, view, anchor, archive = false, digital = false) {
     observation = !!(photo && archive);
     const threshold = observation
       ? id === "sgr-a" || id === "m87-star"
@@ -93,6 +96,10 @@ export function closeView(stage, guide) {
       dismissed ||
       zoom < threshold ||
       (observation ? photo.hidden : guide.hidden);
+    const scale = zoom.toFixed(1) + (digital ? "× digital" : "×");
+    const display = stage.id === "sky-stage" && id && hide && digital;
+    if (readout.hidden === !!display) readout.hidden = !display;
+    if (display && readout.textContent !== scale) readout.textContent = scale;
     if (panel.hidden !== hide) panel.hidden = hide;
     if (hide) {
       if (!marker.hidden) marker.hidden = true;
@@ -126,8 +133,7 @@ export function closeView(stage, guide) {
     const coord = (v, dir) =>
       Math.abs(v).toFixed(1) + "°" + (v < 0 ? dir[1] : dir[0]);
     const tip =
-      zoom.toFixed(1) +
-      "×" +
+      scale +
       (observation
         ? " · From the archive"
         : point

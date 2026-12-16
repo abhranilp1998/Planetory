@@ -22,8 +22,10 @@ try {
       const map = url + "/assets/models/";
       const interruptTitan = process.env.PAGES !== "1";
       if (interruptTitan) {
+        // Exhaust the initial pair and the one bounded recovery. The
+        // manual Retry button must still work on a persistent outage.
         for (const file of ["titan-small.webp", "titan.webp"])
-          await page.route(map + file, route => route.abort(), {times:1});
+          await page.route(map + file + "*", route => route.abort(), {times:2});
       }
       page.on("requestfailed", request => {
         if (request.url().startsWith(map))

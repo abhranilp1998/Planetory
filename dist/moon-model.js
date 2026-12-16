@@ -13,13 +13,30 @@ let gpu, mimas;
 export function loadSurface(key, img = new Image()) {
   return loadModelImage("./assets/models/" + key + ".webp", img);
 }
-function imageAsset(key) {
-  if (!images.has(key)) {
-    images.set(key, loadSurface(key));
-    const detailed = [...images.keys()].filter((k) => !k.endsWith("-small"));
-    if (detailed.length > 6) images.delete(detailed[0]);
+// Keep six settled detail maps. Pending decodes have their own 15 s
+// deadline, so leaving and returning can share the same in-flight image.
+const recovered = new WeakSet();
+let recentDetail;
+function trimDetails() {
+  let settled = 0;
+  for (const [key, asset] of [...images].reverse()) {
+    if (key.endsWith("-small") || asset.state === "loading") continue;
+    if (++settled > 6) images.delete(key);
   }
-  return images.get(key);
+}
+function imageAsset(key) {
+  const detail = !key.endsWith("-small");
+  let asset = images.get(key);
+  if (!asset) {
+    asset = loadSurface(key);
+    images.set(key, asset);
+    if (detail) asset.ready.then(trimDetails);
+  } else if (detail && key !== recentDetail) {
+    images.delete(key);
+    images.set(key, asset);
+  }
+  if (detail) recentDetail = key;
+  return asset;
 }
 function assetsForMoon(id, large) {
   const preview = imageAsset(id + "-small");
@@ -32,27 +49,48 @@ function assetsForMoon(id, large) {
   }
   return { preview, detail };
 }
-export function moonStatus(id, large = false) {
-  const { preview, detail } = assetsForMoon(id, large);
+// Only a dual loss gets an automatic second attempt. Keep a working
+// preview during an HD outage and never double an already expired deadline.
+function recoverPair(preview, detail) {
+  if (preview.state !== "unavailable" || detail?.state !== "unavailable" ||
+      preview.timedOut || detail.timedOut || recovered.has(preview) ||
+      globalThis.navigator?.onLine === false) return;
+  recovered.add(preview);
+  preview.retry();
+  detail.retry().then(trimDetails);
+}
+function status(id, { preview, detail }) {
   if (id === "mimas" && mimas.state === "unavailable") return "unavailable";
-  if (
-    preview.state === "unavailable" &&
-    (!detail || detail.state === "unavailable")
-  )
+  // A small marker may use a detail image already in memory. Never fetch
+  // the large file just for a marker.
+  const map = detail || images.get(id);
+  if (preview.state === "unavailable" && (!map || map.state === "unavailable"))
     return "unavailable";
-  if (!(preview.image || detail?.image) || (id === "mimas" && !mimas.value))
+  if (!(preview.image || map?.image) || (id === "mimas" && !mimas.value))
     return "loading";
   return "ready";
 }
+export function moonStatus(id, large = false) {
+  const maps = assetsForMoon(id, large);
+  if (large) recoverPair(maps.preview, maps.detail);
+  return status(id, maps);
+}
 export async function prepareMoon(id, large = false) {
-  const { preview, detail } = assetsForMoon(id, large);
+  const maps = assetsForMoon(id, large);
+  const { preview, detail } = maps;
   await Promise.all([
     preview.ready,
     detail?.ready,
     id === "mimas" ? mimas.ready : null,
     id === "mimas" && large ? imageAsset("mimas-normal").ready : null,
   ]);
-  return moonStatus(id, large);
+  if (large && images.get(id) === detail) {
+    recoverPair(preview, detail);
+    if (preview.retrying || detail.retrying) await Promise.all([preview.ready, detail.ready]);
+  }
+  // Inspect the captured assets. A late completion must not re-request
+  // an evicted map or promote a stale visit ahead of the current one.
+  return status(id, maps);
 }
 export function moonDetailStatus(id) {
   return textureStatus([
@@ -62,11 +100,14 @@ export function moonDetailStatus(id) {
 }
 export function retryMoon(id, detailOnly = false) {
   const { preview, detail } = assetsForMoon(id, true);
-  if (!detailOnly) preview.retry();
-  detail.retry();
+  if (!detailOnly) {
+    recovered.add(preview);
+    preview.retry();
+  }
+  detail.retry().then(trimDetails);
   if (id === "mimas") {
     if (!detailOnly) mimas.retry();
-    imageAsset("mimas-normal").retry();
+    imageAsset("mimas-normal").retry().then(trimDetails);
   }
 }
 
@@ -184,8 +225,9 @@ export function drawMoon(ctx, id, x, y, r, pose, detail = false) {
   if (r < 0.5) return;
   const large = detail || r > 74;
   if (moonStatus(id, large) !== "ready") return false;
-  const full = large && imageAsset(id).image,
-    albedo = polarSurface(id, full || imageAsset(id + "-small").image);
+  const preview = images.get(id + "-small").image,
+    full = (large || !preview) && images.get(id)?.image,
+    albedo = polarSurface(id, full || preview);
   const useMesh = id === "mimas" && mimas.value;
   const lod = large ? 144 : r > 27 ? 48 : 24;
   const key = id + "/" + lod;

@@ -78,15 +78,65 @@ Use a new results directory for each mode. With STARS_ONLY=1, run.mjs and compar
 
 All 101 V magnitudes, B−V indices and source spectral strings matched. That agreement does not validate the current spectral class of every individual component. The more specific [spectroscopy overrides](science.md) remain. See [ESA's field definitions](https://hipparcos-tools.cosmos.esa.int/pstex/sect2_01.pdf#page=24). H58 counts components of an entry, H59 identifies the solution family and H61 describes fit quality. In the 17 two-component entries, 15 were graded A, one B and one C. Quality applies to the historical fit. A component fit does not prove a gravitationally bound system. An H58 of 1 cannot establish singleness either. The two bright Alpha Centauri components each occupy a separate linked entry.
 
-The model notes and profile facts now identify those 17 cases and the single disk shown. The 37 nonblank H59 solutions include 20 component fits (including three linked entries), nine orbital, five acceleration and three stochastic fits. Every star has its own ESA catalog link. The browser checks exercise the atlas links, without opening all external services. The [Castor record](https://hipparcos-tools.cosmos.esa.int/cgi-bin/HIPcatalogueSearch.pl?hipId=36850) was also checked directly.
+The first review identified these 17 cases in the notes and profile facts. STEL-06 and STEL-07 below add comparisons and change which disks are shown. The 37 nonblank H59 solutions include 20 component fits (including three linked entries), nine orbital, five acceleration and three stochastic fits. Every star has its own ESA catalog link. The browser checks exercise the atlas links, without opening all external services. The [Castor record](https://hipparcos-tools.cosmos.esa.int/cgi-bin/HIPcatalogueSearch.pl?hipId=36850) was also checked directly.
 
 | Entry | Evidence and interpretation |
 |---|---|
 | [Arcturus](evidence/p1-arcturus.png) | [Lacour et al.](https://www.aanda.org/articles/aa/pdf/2008/26/aa09611-08.pdf#page=8) found no evidence for the proposed companion in infrared interferometry. The A grade on the historical solution does not confirm the companion. |
-| Castor | [Torres et al.](https://arxiv.org/abs/2210.16322) describe three pairs. The illustration represents Castor Aa. |
+| Castor | [Torres et al.](https://arxiv.org/abs/2210.16322) describe three pairs. Deep Sky now compares Aa and Ba. |
 | Mizar | [Mamajek et al.](https://arxiv.org/pdf/0911.5028#page=3) describe two pairs. The single disk stands in for this quadruple and excludes Alcor. |
 | Algol | [Baron et al.](https://arxiv.org/abs/1205.0754) resolve the triple. The illustration represents the hot eclipsing primary. |
 
 As a screening check, propagate the J1991.25 Hipparcos directions linearly for 8.75 years using the tangent-plane proper motions. Compare with the rounded HYG J2000 positions, accounting for the cosine of declination. All except two are within 3 arcseconds. HIP 71681 and HIP 71683 differ by 14.93 and 17.43 arcseconds respectively. This calculation ignores orbital accelerations, perspective and correlated errors. The cause remains open. Both views caution against astrometric use. No positions or velocities were silently replaced.
 
 Run `python3 scripts/hipparcos-review.py /tmp/atlas-hip.csv --download` to refresh and compare. Omit the download flag to reuse a saved response. The script writes the comparison and the compact H58/H59/H61 lookup for records with nonblank H59. Use `node --test tests/hipparcos.test.mjs` for offline checks. From tests/rendering, `node hipparcos.mjs chrome webkit firefox` exercises the chart profiles at 320 × 640. Other multiple systems still require component-by-component literature checks.
+
+## STEL-06 · Historical double-star directions
+
+**P1 · Implemented and checked locally.** The original solution flags explained the single disk but did not show where Hipparcos placed the second source. Recovered [the 17 rows](stellar-pairs.csv) from the [ESA Gaia Archive](https://gea.esac.esa.int/archive/) on 16 December 2026 UTC. The 1997 Hipparcos catalog gives a historical fit at J1991.25. The image is a rendering of these measurements, independent of the chart's rounded J2000 positions. No telescope image was copied.
+
+```sql
+SELECT hip,ncomp,qual,m_hip,theta,rho,e_rho,dhp,e_dhp
+FROM public.hipparcos
+WHERE hip IN (9640,25930,26727,36850,41037,42913,50583,54061,60718,
+              65378,68702,69673,72105,78401,84012,86228,93506)
+ORDER BY hip
+```
+
+The [ESA definitions for H62–67](https://hipparcos-tools.cosmos.esa.int/pstex/sect2_01.pdf#page=28) specify brighter then fainter in Hipparcos light. The angle points from the first source to the second, counterclockwise from north on an east-left sky. The listed separation and magnitude errors are standard errors. The fitted bright-to-faint flux ratio is 10 raised to 0.4 times ΔHp. Equal-sized symbols keep brightness distinct from radius. Quality grades describe the fit, as summarized in [Perryman’s catalog summary](https://assets.cambridge.org/97805215/14897/excerpt/9780521514897_excerpt.pdf#page=6). They cannot confirm physical binding or count all members.
+
+| Object | HIP | Letters | Angle | Separation (arcsec) | Grade |
+|---|---:|---|---:|---:|---|
+| Almach | 9640 | AB | 63° | 9.576 | A |
+| Mintaka | 25930 | AD | 140° | 0.267 | A |
+| Alnitak | 26727 | AB | 164° | 2.419 | A |
+| Castor | 36850 | AB | 76° | 3.124 | C |
+| Avior | 41037 | AB | 132° | 0.463 | A |
+| Alsephina | 42913 | AB | 5° | 0.736 | A |
+| Algieba | 50583 | AB | 124° | 4.581 | A |
+| Dubhe | 54061 | AB | 270° | 0.672 | A |
+| Acrux | 60718 | AB | 113° | 4.102 | A |
+| Mizar | 65378 | AC | 152° | 14.431 | A |
+| Hadar | 68702 | AB | 234° | 0.871 | A |
+| Arcturus | 69673 | AB | 198° | 0.255 | A · excluded, see STEL-05 |
+| Izar | 72105 | AB | 341° | 2.867 | A |
+| Dschubba | 78401 | AB | 344° | 0.131 | A |
+| Sabik | 84012 | AB | 251° | 0.466 | A |
+| Sargas | 86228 | AB | 315° | 6.465 | B |
+| Ascella | 93506 | AB | 273° | 0.404 | A |
+
+Deep Sky shows 16 compact projections. Star info adds a calibrated map and a common angular scale retained across stars in the same document. At that scale 16 arcseconds span 100 SVG units. The [Dschubba capture](evidence/stellar-webkit-dschubba-common.png) illustrates merging symbols. These are drawn marker sizes, independent of telescope resolution. Letters refer specifically to H62, including AC for Mizar and AD for Mintaka. The diagrams remain fixed as the illustrative 3D scene turns. They cannot establish line-of-sight depth, current positions or an orbit. Each fit still requires independent scrutiny against later observations. Arcturus stays in the evidence file without adding a second symbol.
+
+## STEL-07 · Relative stellar radii
+
+**P1 · Implemented and checked locally.** The Deep Sky renderer painted one object per chart entry even for systems with published component radii. The scene and its model previews now compare two disks in each of these systems. Only the relative diameters are calibrated from these fits.
+
+| System | Radii in solar units | Interpretation |
+|---|---|---|
+| [Capella](evidence/stellar-firefox-gl-320-capella.png) | Aa 11.98 ± 0.57 and Ab 8.83 ± 0.33 | [Torres et al. 2015](https://arxiv.org/abs/1505.07461) derive about 4970 K and 5730 K. The larger giant is the cooler one. |
+| Menkalinan | A 2.762 ± 0.017 and B 2.568 ± 0.017 | [Southworth et al.](https://arxiv.org/abs/astro-ph/0703634) fit β Aurigae's eclipses. The smaller star is about 93% as wide. |
+| [Castor](evidence/stellar-chrome-gl-320-castor.png) | Aa 2.089 ± 0.005 and Ba 1.648 ± 0.011 | [Torres et al.](https://arxiv.org/pdf/2210.16322#page=10) constrain individual members of two subsystems. Four other stars are omitted. The historical Hipparcos AB fit concerns the subsystems. |
+
+Both disks turn with the same camera in depth order. The initial Castor comparison follows the old AB direction for illustration. Spacing is compressed for inspection. The other viewing angles, surface patterns, tints and spins are illustrative. There is no orbital epoch, live eclipse prediction or inference of size from brightness. The ordinary chart, list portraits and Explorer use single representatives. No new catalog entries were created. WebGL reuses one drawing buffer and crops each viewport. Software rendering reuses at most two detail buffers to avoid continually reallocating for unequal radii.
+
+Run `node --test tests/{science,hipparcos,stellar*}.test.mjs` and, from tests/rendering, `node stellar-companions.mjs chrome webkit firefox`. The local checks verified 16 directions, separations, common scale, return to fitted scale and removal of the diagram on Arcturus at 320 × 640. They checked visible pixels on both sides of each disk, the clear gap and Capella's changing projection on drag and reset at 1280 × 800. All three browsers passed with WebGL and the software fallback. The WebKit fallback simulates unavailable contexts. The phone viewport uses emulated touch. Screenshots caught a global 18 px icon rule shrinking the diagram and a narrow layout placing text over the star. The diagram now sizes independently and the smaller portrait layout reserves space for the controls. Physical phones and the published site require separate verification.

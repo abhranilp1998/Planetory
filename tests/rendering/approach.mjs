@@ -207,6 +207,11 @@ try {
         .getByRole("button", { name: "Dismiss atmosphere suggestion" })
         .click();
       await choice.waitFor({ state: "hidden" });
+      await plus.click();
+      const digital = page.locator(".lens-readout");
+      await digital.waitFor();
+      assert.ok(parseFloat(await digital.textContent()) > 16);
+      assert.match(await digital.textContent(),/digital/);
       await page.locator("#wider").click();
       assert.equal(await choice.isVisible(), false);
       await page.locator("#center").click();
@@ -238,6 +243,10 @@ try {
           .map((other) => other.id);
       });
       assert.deepEqual(overlaps, [], "controls must all stay reachable");
+      await explorer.click();
+      const readout = choice.locator("span").filter({ hasText: "digital" });
+      await readout.waitFor();
+      assert.ok(parseFloat(await readout.textContent()) > 12);
       await page.locator("#recenter").click();
       await choice.waitFor({ state: "hidden" });
       assert.deepEqual(errors, []);

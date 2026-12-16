@@ -10,6 +10,8 @@ Open **Feedback** in either view to email Abhranil Paul, suggest a change or edi
 
 Aim at a planet, moon or host star and keep scrolling or spreading two fingers to approach it. Reverse the gesture to move back out. Drag to turn the view. In Explorer, **Orbits** controls the path and axis guides. In Deep Sky, use **Labels**. Open **Scale & tilt** to read the angle in three dimensions.
 
+In a system view, hover over a visible orbit or hold it on a touch screen to identify its planet or moon. **View details** opens the measurements. **Fly closer** follows the body. At a crossing, select the name you want. Scroll along a line to enlarge the arc, then use **+** and **−** to keep the same focus. The [orbit guide](research/audit/orbit-focus.md) explains the camera and scale limits.
+
 Scroll over a description to read it, or over the exposed sky to zoom. Over a row of planets or scales, a vertical wheel moves along the row. You can also swipe sideways or focus a link and use ←, →, Home or End. During descent, pause between gestures to visit consecutive layers. Reverse to go back up. The [scrolling guide and tests](research/audit/scrolling.md) cover reduced motion and input handling.
 
 The [audit and issue register](research/audit/README.md) links the reproducible inventories, evidence and known limits. On browsers that report Data Saver, the Earth view skips night lights and the cloud image. Descent also skips that cloud image. The base map, zoom and controls remain available.
@@ -83,7 +85,7 @@ GitHub Pages publishes `dist/` after the checks pass on `main`. The browser poli
 
 ## Close-up controls
 
-In [Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#earth), scroll, pinch or use **+** to magnify a globe up to 12× or a star up to 16×. Earth also supports close-ups in Explorer. Above 6.2×, choose the atmosphere guide or dismiss the suggestion and continue rotating. Zoom back below 5.5× to reset it.
+In [Deep Sky](https://abhranilp1998.github.io/Planetory/cosmos.html#earth), scroll, pinch or use **+** on a globe or star. The buttons pause once at the guide scale, 12× for a planet and 16× for a star. Press again to continue. Digital magnification enlarges existing detail. Earth also supports close-ups in Explorer. Above 6.2×, choose the atmosphere guide or dismiss the suggestion and continue rotating. Zoom back below 5.5× to reset it.
 
 **Enter atmosphere** starts the Earth flight over the marked coordinates. The selection passes through single-use session storage in the same tab. If storage is blocked, choose a target inside the guide. **Explore solar layers** opens a four-stop guide from the photosphere to the corona. The Sun is a procedural illustration.
 
@@ -102,6 +104,8 @@ At **Rooftops** or **Street level**, use **Kolkata · Architecture** to visit Bo
 The flight target accepts city or landmark searches using the [Photon](https://github.com/komoot/photon) public service, only on submit. For heavy traffic use a dedicated instance. The optional Street View action sends the landing position and camera orientation to Google Maps when clicked. The renderer uses no Google Maps API key or imagery. Open Local data to inspect grid spacing and highlight height sources. Terrain and streets require Web Mercator coverage below about 85° absolute latitude.
 
 The local decoder in `dist/vendor/street-codecs.js` bundles @mapbox/vector-tile 2.0.4 (VectorTile and classifyRings), pbf 4.0.1 and earcut 3.0.2 via esbuild 0.25.12 with `--bundle --format=esm --target=es2020`. See [licences](./dist/vendor/street-licenses.txt).
+
+For Kepler-32, Kepler-90 and Kepler-186, [18 modeled orbits](research/audit/exoplanets.md) now use the same stellar mass within each system. The original catalog values and uncertainties remain available. [Stellar comparisons](research/audit/stellar.md) separate historical sky directions from published radius ratios and illustrative spacing.
 
 Planetary limb colours, atmospheric thickness and stellar activity are illustrations. Atmosphere guides link to the underlying science, including the inferred gas envelopes of Kepler-11 d, e and f. Mercury has a sparse exosphere and no bright rim.
 

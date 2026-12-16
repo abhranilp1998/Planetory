@@ -28,9 +28,27 @@
   visibility: visible;
   opacity: 1;
   scale: 1;
-}
-.quick-look.pinned {
   pointer-events: auto;
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.quick-look .peek-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.quick-look .peek-actions button {
+  width: auto;
+  padding-inline: 0;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.quick-look button:is(:hover,:focus-visible) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .peek-type {
   color: #ffcf94;
@@ -42,6 +60,7 @@
 }
 .quick-look strong {
   display: block;
+  overflow-wrap: anywhere;
   font-weight: 540;
   font-size: 22px;
   letter-spacing: -0.04em;
@@ -61,6 +80,7 @@
   align-items: baseline;
 }
 .peek-data b {
+  overflow-wrap: anywhere;
   text-align: right;
   font-weight: 490;
   color: #fff;
@@ -76,6 +96,27 @@
 }
 .quick-look button svg {
   width: 18px;
+}
+.quick-look .peek-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 42px;
+  padding: 0;
+  justify-content: center;
+}
+.quick-look.pinned .peek-type {
+  padding-right: 26px;
+}
+@media (max-width: 390px) and (orientation: portrait) {
+  #main.moon-view .hero-actions .action {
+    font-size: 12px;
+    padding-inline: 6px;
+    min-width: 0;
+  }
+  #main.moon-view .hero-actions i {
+    display: none;
+  }
 }
 [data-planet],
 .map-pin,
@@ -1527,4 +1568,18 @@
   #sky-stage[data-model="true"] .model-outputs {
     font-size: 11px;
   }
+}
+
+#sky-stage .lens-readout {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--mast) + 51px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border-radius: 12px;
+  font: 11px/1.35 ui-monospace, monospace;
+  color: #e3ebf9;
+  background: #0a101bd9;
+  pointer-events: none;
 }

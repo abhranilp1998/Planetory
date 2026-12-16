@@ -481,6 +481,28 @@ function exoplanet(
   };
 }
 
+// Kepler's third law for a negligible planet mass. The stellar mass is in
+// solar units. GM_sun (m³/s²) and au (m) from https://ssd.jpl.nasa.gov/astro_par.html
+export function twoBodyAxisAU(starMass, periodDays) {
+  const seconds = periodDays * 86400;
+  return Math.cbrt(1.3271244e20 * starMass * (seconds / TAU) ** 2) / 149597870700;
+}
+
+// The archived (a, P) pairs imply widely differing masses within these
+// three systems. Keep their original axes alongside a common-mass model.
+// Only model the audited cases. See SCI-01 in research/audit/exoplanets.md.
+function reconcileOrbits(system) {
+  if (!["kepler-186", "kepler-32", "kepler-90"].includes(system.id)) return system;
+  return {
+    ...system,
+    planets: system.planets.map((p) => ({
+      ...p,
+      catalogDistanceAU: p.distanceAU,
+      distanceAU: twoBodyAxisAU(system.mass, p.periodDays),
+    })),
+  };
+}
+
 export const EXOPLANET_SYSTEMS = [
   {
     id: "trappist-1",
@@ -621,7 +643,7 @@ export const EXOPLANET_SYSTEMS = [
     ],
   },
   ...moreSystems,
-];
+].map(reconcileOrbits);
 
 export function exoplanetPosition(body, date = Date.now()) {
   const julianDate = Number(date) / DAY_MS + 2440587.5;

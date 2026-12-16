@@ -14,7 +14,9 @@ from catalog import hosts
 planet = ('pl_rade', 'pl_orbper', 'pl_orbsmax', 'pl_tranmid')
 star = ('st_rad', 'st_teff', 'st_mass')
 selected = hosts + ['TRAPPIST-1', 'Kepler-186']
-fields = ['hostname', 'pl_name', *planet, *star, 'pl_radeerr1', 'pl_radeerr2']
+fields = ['hostname', 'pl_name', *planet, *star]
+fields += [key + suffix for key in ('pl_rade', 'pl_orbsmax', 'pl_orbper', 'st_mass')
+           for suffix in ('err1', 'err2')]
 fields += [key + '_reflink' for key in planet + star]
 query = ('select ' + ','.join(fields) + ' from pscomppars where hostname in (' +
          ','.join("'" + name + "'" for name in selected) + ') order by hostname,pl_orbper')
@@ -24,10 +26,27 @@ parser = argparse.ArgumentParser()
 parser.add_argument('csv', type=Path)
 parser.add_argument('retrieved', type=date.fromisoformat, help='UTC retrieval date (YYYY-MM-DD)')
 parser.add_argument('--download', action='store_true')
+parser.add_argument('--solutions', type=Path, help='Check the 18 modeled orbits against individual PS fits')
 args = parser.parse_args()
+review = ('Kepler-32', 'Kepler-186', 'KOI-351')
+fit_columns = ('hostname,pl_name,pl_orbper,pl_orbpererr1,pl_orbpererr2,'
+               'pl_orbsmax,pl_orbsmaxerr1,pl_orbsmaxerr2,st_mass,st_masserr1,st_masserr2,'
+               'pl_refname,st_refname,default_flag')
+fit_query = ('select ' + fit_columns + ' from ps where hostname in (' +
+             ','.join("'" + name + "'" for name in review) + ') order by hostname,pl_orbper')
 if args.download:
     with urlopen(url, timeout=90) as reply:
         args.csv.write_bytes(reply.read())
+    if args.solutions:
+        with urlopen('https://exoplanetarchive.ipac.caltech.edu/TAP/sync?' +
+                     urlencode(dict(query=fit_query, format='csv')), timeout=90) as reply:
+            args.solutions.write_bytes(reply.read())
+
+fits = {}
+if args.solutions:
+    with args.solutions.open() as stream:
+        for fit in csv.DictReader(stream):
+            fits.setdefault(fit['pl_name'], []).append(fit)
 
 papers, systems, planets = [], {}, {}
 
@@ -45,6 +64,22 @@ def reference(anchor):
 def measurements(row, keys):
     return [*[float(row[k]) for k in keys], *[reference(row[k + '_reflink']) for k in keys]]
 
+def errors(row, key):
+    # Empty uncertainties are unknown. An explicit zero would carry a different meaning.
+    return [float(row[key + k]) if row[key + k] else None for k in ('err1', 'err2')]
+
+def verify_fit(row, key):
+    # A composite may use separate studies for the three fields. Match the
+    # value and both errors to a single row with the credited ADS bibcode.
+    ref = 'st_refname' if key == 'st_mass' else 'pl_refname'
+    code = papers[reference(row[key + '_reflink'])][1]
+    for fit in fits.get(row['pl_name'], []):
+        if ('/abs/' + code + '/abstract' in fit[ref] and fit[key] and
+                float(fit[key]) == float(row[key]) and errors(fit, key) == errors(row, key)):
+            return
+    raise ValueError(f"No matching PS fit for {row['pl_name']} {key} from {code}")
+
+checked = 0
 with args.csv.open() as stream:
     for row in csv.DictReader(stream):
         host = row['hostname']
@@ -55,8 +90,15 @@ with args.csv.open() as stream:
         if key in planets:
             raise ValueError(key)
         if system not in systems:  # catalog.py uses the shortest-period planet's host row
-            systems[system] = measurements(row, star)
-        planets[key] = measurements(row, planet) + [float(row['pl_radeerr1']), float(row['pl_radeerr2'])]
+            systems[system] = measurements(row, star) + errors(row, 'st_mass')
+        planets[key] = (measurements(row, planet) + errors(row, 'pl_rade') +
+                        errors(row, 'pl_orbsmax') + errors(row, 'pl_orbper'))
+        if args.solutions and host in review:
+            for quantity in ('pl_orbper', 'pl_orbsmax', 'st_mass'):
+                verify_fit(row, quantity)
+            checked += 1
+if args.solutions and checked != 18:
+    raise ValueError('The reviewed systems have changed membership')
 if len(planets) != 74 or len(systems) != len(selected):
     raise ValueError('Catalog membership changed. Reconcile the atlas before regenerating.')
 
@@ -68,8 +110,8 @@ with Path('dist/planet-studies.js').open('w') as out:
     out.write(f'export const retrieved = "{args.retrieved}";\n')
     out.write('export const papers = [\n' + ''.join('  ' + compact(row) + ',\n' for row in papers) + '];\n')
     for name, table, schema in [
-        ('hosts', systems, 'Rsun, K, Msun, then the three paper indices'),
-        ('measurements', planets, 'Rearth, days, AU, transit JD, four paper indices, upper and lower radius errors'),
+        ('hosts', systems, 'Rsun, K, Msun, three paper indices, upper and lower mass errors'),
+        ('measurements', planets, 'Rearth, days, AU, transit JD, four paper indices, then upper and lower errors for radius, axis and period (null if unavailable)'),
     ]:
         out.write('// ' + schema + '\nexport const ' + name + ' = {\n')
         for key, row in table.items():

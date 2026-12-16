@@ -164,11 +164,11 @@ function inspect(n) {
       entry.texture = "512×256 generated";
       entry.surface = exoplanetView(body).label;
       const values = measurements[id];
-      assert.deepEqual(values.slice(0, 3), [body.radiusEarth, body.periodDays, body.distanceAU]);
+      assert.deepEqual(values.slice(0, 3), [body.radiusEarth, body.periodDays, body.catalogDistanceAU ?? body.distanceAU]);
       const links = new Set(values.slice(4, 8).map(index => papers[index][1]));
       entry.science = "PSCompPars 4 inputs / " + [...links].join(" + ");
-      if (["kepler-186", "kepler-32", "kepler-90"].includes(parent))
-        entry.orbit += " / SCI-01 inconsistent fit";
+      if (body.catalogDistanceAU != null)
+        entry.orbit += " / SCI-01 two-body model / archive axis retained";
       entry.lighting = exoplanetView(body).source ? "15 μm disk fit" : "illustrative / flux palette";
       entry.identity = exoplanetView(body).source ? "Webb fit / unresolved map" : "VIS-02 illustration / unresolved surface";
     } else if (!["phobos", "deimos"].includes(id)) {
@@ -211,8 +211,18 @@ function inspect(n) {
     if (hip) {
       entry.science = "HYG / ESA HIP " + hip + " V, B−V and archive spectrum";
       if (hipparcos[hip]) entry.science += " / " + hipparcos[hip];
-      if (hipparcos[hip]?.startsWith("2C"))
-        entry.identity = "P1 STEL-05 two-component fit / one disk";
+      if (n.skyPair) {
+        entry.identity = "STEL-06 Hipparcos J1991.25 diagram / representative disk";
+        entry.science += " / " + n.skyPair.labels + " " + n.skyPair.separation + " arcsec";
+      } else if (hip === 69673) {
+        entry.identity = "STEL-06 disputed Hipparcos fit / one disk";
+      }
+      if (n.radiusPair) {
+        entry.geometry = "Deep Sky pair / Explorer representative";
+        entry.identity = "STEL-07 fitted radius ratio" + (n.skyPair ? " / STEL-06 historical diagram" : "");
+        entry.science += " / " + n.radiusPair.reference[0];
+        entry.surroundings = "illustrative separation";
+      }
     }
     if (n.gravityDarkening) {
       const { pole, equator } = n.gravityDarkening;

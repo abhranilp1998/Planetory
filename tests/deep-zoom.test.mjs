@@ -10,7 +10,7 @@ function view(id, w = 390, h = 844) {
   const scene = Object.assign(Object.create(CosmicScene.prototype), {
     w,
     h,
-    stage: { classList: { toggle() {} }, dataset: {}, style: {} },
+    stage: { querySelector() { return null; }, classList: { toggle() {} }, dataset: {}, style: {} },
     canvas: {},
     glCanvas: {},
     clusters: {},
@@ -141,15 +141,19 @@ test("polar charts and full-image inspection retain their independent zoom", () 
   }
 });
 
-test("Zoom buttons can pass 6x without changing the focused Earth or Sun", () => {
+test("Zoom buttons reach the Earth and Sun guides and continue on the same body", () => {
   for (const [id,limit] of [["earth",12],["sun",16]]) {
     const scene=view(id);
+    const steps = [];
     for(let i=0;i<14;i++){
       scene.changeZoom(1.38);
       scene.draw();
+      steps.push(scene.goalZoom);
     }
     assert.equal(scene.node.id,id);
-    assert.equal(scene.goalZoom,limit);
+    assert.ok(steps.includes(limit));
+    assert.ok(steps.every((z,i) => !i || z > steps[i-1]));
+    assert.ok(scene.goalZoom > limit);
     scene.center();
     assert.equal(scene.goalZoom,1);
   }
