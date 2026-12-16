@@ -1,4 +1,4 @@
-# Verification log · 16 December 2026
+# Verification log · 16–17 December 2026
 
 ## Product assessment
 
@@ -132,3 +132,54 @@ node journey.mjs chrome firefox webkit
 | Failure handling | Isolated browser contexts on the same application files exercised interrupted atmosphere startup, restart, texture rejection, the 2048-pixel GPU limit and model retries. Tycho preview and automatic recovery were exercised separately. |
 
 GitHub Release remained v1.2.0. No tag or Release was created. The [register](register.csv) keeps uncertainty and unsupported conclusions visible even where the UI passed these checks.
+
+## Black holes, showers and outer moons
+
+Review on 17 December 2026 IST started from clean main at [c9c2c79](https://github.com/abhranilp1998/Planetory/commit/c9c2c79). The public Earth, calendar, Geminids, both black holes and both partial moons were captured before editing. The original launch returned the same bytes for the root, code files and versioned requests as this checkout.
+
+| Candidate | Local checks | GitHub Pages |
+|---|---|---|
+| [7c9b3b6](https://github.com/abhranilp1998/Planetory/commit/7c9b3b6) | 213 Node tests. [BH-01 and BH-02](black-holes.md). Native and software WebGL compared with CPU at three poses per source. Maximum mean absolute difference under 0.09 levels per channel. [Crops](evidence/p1-lenses.png) | [Workflow](https://github.com/abhranilp1998/Planetory/actions/runs/49884696965) succeeded. All 237 code requests matched. Both Disk angle actions, EHT images, zoom and return passed on Chrome, Firefox and WebKit after repeating timed-out page loads |
+| [ba7383f](https://github.com/abhranilp1998/Planetory/commit/ba7383f) | 217 Node tests. [MET-01 to MET-03](meteors.md). Three-engine calendar, optional guide failure and retry, direct trail click or tap, keyboard log and inspector. [Screenshots](evidence/p1-showers.png) | [Workflow](https://github.com/abhranilp1998/Planetory/actions/runs/49885606824) succeeded. All 237 code requests matched. Each engine passed all nine paused shower visits, rotation and reset. Fixed-date checks returned from the calendar through the shower to Earth |
+| [f85d5fc](https://github.com/abhranilp1998/Planetory/commit/f85d5fc) | 219 Node tests. [LUN-01 to LUN-03](moon-coverage.md). [Polar areas](evidence/p1-moons.png) and [highlight retention](evidence/p1-triton.png) | [Workflow](https://github.com/abhranilp1998/Planetory/actions/runs/49886508444) succeeded. All 237 code requests matched. The published preview and full maps passed in all three engines, both default rendering and no WebGL |
+
+### Evidence boundaries
+
+- Chrome 159 reported Apple M4 Metal, WebKit 27.2 reported Apple GPU, Firefox 162 reported ANGLE and Chromium 160 ran SwiftShader. Fallback checks disabled WebGL or returned a null context on WebKit. Simulated touch and viewport dimensions include 320 × 568, 320 × 640, 360 × 740, 390 × 844, 768 × 1024, 1366 × 850 and 1920 × 1080 across different fixtures. No physical mobile device, thermal or battery testing.
+- The final local catalog comparison sampled 220 bodies and stellar records in each of four engines with both paths. [Moon pixel measurements](moon-pixels.csv) extract the 12 dedicated moon models from the engine metrics files. Pose is the sample index in [the fixture](../../tests/rendering/sample.mjs). Mean absolute premultiplied RGB and alpha differences use nominal disk area. The last two columns are the brightness metrics for each path. Independent close-ups tested 72 crops at 768 × 432. The local interrupted-download cases included Miranda, Earth, Pallas and Tycho on the first moon candidate, before the Triton gain change.
+- The final three-engine local journey covered both directions between the Universe, Sun and Moon, all seven Earth flight stops and return. Chrome with simulated 80 ms latency and 500,000 bytes/s throughput opened the Earth dialog in 2,853 ms cold and 95 ms warm on the WebGL path in one local run. Resource transfers excluding the document were 2,044,970 and zero bytes respectively. Simulated data saving suppressed two overlays on the cold load. These are individual measurements on a local server.
+- All 45 distinct model, coverage, shower, parent, lens and license URLs sampled from the catalog returned HTTP 200. This checks reachability on this connection. The findings linked above distinguish the scientific products from the presentation and identify provenance limits.
+- Local frame check during an eight-second continuous drag on each black hole, Miranda, Triton and the Geminids reported 59.8–60.0 draws/s across ten Chrome runs at 1280 × 720, with and without WebGL. The longest observed gap was 33.4 ms. Other jobs were running. The counter measures application draws and says little about refresh, low-end phones or sustained load.
+
+### Public checks and loading
+
+At `f85d5fc`, the full Pages comparison covered 1,056 files totaling 52,261,639 bytes. All 1,171 requests including versioned URLs matched, covering 53,937,059 decoded bytes with repeated files counted. The verified Git tree for `dist/` is `074473ee785cf26263ef67093ce7d43b58bb387b`. The follow-up audit and test changes leave the app tree unchanged. This is evidence for the responding edge only.
+
+**QA-02.** The first public Chrome run compared a Triton preview with the detailed texture on return from Full image. The mean channel difference of 2.126 exceeded the limit of 2. The [journey](../../tests/rendering/model-journey.mjs) now waits for the viewer’s map request and decode before the first capture. No comparison limit changed. In the rerun, all 24 public visits to Sagittarius A*, M87*, Miranda and Triton across three engines and both rendering paths passed drag, zoom, reset, Disk angle or Mapped side, Full image, Escape, Sources and credits. Each reset and image return differed by 0.00 levels at two-decimal precision with reduced motion.
+
+The [close-up check](../../tests/rendering/moon-detail.mjs) now rejects a missing detailed map even if the preview produces similar pixels on both paths. All 72 local and 72 public crops passed after this change. The largest mean absolute green-channel difference between paths was 0.42 levels out of 255 on Mimas. This comparison tests rendering consistency at one crop per moon. Archive coverage and interpretation are documented [separately](moon-coverage.md).
+
+**LOAD-02.** During the public sweeps, a WebKit wait expired and a subsequent Chrome run at 360 × 740 showed [Titan unavailable](evidence/p1-titan-unavailable.png) after 20 seconds. The first sweep overlapped the asset comparison. No trace identified the cause of the initial loss. In a repeat, [Sources](../../tests/rendering/moon-sources.mjs) passed all 72 checks of notes, links and panel width across Explorer and Deep Sky without a retry. The rapid route changes still logged canceled image requests on Chrome and Firefox. The test routes requests through Playwright, which affects normal caching. A successful Sources check alone cannot establish that the full map loaded.
+
+An isolated public Chrome visit loaded both Titan images with HTTP 200. Blocking both initial requests in a separate browser session triggered Retry. Tapping it fetched both maps with fresh URLs, restored the [selectable model](evidence/p1-titan-retry.png) and exposed the haze explanation. The local suite repeats the two failures and recovery on all three engines. This verifies recovery, while the original transient failure remains open. No server fault or correlation with normal visitor traffic has been established.
+
+### Reproduction
+
+Run the Node tests and regenerate the audit from the repository root. Use the following commands from tests/rendering after installing the locked dependencies. Prefix individual UI checks with `PAGES=1` for production. Keep the full catalog, failure injection and throttled-network tests local. Use a separate empty RESULTS directory for each host.
+
+```sh
+export RESULTS="$(mktemp -d)"
+REQUIRE_GPU=1 node lenses.mjs chrome webkit firefox swiftshader
+SOFTWARE=1 node lenses.mjs chrome webkit firefox
+node meteors.mjs chrome webkit firefox
+node shower-journey.mjs chrome webkit firefox
+node moon-sources.mjs chrome webkit firefox
+node moon-coverage.mjs chrome webkit firefox
+node moon-detail.mjs chrome webkit firefox
+node model-journey.mjs chrome webkit firefox
+node run.mjs chrome webkit firefox swiftshader
+node compare.mjs chrome webkit firefox swiftshader
+node recovery.mjs chrome webkit firefox
+node journey.mjs chrome webkit firefox
+node loading.mjs
+```

@@ -30,6 +30,20 @@ async function visit(page, prefix, id) {
   if (page.url() !== route) await page.goto(route);
   await page.waitForFunction(name => document.querySelector("#sky-title")?.textContent === name &&
     !document.querySelector(".model-notice:not([hidden]), #sky-stage.flying"), body.name);
+  if (!hole) {
+    // A visible preview is already usable. A full map arriving during Full
+    // image must not masquerade as a pose change. Wait for the viewer to
+    // request the large asset before joining its existing decode promise.
+    await page.waitForFunction(path => performance.getEntriesByType("resource")
+      .some(entry => entry.name.endsWith(path) && entry.responseEnd > 0),
+      "/assets/models/" + id + ".webp", {timeout:20000});
+    const state = await page.evaluate(async key => {
+      const {prepareMoon, moonDetailStatus} = await import("./moon-model.js");
+      await prepareMoon(key, true);
+      return moonDetailStatus(key);
+    }, id);
+    assert.equal(state, "ready", id + " detailed texture");
+  }
   await page.evaluate(() => document.fonts.ready);
   const focus = page.locator("#focus-object");
   const settle = async () => {

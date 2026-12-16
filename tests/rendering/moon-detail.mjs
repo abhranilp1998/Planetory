@@ -22,7 +22,7 @@ try {
         const errors = await configure(page, engine, cpu, url);
         await page.goto(url + (live ? "/" : "/test.html"));
         const results = await page.evaluate(async () => {
-          const { drawMoon, prepareMoon } = await import("./moon-model.js");
+          const { drawMoon, prepareMoon, moonDetailStatus } = await import("./moon-model.js");
           const { homePose } = await import("./orientation.js");
           const { moonRadii } = await import("./moon-geometry.js");
           const canvas = document.createElement("canvas");
@@ -36,7 +36,11 @@ try {
             CanvasRenderingContext2D.prototype.drawImage.call(this, source, ...rest);
           };
           for (const id of Object.keys(moonRadii)) {
-            await prepareMoon(id, true);
+            // A preview can still produce nonblank, matching GPU and CPU
+            // crops when both renderers have lost the detailed map.
+            const status = await prepareMoon(id, true);
+            if (status !== "ready" || moonDetailStatus(id) !== "ready")
+              throw Error(id + " detailed map unavailable");
             ctx.clearRect(0, 0, 768, 432);
             // A bright asymmetric crop of the home pose, with the full
             // projected disk exceeding 3000 pixels in both dimensions.

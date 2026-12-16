@@ -19,6 +19,20 @@ try {
     try {
       const page = await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:"reduce"});
       const errors = await configure(page, engine, false, url);
+      const map = url + "/assets/models/";
+      const interruptTitan = process.env.PAGES !== "1";
+      if (interruptTitan) {
+        for (const file of ["titan-small.webp", "titan.webp"])
+          await page.route(map + file, route => route.abort(), {times:1});
+      }
+      page.on("requestfailed", request => {
+        if (request.url().startsWith(map))
+          console.log("request failed", request.url().slice(map.length), request.failure()?.errorText);
+      });
+      page.on("response", response => {
+        if (response.url().startsWith(map) && !response.ok())
+          console.log("bad status", response.url().slice(map.length), response.status());
+      });
       page.setDefaultTimeout(12000);
       page.setDefaultNavigationTimeout(60000);
       for (const deep of [false,true]) {
@@ -26,10 +40,29 @@ try {
         for (const id of Object.keys(moonRadii)) {
           const body = objects.get(id);
           await page.goto(url + destination + id);
+          // Separate the 15 s model timeout from the UI's ability to recover.
+          // A retry is reported and never counted as a clean initial load.
+          const unavailable = ".model-notice[data-state=unavailable]:not([hidden])";
           await page.waitForFunction(([title,name]) =>
             document.querySelector(title)?.textContent === name &&
-            !document.querySelector(".model-notice:not([hidden]),#sky-stage.flying"),
-            [deep ? "#sky-title" : "#hero-title",body.name]);
+            !document.querySelector(".model-notice[data-state=loading]:not([hidden]),#sky-stage.flying"),
+            [deep ? "#sky-title" : "#hero-title",body.name], {timeout:20000}).catch(async error => {
+              await page.screenshot({path:resolve(out,engine+"-"+id+"-sources-failure.png")});
+              console.log(engine, destination, id, errors,
+                await page.locator(".model-notice:not([hidden])").allTextContents());
+              throw error;
+            });
+          const retry = page.locator(unavailable + " button").first();
+          if (interruptTitan && !deep && id === "titan")
+            await retry.waitFor({timeout:5000});
+          if (await retry.isVisible()) {
+            console.log("retry required", engine, destination, id);
+            await page.screenshot({path:resolve(out,engine+"-"+id+"-retry.png")});
+            await retry.tap();
+          }
+          await page.locator(".model-notice:not([hidden])").first().waitFor({state:"hidden",timeout:20000});
+          if (interruptTitan && !deep && id === "titan")
+            await page.locator('.hit[data-id="titan"]:not([hidden])').waitFor();
           await page.locator(deep ? "#notes-open" : "#hero-secondary").tap();
           const info = page.locator(".oi-dialog[open]");
           assert.equal(await info.locator("#oi-name").textContent(),body.name);

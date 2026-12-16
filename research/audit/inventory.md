@@ -34,8 +34,10 @@ Flags identify review candidates, not established failures. Use the prefix and r
 
 | Key | Priority | Current behavior and reason | Expected follow-up and limit |
 |---|---|---|---|
-| VIS-02/id | P1 | Shared stellar, planetary, meteor, lens or volume treatment. Shape, geography or depth may be unresolved | Compare close views, label illustrative detail and use independent geometry only if justified. A shared technique alone does not establish pixel duplication |
-| VIS-01/id | P1 | Miranda and Triton have polar coverage gaps | Check rotated and default mapped views, preserve explicit uncertainty |
+| VIS-02/id | P1 | Shared stellar, planetary or volume treatment. The original meteor and lens flags have separate findings below. Shape, geography or depth may be unresolved | Compare close views, label illustrative detail and use independent geometry only if justified. A shared technique alone does not establish pixel duplication |
+| BH-01/id | P1 | Both sources share one non-spinning metric. Plasma structure and motion are inferred | See [separate EHT comparisons](black-holes.md). Display inclination is a model parameter |
+| MET-01/id | P1 | Nine peak finders share a tangent-plane projection and illustrative trails | See [per-shower review](meteors.md). Surroundings name the associated or proposed parent. The finder is independent of a local sky forecast |
+| LUN-01–03/id | P1 | Two northern coverage gaps, varying texture detail across twelve moons and clipped highlights on Triton | [Coverage review](moon-coverage.md) and [pixel results](moon-pixels.csv). A mask on a source texture cannot supply missing observations |
 | BELT/id | P1 | Fitted shapes and alternate pole solutions rely on incomplete observational constraints | Compare against the linked model, [shape audit](../README.md) and [photometry](../photometry.md). Show alternate interpretations where defensible |
 | SPIN/id | P1 | Absolute model period differs by over 1% from the bundled belt catalog. Signed rates preserve spin direction | Review both measurements and inspector disclosure. A difference does not justify overwriting either value |
 | GEO/id | P1 | Heights at rooftop and street stops include estimates, particularly when footprints lack height data | Inspect the source overlay against representative surveyed buildings. Retain the fallback legend and avoid inferring unseen detail |

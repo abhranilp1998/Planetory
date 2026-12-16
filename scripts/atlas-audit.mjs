@@ -182,6 +182,9 @@ function inspect(n) {
         assert.ok(evidence.length >= 2 && moonNote(id), id);
         entry.science = "LUN-02 / " + evidence.at(-1)[0] + " (context)";
         entry.texture += " VTAD";
+        entry.texture += " / " + texture("models/" + id + "-small") + " preview";
+        if (id === "mimas") entry.texture += " / " + texture("models/mimas-normal") + " normal";
+        if (id === "titan") entry.loading = "LOAD-02 / transient loss, retry tested";
         entry.surface = id === "titan" ? "visible haze" : "variable source resolution";
         entry.identity = "LUN-02 / " + moonNote(id);
         if (polarMoon(id)) {
