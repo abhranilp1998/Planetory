@@ -6,6 +6,8 @@
 
 Explore Earth and the Solar System, fly to nearby stars and galaxies, and compare objects using their measured properties. The atlas runs as a static website with native JavaScript modules. The complete app, including textures and fonts, lives in `dist/`.
 
+[Changes since v1.2.0](research/audit/release-changes.md) · [Science, motion and model checks](research/audit/release-verification.md)
+
 Open **Feedback** in either view to email Abhranil Paul, suggest a change or edit a catalog entry. The [contribution guide](CONTRIBUTING.md) covers issues, data corrections, pull requests and private security reports.
 
 Aim at a planet, moon or host star and keep scrolling or spreading two fingers to approach it. Reverse the gesture to move back out. Drag to turn the view. In Explorer, **Orbits** controls the path and axis guides. In Deep Sky, use **Labels**. Open **Scale & tilt** to read the angle in three dimensions.

@@ -1,0 +1,54 @@
+# Deep Sky release checks · 16 December 2026 UTC
+
+## COS-01 · P0 · Radiation-only expansion
+
+The text said doubling the separation **takes** four times the current age. For freely expanding markers in a flat radiation-only universe, [Trodden & Carroll](https://ned.ipac.caltech.edu/level5/Sept03/Trodden/Trodden2_3.html) give a scale factor proportional to √t. Starting at age t, the universe reaches twice the spacing at age 4t. The elapsed interval is 3t. The original curve was correct. The [catalog text](../../dist/cosmic-catalog.js) now distinguishes the two ages and gives an example within the slider range.
+
+**Verified locally.** The [regression tests](../../tests/deep-sources.test.mjs) check the numerical example and compare the derivative of each of the four curves with the flat Friedmann equation at six times over the slider interval. Matter-only and vacuum-only both have normalized expansion rate 2/3 at the reference time, as the notes say. The vacuum time origin is arbitrary. The mixed curve omits radiation and cannot describe the earliest universe. No other elapsed-time error was found in those four descriptions.
+
+In Chrome, Firefox and WebKit at 1280 × 820, opened `cosmos.html#radiation-only`, pressed Home then five right arrows, followed by another 75 right arrows. With reduced motion and WebGL disabled, all three showed factor 0.500 at 0.25 and 1.000 at 1.00. The canvas follows the numeric controls on its next render. After the matching canvas label appeared, the two bright marker centers measured about 81 and 163 pixels apart respectively in each browser. Switching through all four models preserved 1.000 at reference time. This checks a fixed-camera local example. It does not establish physical-device performance or publication.
+
+## STEL-11 · P0 · Alpha Centauri chart positions
+
+**Finding.** HIP 71683 is Rigil Kentaurus (A, G2 V) and HIP 71681 is Toliman (B, K1 V). The component identities are correct. Downloading the [original HYG v4.0 file](https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT) and rerunning `named_stars` from [the extractor](../../scripts/catalog.py) reproduced all 101 raw atlas rows. The compressed source SHA-256 was `8e3ff9e67445e558a759b117910850cff1b1d4d492f45f715c2ee2db3d869bac`. The [original offset screen](stellar.md#stel-05--hipparcos-component-solutions) remains in [hipparcos.csv](hipparcos.csv) as evidence about that extract.
+
+The [ESA Hipparcos archive](https://gea.esac.esa.int/archive/) gives different motions in mas per Julian year for A (−3678.19, +481.84) and B (−3600.35, +952.11). The [catalog definitions](https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/hipparcos.html) specify μᵅ* = (dα/dt) cos δ. Both HYG rows list A’s motion. For **both** J1991.25 coordinates, adding 8.75 years of A’s rates directly to the two angles, omitting division by cos δ for right ascension, reproduces the HYG J2000 values to every printed decimal. This arithmetic identifies a source discrepancy without assuming access to the upstream code.
+
+| Component | HYG right ascension (h), declination (°) | Adopted J2000 chart (h, °) | Difference from simple Hipparcos propagation, before → after |
+| --- | --- | --- | --- |
+| A · 71683 | 14.660765, −60.833976 | 14.66012, −60.8341 | 17.43″ → 0.65″ |
+| B · 71681 | 14.660346, −60.838300 | 14.65976, −60.8370 | 14.93″ → 0.70″ |
+
+The “before” differences use the atlas’s originally rounded directions. These residuals are diagnostics, not observational uncertainties.
+
+**Correction.** The [shared chart directions](../../dist/chart-directions.js) replace only the two position pairs after import. The chart, horizon, stellar profiles, nearby-star comparisons and meteor finder read the same directions. The raw data and license remain intact. Both profiles and both charts cite [Akeson et al. (2021), tables 8–9](https://arxiv.org/pdf/2104.10086#page=15).
+
+1. Use the J2019.5 ICRS barycenter (219.85892215°, −60.83163195°), proper motion (−3639.95, +700.40) mas/yr, radial velocity −22.3796 km/s and parallax 750.81 mas. In an orthonormal radial, east, north basis, form the vector (1 + Δt vᵣ/d, Δt μᵅ*, Δt μδ) for Δt = −19.5 years. Convert motions to radians/year and radial speed to the distance units per year. Convert the vector back to equatorial angles. This gives approximately (219.89937°, −60.83542°).
+2. Solve Kepler’s equation at J2000.0 with the table 8 relative orbit. The projected B-minus-A vector is about −9.54″ east, −10.43″ north. Multiply by −0.45734 for A and +0.54266 for B and add to the barycenter in its tangent plane, applying the RA cosine correction. The rounded directions yield 14.10″ separation, versus 14.13″ from the orbit and 19.51″ from the old rounded rows.
+3. As a consistency check, the same procedure at J1991.25 recovers both Hipparcos positions to within 0.10″. The orbital study also used Hipparcos, so this is not an independent data set. The [tests](../../tests/deep-sources.test.mjs) independently calculate the projected orbit and propagate each component linearly from the original ESA row. They check orientation, epoch, separation, individual coordinates, citations and preservation of the rest of HYG.
+
+**Verified locally.** Chrome, Firefox and WebKit at an emulated 320 × 640 opened each star, checked both displayed coordinates and the orbital reference, and checked for horizontal overflow. The positions are approximate chart estimates, with no propagated covariance, changing orbital elements, differential light-time calculation or observer parallax. They are unsuitable for precision astrometry. Night Sky still rotates static J2000 directions without individual stellar motion to the observing date.
+
+## Source checks
+
+| Scope | Evidence and result | Limits |
+| --- | --- | --- |
+| Named chart stars | Replayed `scripts/hipparcos-review.py` with a saved response and refreshed the [ESA archive](https://gea.esac.esa.int/archive/) query in a temporary checkout. The 101 Hipparcos magnitudes, color indices and spectral strings matched. Both generated files matched byte for byte. 37 entries had nonblank fit flags. | Historical catalog comparison. STEL-11 covers both position exceptions. Archive spectra can be composite. |
+| Selected stellar profiles | Fitted radii in solar units matched [Alpha Centauri](https://arxiv.org/abs/1610.06185) at 1.2234 and 0.8632, [Capella](https://arxiv.org/abs/1505.07461) at 11.98 and 8.83, and [Menkalinan](https://arxiv.org/abs/astro-ph/0703634) at 2.762 and 2.568. [ESO](https://www.eso.org/public/news/eso2414/) confirms Barnard b’s 3.15-day period. [NASA](https://science.nasa.gov/asset/hubble/vega-webb-compass-image/) distinguishes Vega’s 100-billion-mile disk diameter from dust seen 23 billion miles out. | Adopted fits, rounded conversions and selected claims. They do not resolve surface texture or establish projected spacing today. |
+| Exoplanets | Requeried the [NASA Exoplanet Archive TAP service](https://exoplanetarchive.ipac.caltech.edu/TAP/) with `scripts/planet-studies.py`. The 74 [composite records](https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html) and 14 adopted host rows reproduced `planet-studies.js` byte for byte. Repeated offline with the same data. Within 252 individual PS rows, the script matched periods, axes, host masses, their errors and references for the 18 planets with reconciled display orbits. | Confirmation of the selected fields and publications. Composite rows can mix incompatible fits. This does not validate simultaneous orbital phases or update the original observation epochs. |
+| Selected planets | [NASA’s Kepler-186 f entry](https://science.nasa.gov/exoplanet-catalog/kepler-186-f/) gives 129.9 days, 1.17 Earth radii and 0.432 AU, the catalog axis. The [reconciled model](exoplanets.md) distinguishes its derived axis. [Gillon et al.](https://arxiv.org/abs/2509.02128) give dayside brightness temperatures of 490 ± 17 and 369 ± 23 K at 15 μm for TRAPPIST-1 b and c. | Band-specific fits. The nightsides are poorly constrained. The phase curves cannot establish surface features. |
+| Galaxies | [NASA/Webb](https://science.nasa.gov/missions/webb/peering-into-the-tendrils-of-ngc-604-with-nasas-webb/) places NGC 604 in M33 at 2.73 million light-years and reports over 200 O and B stars. [NASA/Hubble](https://science.nasa.gov/asset/hubble/galactic-wreckage-in-stephans-quintet/) places foreground NGC 7320 at about 40 million light-years and the interacting group at about 290 million. | This checks selected host relationships and distances. The illustrated three-dimensional depths are schematic. |
+| Black holes | EHT ring diameters agree with the 2017 measurements of [Sagittarius A*](https://arxiv.org/abs/2311.08680) at 51.8 ± 2.3 μas and [M87*](https://arxiv.org/abs/1906.11238) at 42 ± 3 μas. The latter paper gives 6.5 ± 0.7 billion solar masses. [ESO](https://www.eso.org/public/news/eso2208-eht-mw/) gives about four million solar masses for Sagittarius A*. | The rings trace emission. They are distinct from event horizons. The [Hubble galaxy page](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-87/) rounds M87’s distance to 54 million light-years and [NASA’s account of the EHT observation](https://science.nasa.gov/universe/exoplanets/the-giant-galaxy-around-the-giant-black-hole/) uses 55 million. Both refer to the same system. The simulated disk angles remain illustrative. |
+| Cosmology | [NASA’s universe glossary](https://science.nasa.gov/universe/glossary/) supports the rounded cosmic age of 13.8 billion years and CMB last scattering near 380,000 years. [Planck 2018](https://arxiv.org/abs/1807.06209) gives H₀ = 67.4 ± 0.5 km/s/Mpc and Ωₘ = 0.315 ± 0.007 in base ΛCDM, consistent with the illustrative curve and radial distance integration. | The dark-energy fraction 0.685 follows from assuming flat space and negligible radiation. No independent re-reduction of the redshift catalogs or new cosmological inference. |
+
+## Reproduce
+
+The 109 local tests below passed. Run the generators only in a disposable copy since they write the catalog outputs. For a new retrieval, supply its actual UTC date. To replay a saved response, omit `--download`.
+
+```sh
+node --test tests/{deep-sources,black-holes,science,stellar-companions,stellar-geometry,stellar-quality,stellar-science,hipparcos,planet-studies,galaxy-guide,galaxy-morphology,identities,object-details,sky-expansion,models,transit,volumes,atlas,observer,sky-picking}.test.mjs
+python3 scripts/hipparcos-review.py /tmp/atlas-hip.csv --download
+python3 scripts/planet-studies.py /tmp/atlas-nea.csv YYYY-MM-DD --download --solutions /tmp/atlas-ps.csv
+```
+
+This is a targeted release review. Claims outside the checks above, recent literature updates and physical devices remain outside this verification.

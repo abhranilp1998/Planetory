@@ -6,6 +6,8 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 ## Current review
 
+[Changes since v1.2.0](release-changes.md) · [Release checks and limits](release-verification.md) · [Solar System sources](release-solar.md) · [Deep Sky sources](release-deepsky.md)
+
 [Model review](model-quality.md) links the [292-route browser register](model-quality.csv), contact sheets, [488 rock presentations](rock-quality.csv), [stellar images](star-quality.md), [planet measurements](planet-quality.md), [moon tests](moon-coverage.md) and [street scenes](ground-quality.md). It separates verified rendering from observational gaps and includes reproductions for each check.
 
 [Orbit navigation](orbit-focus.md) covers zoom beyond the guide stops, hover and touch cards, path crossings and the compact camera controls. The same pass covered [interrupted moon textures](loading-resilience.md), [18 modeled orbits](exoplanets.md) and [stellar companions](stellar.md). See the [verification log](verification.md) for local and public results.
@@ -53,6 +55,15 @@ Each record gives observed behavior and cause, required behavior and repair, the
 
 | ID | Priority and surface | Evidence and cause | Required change | State and limits |
 |---|---|---|---|---|
+| SOL-01 | P0 planet orbits | Giant planet years came from a tropical summary, inner years from sidereal records. J2000 axis rounding varied | Use sidereal periods and the orbit model’s reference epoch | [Corrected and compared](release-solar.md). The position fit is approximate over 1800–2050 |
+| SOL-02 | P0 Mercury | A mean diameter was identified as equatorial and the renderer used zero flattening | Use equatorial diameter and an oblate figure | [Corrected](release-solar.md). Triaxial shape remains unresolved |
+| SOL-03 | P1 Sun | Two age values in different views and unclear rotation convention | Share one age and explain differential spin | [Corrected and checked](release-solar.md). Surface activity remains illustrative |
+| COS-01 | P0 cosmology | The radiation-only description confused ending age with elapsed time | Distinguish the interval from the age and test the numerical curves | [Fixed and measured](release-deepsky.md). Idealized, flat examples |
+| STEL-11 | P0 Alpha Centauri | The upstream catalog displaced both stars by more than 14″ in a linear motion check | Correct the two J2000 directions using the published orbit and retain the source | [Fixed and compared](release-deepsky.md). Static chart epoch |
+| SCROLL-13 | P1 Deep Sky and Explorer | Auto-orbit used the passive delay. Active refresh checks also suppressed short intervals and full software passes caused stalls | Schedule visible motion on display callbacks and limit moving raster costs | [Measured](release-verification.md). Performance depends on browser and device |
+| SCROLL-14 | P1 Deep Sky scale bar | The Solar System stop needed 63 px inside a 53 px link. One early Chrome test recorded a canceled wheel without travel | Fit each name and measure scroll steps separately from clipping | [Label fix and retests](release-verification.md). Cause of the isolated missed gesture remains unknown |
+| UX-07 | P1 compact Explorer | Control placement, wrapped actions and labels covered the disk or title | Reserve text and disk space and allow fewer labels in crowded views | [Layout checks](release-verification.md). Extreme zoom and conjunctions remain variable |
+| UX-08 | P1 rotation | A landscape resize displayed the portrait buffer until a later idle draw | Resize and paint in the same observer delivery | [First-frame checks](release-solar.md). Simulated orientation changes |
 | QA-03 | P1 model checks | Low-resolution hash checks overlooked repeated detail, clipping and partial loading | Capture home, turned and magnified scenes and audit each renderer separately | [Scope and limits](model-quality.md) and [public measurements](verification.md#asteroid-close-ups-and-final-model-sweep). Physical devices remain open |
 | QA-05 | P2 Sun and small orbit previews | A planet smaller than the loading indicator could be missing from a captured frame | Observe the actual miniature decode and assert the Mercury draw in both affected Sun views | [Delayed preview test](verification.md#qa-05--p2--tiny-orbital-previews). Progressive loading can still reveal the star first |
 | LOAD-04 | P1 Moons index | The magnified index requested nine detail maps but the cache evicted visible entries after six. A live repeat exceeded the 22 s readiness deadline | Retain actual visible details during drawing and evict unused maps when zooming out or leaving | [Local tests](moon-coverage.md) and [public checks](verification.md#moon-gallery-and-asset-residency) passed. Visible details temporarily increase memory |

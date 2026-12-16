@@ -37,13 +37,13 @@ Compared the J2000 positions within 0.002 degrees using RA hours × 15 and a cos
 
 | HIP | Star | Problem | Sourced treatment |
 |---|---|---|---|
-| 24608 | Capella | M1 composite field used for the whole system | [Torres et al.](https://doi.org/10.1088/0004-637X/700/2/1349) measured the bright pair. G8 III + G0 III, approximately 104 days. Model illustrates the cooler giant alone |
+| 24608 | Capella | M1 composite field used for the whole system | [Torres et al.](https://doi.org/10.1088/0004-637X/700/2/1349) measured the bright pair. G8 III + G0 III, approximately 104 days. [Relative radii](stellar.md) now show both giants |
 | 54061 | Dubhe | F7 V companion/composite field | HR 4301, K0 IIIa. [Pointer stars](https://nightsky.jpl.nasa.gov/news/236/) |
 | 9640 | Almach | B8 V conflicts with the orange primary | HR 603, K3− IIb. [Double-star observing guide](https://nightsky.jpl.nasa.gov/media/documents/attachments/tesmn16031.pdf#page=2) |
 | 72105 | Izar | A0 conflicts with the warm primary | HR 5506, K0− II–III. The same observing guide identifies ε Boötis as a giant with a blue-green companion |
 | 39429 | Naos | O5IAf failed the giant classification rule | [BRITE study](https://doi.org/10.1093/mnras/stx2671) gives O4 I(n)fp, a spectroscopic supergiant |
 
-The atlas still uses combined catalog color indices when stars are unresolved. Surface detail and motion remain illustrative. Companions in these five profiles have no separate model. Other catalog differences, especially finer spectral subtypes and multiple systems, need further individual spectroscopy review. SIMBAD’s query endpoints did not return usable data in this run.
+The atlas still uses combined catalog color indices when stars are unresolved. Surface detail and motion remain illustrative. The [later companion review](stellar.md) added two disks for Capella and separation diagrams for Almach, Dubhe and Izar. Naos retains a single illustrated photosphere. Other catalog differences, especially finer spectral subtypes and multiple systems, need further individual spectroscopy review. SIMBAD’s query endpoints did not return usable data in this run.
 
 ## OBS-01 · Age of NOAA observations
 
