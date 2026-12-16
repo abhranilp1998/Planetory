@@ -29,7 +29,28 @@ WebGL and software use the Planck radiance ratio at 640, 540 and 460 nm, compres
 
 Naos and Rigel shared strong, large convection structures with cool giants. [Cantiello et al.](https://arxiv.org/abs/0903.2049) discuss subsurface convection in hot massive stars and its possible surface signatures. The models provide no resolved visible-light texture here. The atlas reduces granulation contrast on O/B profiles, suppresses solar-style active sites there and retains smaller irregularities. Betelgeuse keeps stronger large-scale structure. Neither spot locations nor stellar rotation rates are observational time series.
 
-Both paths now share the main granulation field and dark lanes. The software corona has a density falloff sensitive to envelope type, with a fade at the raster boundary. It still samples fewer depths. The existing pixel test averages absolute premultiplied RGB differences across channels and divides by projected disk area. Over 123 stellar entries at two angles, Chrome’s mean difference fell from 26.45 to 22.44 levels. Naos went from 32.51 to 22.11 and Vega from 20.98 to 11.71. Proxima worsened from 32.28 to 34.62. The paths still differ in active regions and extended gas. No threshold was relaxed. Comparing images measures agreement between implementations, with no implication of a calibrated observation.
+Both paths now share the main granulation field and dark lanes. The software corona has a density falloff sensitive to envelope type, with a fade at the raster boundary. It still samples fewer depths. The existing pixel test averages absolute premultiplied RGB differences across channels and divides by projected disk area. In the first pass over 123 stellar entries at two angles, Chrome’s mean difference fell from 26.45 to 22.44 levels. Naos went from 32.51 to 22.11 and Vega from 20.98 to 11.71. Proxima worsened from 32.28 to 34.62. The paths still differ in active regions and extended gas. No threshold was relaxed. Comparing images measures agreement between implementations, with no implication of a calibrated observation.
+
+## STEL-04 · Cool dwarf surface disagreement
+
+The first pass increased renderer disagreement on Proxima, TRAPPIST-1 and Barnard’s Star. At 108 pixels the mean error inside Proxima’s disk rose from 24.56 to 28.49 levels while the outer shell improved. Two causes were isolated. The granulation frequency tracked the size of each renderer’s internal buffer, so identical views sampled different features. Broad dark patches outside the modeled prominence sites were also exclusive to WebGL.
+
+Both renderers now interpolate between fixed granulation bands in the rotating body frame. They share the broad active-region noise field. Small previews limit unresolved frequencies and the software path skips weak patches at contrast settings of 0.1 or less. These changes are common to the stellar materials. Dark regions remain illustrative, with no observational claim about their location.
+
+The local comparison used the same test, camera angles and thresholds before and after this follow-up. Mean area-normalized RGB differences decreased for each of the 246 sampled stellar views in each engine.
+
+| 108 px fixture | First pass | After follow-up |
+|---|---:|---:|
+| Chrome, all stars | 22.44 | 17.33 |
+| Firefox, all stars | 22.17 | 17.02 |
+| WebKit, all stars | 23.66 | 18.55 |
+| Chrome, Proxima Centauri | 34.62 | 17.63 |
+| Chrome, TRAPPIST-1 | 35.28 | 16.58 |
+| Chrome, Barnard’s Star | 34.38 | 17.25 |
+
+A further 336-pixel Chrome comparison of ten stars at both angles reduced the mean from 22.21 to 14.34. Visual inspection confirmed corresponding dark regions on all three cool dwarfs. A new CPU regression checks coincident pixel centers at 187 and 209 pixels and isolates the dark regions from prominence sites. Previously, corresponding channels differed by up to 126 levels. They now match exactly within this band.
+
+The remaining difference is concentrated outside the disk. The software shell still approximates the shader’s depth integration. Blending two bands and sampling active regions can add CPU work at intermediate resolutions. These checks measure image consistency and do not establish sustained frame rates on mobile hardware.
 
 ## Reproduction
 
@@ -42,3 +63,11 @@ node compare.mjs chrome firefox webkit
 ```
 
 The local matrix used Chrome 159 on Metal, Firefox 162 and WebKit 27.2, each with WebGL available and then unavailable. WebKit’s fallback simulated context creation failure. The pair test used 1280 × 800 and 390 × 844 with reduced motion. The latter emulates touch. Physical phones were not tested. Direct renderer comparisons used two 108-pixel fixtures per body and renderer. Larger Chrome captures of Achernar, Regulus, Vega, Naos and Betelgeuse were visually inspected before and after. The test suite does not establish observational fidelity for every star or rule out artifacts at every scale.
+
+## Performance and regression criteria
+
+The follow-up [local pixel snapshot](p1-renderers.csv) includes 220 objects on four paths with WebGL enabled and disabled. Chrome, Firefox, WebKit and SwiftShader each improved their mean absolute error in every one of 246 stellar poses relative to the intermediate shader. SwiftShader averaged 22.59 before and 17.49 after. The renderer agreement test now rejects stellar errors of 35 and above, or 26 and above for the three affected cool dwarfs. The previous bound was 46. Individual stellar profiles still share a renderer and the colors are illustrative.
+
+In an alternating Node 26 CPU microbenchmark on the Apple M4, each size used 10 warm-up and 50 timed draws per version, cycling Proxima, TRAPPIST-1, Rigil Kentaurus, Vega and Betelgeuse. Median times in milliseconds for the software pixel function alone rose from 0.55 to 0.61 at 108 px, 2.97 to 3.72 at 256 px, 4.99 to 6.39 at 336 px, and 9.42 to 11.58 at 460 px. This excludes canvas upload, compositing, animation and other scene work. Performance on mobile processors remains unmeasured.
+
+Use a new results directory for each mode. With STARS_ONLY=1, run.mjs and compare.mjs use the 123 stellar profiles and the real Deep Sky entry document. PAGES=1 selects the same subset on the public site. Leave both flags unset for the full local renderer and Earth compositor tests.

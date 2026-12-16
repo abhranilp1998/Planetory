@@ -79,3 +79,38 @@ test("Chart display colors warm continuously with catalog B−V", () => {
     assert.ok(color - previousColor <= (index - previousIndex) * 180 + 1);
   }
 });
+
+test("Cool dwarf textures stay fixed when only the raster density changes", () => {
+  for (const id of ["proxima-centauri", "trappist-1-star", "barnards-star"]) {
+    const style = stellarStyle(objects.get(id));
+    const view = stellarView(style.ratio, 0.56, -0.38);
+    const render = (size, material) => {
+      const pixels = new Uint8ClampedArray(size * size * 4);
+      renderStellarPixels(pixels, size, material, view);
+      return pixels;
+    };
+    // Two odd multiples of 11 have exactly coincident pixel centers.
+    // Both rasters resolve the same granulation band, below the transition.
+    const sample = (step) => {
+      const size = step * 11;
+      const pixels = render(size, style);
+      const centers = [];
+      const index = (i) => Math.floor((i + 0.5) * step);
+      for (let j = 2; j < 9; j++)
+        for (let i = 2; i < 9; i++) {
+          const k = 4 * (index(j) * size + index(i));
+          centers.push(pixels[k], pixels[k + 1], pixels[k + 2]);
+        }
+      return centers;
+    };
+    assert.deepEqual(sample(17), sample(19), id + " granulation moved");
+
+    // Removing prominences should leave the wider active regions visible.
+    const patches = render(187, { ...style, sites: [] });
+    const quiet = render(187, { ...style, sites: [], spots: 0 });
+    let dark = 0;
+    for (let k = 0; k < quiet.length; k += 4)
+      if (quiet[k + 3] === 255 && quiet[k] - patches[k] > 50) dark++;
+    assert.ok(dark > 100, id + " missing distributed active regions");
+  }
+});

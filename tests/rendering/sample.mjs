@@ -1,5 +1,5 @@
 // Run in a same-origin test document. No mock textures or shader stubs.
-export async function sample({ ids, size, software }) {
+export async function sample({ ids, size, software, starsOnly = false }) {
   const { objects } = await import("./cosmic-objects.js");
   const { Globes } = await import("./globes.js");
   const { StellarDisc } = await import("./stellar-disc.js");
@@ -99,6 +99,7 @@ export async function sample({ ids, size, software }) {
       kind: n.starType ? "star" : n.satellite ? "moon" : "planet",
     });
   }
+  if (starsOnly) return results;
   // Keep the real transparent WebGL canvas in the compositor. Screenshot tests
   // compare what the browser displays against the decoded samples above.
   const earth = objects.get("earth").body,

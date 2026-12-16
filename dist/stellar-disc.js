@@ -224,7 +224,12 @@ void main(){
   float large=surfaceAt(normal*cellSize+vec3(phase,dy,-phase));
   vec3 flow=normal*(cellSize*3.2)+3.4*large+drift;
   float roil=surfaceAt(normal*(cellSize*3.25)+vec3(phase,large,large+dy));
-  float grain=surfaceAt(normal*min(147.,resolution*.92)+vec3(roil,phase,dy));
+  // Blend fixed bands in the body frame. Scaling frequency with raster
+  // size made cells slide during zoom and split the two renderers.
+  vec3 offset=vec3(roil,phase,dy);
+  float grain=surfaceAt(normal*58.+offset);
+  if(resolution>80.) grain=mix(grain,surfaceAt(normal*147.+offset),
+                               smoothstep(80.,160.,resolution));
   // Preserve additional turbulence only where the display can resolve it.
   if(resolution>160.) grain=mix(grain,fbm(flow*3.9),.21*smoothstep(160.,400.,resolution));
   // Bright upwellings and the darker lanes between adjacent granules.
@@ -247,7 +252,7 @@ void main(){
   vec3 bright=mix(tint,vec3(1.),.41);
   vec3 surface=mix(shadow,bright*1.28,heat);
   surface+=tint*.13*smoothstep(.6,.76,roil)*grain*photosphere.w;
-  float patches=noise(normal*(18.-13.*traits.y)+phase)+.11*roil;
+  float patches=surfaceAt(normal*(18.-13.*traits.y)+phase)+.11*roil;
   float region=0.;
   for(int i=0;i<5;i++) region=max(region,dot(normal,sites[i]));
   // The Sun's freckles occupy a much smaller fraction of the disk than

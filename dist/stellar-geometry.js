@@ -204,9 +204,15 @@ export function renderStellarPixels(
     ? (2 * width) / (box.du * stellarExtent)
     : size / stellarExtent;
   const scale = Math.min(diameter * 0.18, style.cellSize);
-  const detail = Math.min(3.25 * scale, diameter * 0.29);
-  const grain = Math.min(diameter * 0.46, 147);
+  const detail = Math.min(3.25 * scale, diameter * 0.4);
+  // Blend the same fixed bands as the shader. Limit unresolved detail in
+  // the small icon cache, where the raster can be only 16 pixels across.
+  const grain = Math.min(diameter * 0.46, 58);
+  const blend = clamp((diameter - 160) / 160);
+  const high = blend * blend * (3 - 2 * blend);
   const coronalScale = 6 + scale * 0.53;
+  const patchScale = 18 - 13 * spots;
+  const patchFloor = 0.74 + 0.24 * hot;
   const spotWidth = 0.018 * (1 - 0.96 * hot);
   const envelope = style.envelope ?? 1;
   const corona = remnant
@@ -304,11 +310,13 @@ export function renderStellarPixels(
         detail * y + block,
         detail * z + block + drift,
       );
-      const fine = noise(
-        grain * x + roil,
-        grain * y + phase,
-        grain * z + drift,
-      );
+      let fine = 0;
+      if (high < 1)
+        fine = noise(grain * x + roil, grain * y + phase, grain * z + drift);
+      if (high > 0) {
+        const local = noise(147 * x + roil, 147 * y + phase, 147 * z + drift);
+        fine += (local - fine) * high;
+      }
       let heat =
         0.57 +
         (block - 0.5) * (0.58 + 1.6 * convection) +
@@ -343,18 +351,25 @@ export function renderStellarPixels(
         pixels[index + 3] = 255;
         continue;
       } else if (remnant) heat = 0.64 + 0.24 * limb + 0.08 * fine;
-      else {
-        let patch = 0;
+      else if (spots > 0) {
+        let region = 0;
         for (let k = 0; k < sites.length; k++) {
           const spot = sites[k];
           const dot = x * spot.x + y * spot.y + z * spot.z;
-          if (dot > patch) patch = dot;
+          if (dot > region) region = dot;
         }
-        shade *=
-          1 -
-          spots *
-            0.87 *
-            clamp((patch - 1) / spotWidth + 1 + 0.45 * (roil - 0.5));
+        // Bright/dark complexes in addition to the prominence footpoints.
+        // Only sample a new lattice when contrast can resolve the patch.
+        let patch = (region - 1) / spotWidth + 1 + 0.45 * (roil - 0.5);
+        if (spots > 0.1) {
+          const patches = noise(
+            patchScale * x + phase,
+            patchScale * y + phase,
+            patchScale * z + phase,
+          ) + 0.11 * roil;
+          patch = Math.max(patch, (patches - patchFloor) / (1.04 - patchFloor));
+        }
+        shade *= 1 - 0.87 * spots * clamp(patch);
       }
       const lane = clamp((0.47 - fine - 0.09 * (roil - 0.5)) / 0.19);
       heat -= 0.10 * lane * lane * (3 - 2 * lane) * (1 - convection);

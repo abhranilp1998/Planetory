@@ -4,9 +4,13 @@ import { resolve } from "node:path";
 import { objects } from "../../dist/cosmic-objects.js";
 
 const out = resolve(process.env.RESULTS || "test-results");
+// Pages checks the stellar module through the shipped Deep Sky document.
+// Preserve the local full-catalog compositor fixture as the default.
+const pages = process.env.PAGES === "1";
+const starsOnly = pages || process.env.STARS_ONLY === "1";
 const fail = [];
 const catalog = [...objects.values()].filter(
-  (n) => n.body || n.starType || n.satellite,
+  (n) => starsOnly ? n.starType : n.body || n.starType || n.satellite,
 );
 const decode = (s) => PNG.sync.read(Buffer.from(s, "base64"));
 const read = (file) => readFileSync(resolve(out, file));
@@ -120,8 +124,9 @@ for (const engine of engines) {
   const [gl, cpu] = ["gl", "cpu"].map((mode) =>
     JSON.parse(read(engine + "-" + mode + ".json")),
   );
-  checkEarth(engine);
+  if (!starsOnly) checkEarth(engine);
   for (const run of [gl, cpu]) {
+    requireOk(!!run.pages === pages && !!run.starsOnly === starsOnly, engine + " wrong capture environment");
     requireOk(
       run.frames.length === catalog.length,
       engine + " incomplete capture",
@@ -199,7 +204,8 @@ for (const engine of engines) {
       const [color, alpha] = {
         moon: [18, 0.03],
         planet: [21, 0.105],
-        star: [46, 0.16],
+        // STEL-04. Previously 46 allowed missing spot regions to pass.
+        star: [["proxima-centauri", "trappist-1-star", "barnards-star"].includes(a.id) ? 26 : 35, 0.16],
       }[a.kind];
       requireOk(
         p.rgb < color && p.alpha < alpha && Math.abs(p.light - q.light) < 13,
@@ -229,7 +235,7 @@ for (const engine of engines) {
     resolve(out, engine + "-metrics.json"),
     JSON.stringify(rows, null, 2),
   );
-  for (const kind of ["planet", "moon", "star"]) {
+  for (const kind of starsOnly ? ["star"] : ["planet", "moon", "star"]) {
     const set = rows.filter((x) => x.kind === kind);
     console.log(
       engine,
