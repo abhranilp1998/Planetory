@@ -41,6 +41,7 @@ try {
     "recovery",
     "quick-jump",
     "journey",
+    "flight-start",
     "profiles",
     "orbit-drag",
     "location",

@@ -8,7 +8,7 @@
     <title>Earth’s atmosphere · Orbital Atlas</title>
     <link rel="icon" href="./assets/mark.svg" />
     <link rel="stylesheet" href="./atlas-ui.css?v=be159be7c7" />
-    <link rel="stylesheet" href="./atmosphere.css?v=atlas-110r1" />
+    <link rel="stylesheet" href="./atmosphere.css?v=ecfbcefb02" />
   </head>
   <body class="atlas-page descent-page">
     <header class="atlas-mast">
@@ -19,7 +19,7 @@
         <button data-atlas-open="search" aria-haspopup="dialog">Quick jump</button>
       </div>
     </header>
-    <main id="descent">
+    <main id="descent" aria-busy="true">
       <div class="descent-scene">
         <canvas id="descent-canvas" aria-label="Perspective model of Earth" tabindex="0"></canvas>
         <canvas id="street-canvas" hidden aria-hidden="true"></canvas>
@@ -113,17 +113,17 @@
           <nav class="descent-stops" aria-label="Atmosphere layers"></nav>
           <div class="descent-article" id="descent-facts" aria-live="polite" aria-atomic="true">
             <span class="descent-label" id="layer-tag"></span>
-            <h2 id="layer-title"></h2>
+            <h2 id="layer-title">Preparing flight…</h2>
             <span id="layer-range"></span>
-            <p id="layer-copy"></p>
+            <p id="layer-copy">If the layers do not appear, <a href="./atmosphere.html?restart=1">Restart flight</a> or return to Earth.</p>
             <p id="layer-landmark"></p>
           </div>
         </div>
-        <p id="descent-mode-note" class="descent-label">Scroll or swipe the globe to descend.</p>
+        <p id="descent-mode-note" class="descent-label"></p>
         <p id="ionosphere-note" hidden>Approximately 48–965 km in NASA’s reference diagram. This region of charged particles overlaps several of the main layers and changes with solar activity.</p>
         <div class="descent-step">
-          <button class="atlas-button" id="ascend">↑ Ascend</button>
-          <button class="atlas-button" id="descend">↓ Descend</button>
+          <button class="atlas-button" id="ascend" disabled>↑ Ascend</button>
+          <button class="atlas-button" id="descend" disabled>↓ Descend</button>
         </div>
         <details class="descent-sources" id="scene-data" hidden>
           <summary id="scene-label">Local data &amp; Street View</summary>
@@ -167,6 +167,6 @@
       {"imports": {"./discoveries.js": "./discoveries.js?v=3638c2d9db", "./object-details.js": "./object-details.js?v=676986d507", "./object-info.js": "./object-info.js?v=5d8112a333", "./observations.js": "./observations.js?v=5304b8c1af", "./solar-telemetry.js": "./solar-telemetry.js?v=d9ada0eae3", "./globes.js": "./globes.js?v=59848c2dd6", "./texture-upload.js": "./texture-upload.js?v=21ec25f356", "./cosmic-scene.js": "./cosmic-scene.js?v=fb2f4e034f", "./scene.js": "./scene.js?v=94fefea3d2", "./explorer-zoom.js": "./explorer-zoom.js?v=fcc317fcb3", "./moon-model.js": "./moon-model.js?v=c6404b15d2", "./moon-shader.js": "./moon-shader.js?v=71a40929f4", "./model-preview.js": "./model-preview.js?v=0bc25413c7", "./stellar-disc.js": "./stellar-disc.js?v=cc06707e60", "./solar-layers.js": "./solar-layers.js?v=76ee10f545", "./air-guide.js": "./air-guide.js?v=10ca3f3c14", "./night-controls.js": "./night-controls.js?v=36ac3362e6", "./device-location.js": "./device-location.js?v=7a9d4bbde0", "./model-loading.js": "./model-loading.js?v=e0ca76e21a", "./atmosphere-render.js": "./atmosphere-render.js?v=6e00726e23", "./surface.js": "./surface.js?v=efb6727023", "./materials.js": "./materials.js?v=73c89380be", "./atlas-destinations.js": "./atlas-destinations.js?v=488343ea55", "./supernovae.js": "./supernovae.js?v=blast-1", "./remnant-view.js": "./remnant-view.js?v=sn-1", "./cosmic-objects.js": "./cosmic-objects.js?v=65441c8585", "./atlas-search.js": "./atlas-search.js?v=d56aadb39b"}}
     </script>
     <script type="module" src="./atlas-directory.js?v=597f473436"></script>
-    <script type="module" src="./atmosphere.js?v=2ea0a35e56"></script>
+    <script type="module" src="./atmosphere.js?v=9562d0baca"></script>
   </body>
 </html>

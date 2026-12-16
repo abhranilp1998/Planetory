@@ -253,3 +253,12 @@
 #kolkata-source:hover { color:var(--atlas-gold); }
 #landmark-key { color:#d19bfa; }
 #layer-title { overflow-wrap:anywhere; }
+
+/* Reserve the layout while imports load. Keep Earth and restart available. */
+#descent[aria-busy="true"] :is(.descent-controls, .descent-location, .descent-altitude, .descent-step) {
+  visibility: hidden;
+}
+#layer-copy a {
+  color: var(--atlas-gold);
+  text-decoration: underline;
+}

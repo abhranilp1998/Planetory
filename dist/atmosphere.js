@@ -585,5 +585,6 @@ if(start){
 }
 if (isLocal()) altitude=1.2;
 showReading(false);
+$("descent").removeAttribute("aria-busy");
 refresh();
 travel(altitudeOf(index));

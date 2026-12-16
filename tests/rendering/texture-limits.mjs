@@ -4,7 +4,10 @@ import { serve } from "./server.mjs";
 
 // Exercise the actual shader at a simulated WebGL 1 device limit. Inject
 // one rejected upload separately, retaining the browser's native GL errors.
-const { url, close } = await serve();
+const pages = process.env.PAGES === "1";
+const { url, close } = pages
+  ? { url: "https://abhranilp1998.github.io/Planetory", close() {} }
+  : await serve();
 const engines = process.argv.slice(2);
 try {
   for (const engine of engines.length ? engines : ["chrome"]) {
@@ -38,7 +41,7 @@ try {
           return deleteTexture.call(this, texture);
         };
       });
-      await page.goto(url + "/test.html");
+      await page.goto(url + (pages ? "/contents.html" : "/test.html"));
       const renderer = await probe(page);
       const result = await page.evaluate(async () => {
         const { Globes } = await import("./globes.js");
