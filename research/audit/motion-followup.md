@@ -66,6 +66,14 @@ From cycle 8 to 12 the reported heap changed by +0.02 and −0.01 MiB respective
 * Two runs each with Chrome Metal and WebGL disabled agreed on every sampled luminance hash. Of 292 destinations, 278 received rotation checks. Fourteen charts use a repeated middle capture. Compared with the prior register, 72 illustrated planets, 15 galaxies, 14 hosts, 14 system views and three charts changed. No thermal diagram changed. The [488 rock presentations](rock-quality.csv) overlap that inventory.
 * A successful frame check cannot certify a detailed 3D reconstruction of an unobserved surface. [Missing moon coverage](moon-coverage.md), illustrative gas and terrain, stars represented by a combined disk and unresolved [asteroid periods](rock-followup.md) remain explicit limits. Extreme magnification still shows finite source resolution. Physical phone, tablet, precision trackpad and sustained high-refresh tests remain open.
 
+## UX-09 · Orbit preview placement
+
+**P1.** [Live screenshot at dcacbab](evidence/uranus-path-before.png) and [corrected placement](evidence/uranus-path-after.png). At 1280 × 760 the prior pointer-side rule placed the Uranus orbit card over Sun, Mercury, Venus, Mars and Jupiter hit regions and the Venus and Jupiter labels. The earlier action test passed because the two buttons remained clickable. It did not check the surrounding system.
+
+On desktop, score the nearby positions when the orbit preview opens. Prefer a clear rectangle near the pointer with a five-pixel margin around foreground body targets, labels, summary and controls. A background star may still be behind the card. If all candidates overlap, use the least obstructed candidate. Retain the selected position until dismissal so that the actions remain reachable. Phone and long-press placement are unchanged.
+
+The [orbit interaction test](../../tests/rendering/orbit-focus.mjs) now compares actual rendered rectangles before checking wheel travel, button zoom, information and Sun flight. At the fixed test epoch it expects clear foreground targets on the Neptune path in Explorer and Uranus in Deep Sky. This is a test of two observed layouts. Other epochs, conjunctions and viewport sizes can leave less space.
+
 ## Reproduce
 
 Run the [existing suites](scrolling.md#reproduction-and-limits) plus the following from tests/rendering. Use PAGES=1 for the public build and BASELINE=1 only when collecting pre-change measurements on the fine and preview tests. Run the timing test by itself.

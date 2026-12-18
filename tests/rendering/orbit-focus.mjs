@@ -80,6 +80,17 @@ async function check(engine) {
       console.log(engine,view,x,y,name);
       assert.match(await card.innerText(),/Orbital period/i);
       await shot(view+"-path");
+      const covered = await card.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return [...document.querySelectorAll(".map-pin[data-id],.hit[data-id]:not(.star-hit),.pin-label,.body-tag")].filter(node => {
+          const r = node.getBoundingClientRect();
+          return r.width && r.height && r.left < box.right && r.right > box.left &&
+            r.top < box.bottom && r.bottom > box.top;
+        }).map(node => node.dataset.id || node.textContent.trim());
+      });
+      console.log(engine, view, "overlapping system targets and labels", covered);
+      if (process.env.BASELINE !== "1") assert.deepEqual(covered, []);
+
       const diameter=()=>page.locator("#focus-object").evaluate(el=>parseFloat(el.style.width));
       const width=deep?await diameter():1;
       await page.mouse.wheel(0,-120);

@@ -76,10 +76,39 @@ export function installPreviews(openInfo, contextFacts, scene) {
   hide();
   if (scene) scene.clearPreview = hide;
   popup.querySelector(".peek-close").onclick = hide;
-  function place(x, y) {
+  // Score the available sides once on reveal. Moving the card every frame
+  // would make the actions hard to reach as the planets travel.
+  function placeOrbit(x, y, w, h, left, top) {
+    const bounds = [...stage.querySelectorAll(
+      // The background sky is behind the selected planetary system.
+      ".map-pin,.hit:not(.star-hit),.body-tag,.pin-label,.view-tools,.hero-frame,#subject,#siblings,.scene-footer",
+    )].map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+    let best = Infinity, position = [left, top];
+    for (const tx of [left, left > x ? x - w - 17 : x + 17, x - w / 2]) {
+      for (const ty of [top, y + 22, y - h / 2]) {
+        if (tx < 10 || tx + w > innerWidth - 10 || ty < 10 || ty + h > innerHeight - 10)
+          continue;
+        if (x > tx - 10 && x < tx + w + 10 && y > ty - 10 && y < ty + h + 10)
+          continue;
+        let score = 0;
+        for (const r of bounds) {
+          const dx = Math.min(tx + w + 5, r.right) - Math.max(tx - 5, r.left);
+          const dy = Math.min(ty + h + 5, r.bottom) - Math.max(ty - 5, r.top);
+          if (dx > 0 && dy > 0) score += 1 + dx * dy / (r.width * r.height);
+        }
+        if (!score) return [tx, ty];
+        if (score < best) {
+          best = score;
+          position = [tx, ty];
+        }
+      }
+    }
+    return position;
+  }
+  function place(x, y, orbit) {
     const w = popup.offsetWidth,
       h = popup.offsetHeight;
-    const left = Math.max(
+    let left = Math.max(
       10,
       Math.min(
         innerWidth - w - 10,
@@ -92,6 +121,8 @@ export function installPreviews(openInfo, contextFacts, scene) {
     // navigation available and avoid covering the held target.
     if (innerWidth <= 540 && innerHeight - y > h + 42)
       top = held ? Math.max(y + 32, innerHeight * .49) : y + 22;
+    if (orbit && !held && innerWidth > 540)
+      [left, top] = placeOrbit(x, y, w, h, left, top);
     popup.style.transform =
       "translate3d(" +
       Math.round(left) +
@@ -144,7 +175,7 @@ export function installPreviews(openInfo, contextFacts, scene) {
     }
     popup.classList.toggle("pinned", pin);
     popup.setAttribute("aria-hidden", "false");
-    place(x, y);
+    place(x, y, orbit);
     popup.classList.add("shown");
     if (pin) dismissTimer = setTimeout(hide, 8500);
     else if (el === stage) {

@@ -6,6 +6,8 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 ## Current review
 
+[18 December publication checks](verification.md#motion-and-model-update--18-december)
+
 [18 December motion checks](motion-followup.md) · [Exoplanet comparisons](world-detail.md) · [Galaxy pan and detail measurements](volume-performance.md) · [Asteroid geometry and spin sources](rock-followup.md)
 
 [Changes since v1.2.0](release-changes.md) · [Release checks and limits](release-verification.md) · [Solar System sources](release-solar.md) · [Deep Sky sources](release-deepsky.md)
@@ -57,6 +59,7 @@ Each record gives observed behavior and cause, required behavior and repair, the
 
 | ID | Priority and surface | Evidence and cause | Required change | State and limits |
 |---|---|---|---|---|
+| UX-09 | P1 desktop orbit cards | The deployed Uranus card covered five targets and two labels | Prefer clear space near the pointer and keep the card steady during interaction | [Before and after](motion-followup.md#ux-09--orbit-preview-placement). Tested on fixed Neptune and Uranus paths. Crowded scenes may still overlap |
 | SCROLL-15 | P1 Explorer and Deep Sky | Easing every fine wheel sample and painting on a second callback caused a delayed turn and up to 31 px of drift after release | Consume small pixel steps before the scene draw and preserve eased notches | [Measured on Earth and Venus](motion-followup.md). Local first-frame reversal and zero measured tail. Synthetic bursts supplement real browser wheel events |
 | SCROLL-16 | P1 dock, comparison and chart models | On pointer exit the portrait snapped home. Angle rounding could then leave a near-home image cached | Ease each preview independently and render the final dock pose exactly | [Dock pixels and chart pose](motion-followup.md) verified for Earth in three engines. Other cards share the renderer |
 | SCROLL-17 | P1 inspectors and panorama | Zoom buttons and keys bypassed wheel easing | Apply the selected ratio through the same motion path and honor reduced motion | [Pixel checks](motion-followup.md) passed for both inspectors and the calibrated photo viewer. External imagery availability varies |
