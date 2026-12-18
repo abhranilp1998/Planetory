@@ -1,10 +1,10 @@
 id,kind,interpretation,sheet,slot,gl_homePixels,gl_homeWhite,gl_turnDelta,gl_zoomDelta,gl_zoomPixels,gl_zoomGradient,gl_homeHash,gl_turnHash,gl_zoomHash,sw_homePixels,sw_homeWhite,sw_turnDelta,sw_zoomDelta,sw_zoomPixels,sw_zoomGradient,sw_homeHash,sw_turnHash,sw_zoomHash
-universe,chart,navigation or sky chart / no solid model,sheet-0.jpg,1,48110,0,,37.6799,185626,2.838,7bf88109,7bf88109,584ec188,47740,0,,37.4058,184140,2.836,37b30685,37b30685,854cac5d
+universe,chart,navigation or sky chart / no solid model,sheet-0.jpg,1,48111,0,,37.6799,185626,2.838,cdc21cc8,cdc21cc8,584ec188,47740,0,,37.4057,184140,2.836,a4770d1e,a4770d1e,854cac5d
 local-group,chart,navigation or sky chart / no solid model,sheet-0.jpg,2,64921,0,,43.0106,196891,2.895,640cb07b,640cb07b,65aca186,64315,0,,42.7212,196041,2.895,f93a454c,f93a454c,530b234a
-milky-way,volume,illustrative particle depth,sheet-0.jpg,3,174119,0,21.3173,70.72,229611,8.55,30a52111,d849752b,9819348c,172811,0,21.1402,70.4187,229548,8.543,21f797a0,bac473c7,266155e8
-andromeda,volume,illustrative particle depth,sheet-0.jpg,4,99239,14,18.9042,66.2911,230056,7.675,e7381664,87f90951,417ea1c3,97622,12,18.8037,66.0177,230002,7.669,8d52a03,4d26474d,da85119b
-triangulum,volume,illustrative particle depth,sheet-0.jpg,5,91892,4,15.2022,67.8703,186368,6.594,24063dbe,a2266885,c0c89c5c,90927,2,15.1118,67.5654,185740,6.605,5681a237,49b70d89,dbfc0704
-lmc,volume,illustrative particle depth,sheet-0.jpg,6,124395,30,15.8783,93.8741,227169,6.615,fc336bb,b702523b,a9463fc4,123194,26,15.7651,93.5197,227008,6.609,87df0eb6,54071bfe,abfd9a51
+milky-way,volume,illustrative particle depth,sheet-0.jpg,3,174119,0,21.3173,70.9833,229611,8.675,30a52111,d849752b,6917cbe9,172811,0,21.1402,70.6811,229548,8.667,21f797a0,bac473c7,a88be9d0
+andromeda,volume,illustrative particle depth,sheet-0.jpg,4,99239,14,18.9042,66.4297,230056,7.743,e7381664,87f90951,de55ec,97622,12,18.8037,66.1575,230003,7.737,8d52a03,4d26474d,8b3b021d
+triangulum,volume,illustrative particle depth,sheet-0.jpg,5,91892,4,15.2022,67.9825,186370,6.648,24063dbe,a2266885,13d29ff,90927,2,15.1118,67.6765,185740,6.658,5681a237,49b70d89,5a5c3604
+lmc,volume,illustrative particle depth,sheet-0.jpg,6,124395,30,15.8783,94.0282,227169,6.677,fc336bb,b702523b,b70a614a,123194,26,15.7651,93.6735,227008,6.671,87df0eb6,54071bfe,20f910fd
 ngc-206,volume,illustrative particle depth,sheet-0.jpg,7,176521,119,13.1679,84.8944,230400,7.645,54c4bf75,3af70260,97c49a4c,175482,97,13.0812,84.696,230400,7.641,5ce6c848,a5423cf9,cf1dfd51
 ngc-604,volume,illustrative particle depth,sheet-0.jpg,8,124948,10,12.266,65.8795,230400,7.096,fc84813a,91f3efb4,20708633,122688,8,12.1589,65.5968,230400,7.089,1c471d9b,ae615130,1e704cee
 tarantula,volume,illustrative particle depth,sheet-0.jpg,9,129431,20,13.923,78.0659,230351,7.684,922641aa,ec105e25,20cf3e2,127804,18,13.8203,77.8008,230340,7.676,5bdae9b7,52579756,3370c5c7
@@ -13,17 +13,17 @@ radiation-only,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg
 matter-only,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg,12,2309,9,0.4949,4.6223,9399,8.256,902abba9,a5b4a008,b1c417e9,2366,9,0.4989,4.6298,9356,8.29,6df3f6e9,f27d71d9,d837b12c
 vacuum-only,expansion,scale-factor diagram at 1.35 reference ages,sheet-0.jpg,13,2288,9,0.4885,4.5915,9428,8.373,fa77c2ef,2dfcb2e,a2484db3,2320,8,0.4919,4.5995,9359,8.361,fc38f873,21862f44,f986c017
 galaxies,chart,navigation or sky chart / no solid model,sheet-0.jpg,14,54596,0,,29.4074,104452,4.06,f000723d,f000723d,b2692659,54062,0,,29.1999,103542,4.068,d3fb780e,d3fb780e,624e278a
-whirlpool,volume,illustrative particle depth,sheet-0.jpg,15,103095,16,18.5947,76.0097,218125,7.063,8d5e29c,b051a277,f6b7fdcd,102298,16,18.4856,75.6363,217600,7.07,12518e70,efd7ac41,8fbb8632
-sombrero,volume,illustrative particle depth,sheet-0.jpg,16,78796,44,9.4511,85.0277,228930,8.14,b594fab6,1877f5c5,5e9fd15a,78077,37,9.3938,84.6801,228849,8.132,b9618abe,c60b0a08,c40a4888
-pinwheel,volume,illustrative particle depth,sheet-0.jpg,17,104746,12,13.3023,66.9493,216378,7.715,8c9b9120,c8bc0d17,7d8ad9a6,103447,11,13.1898,66.5811,216073,7.716,480df36b,ba8c7cc0,7c8ff6f5
-centaurus-a,volume,illustrative particle depth,sheet-0.jpg,18,118693,23,10.217,83.8917,230387,9.354,50808984,85c0163a,a02b441f,117512,22,10.1417,83.6253,230386,9.349,6b506828,b8141001,557a2a81
-m87,volume,illustrative particle depth,sheet-0.jpg,19,123728,9,6.4077,89.7266,230400,7.666,74d32cd6,c720f9ee,f1e57483,122531,8,6.3268,89.4569,230400,7.661,a6d82301,1e4f45da,851bd8bd
-sculptor,volume,illustrative particle depth,sheet-0.jpg,20,40538,7,9.1182,56.23,197454,6.484,8a83978b,75462fe4,3f990ff0,40126,7,9.0307,55.8841,197042,6.482,e935879b,606ccdda,c00108c9
-cigar,volume,illustrative particle depth,sheet-0.jpg,21,91252,0,4.3111,50.0377,230038,8.762,9882f3b4,c1ca10b8,f5529821,90427,0,4.2735,49.7187,230005,8.748,7869c7df,a6bd2f7b,55f204ae
-bodes,volume,illustrative particle depth,sheet-0.jpg,22,75809,4,12.4015,36.9028,170276,6.795,125a7a1f,86e2af2f,c755fca6,74969,4,12.3207,36.6643,169547,6.783,b3317328,e685c068,ce7064fb
-cartwheel,volume,illustrative particle depth,sheet-0.jpg,23,120894,7,20.3442,43.9857,228866,5.355,bfc4c9b5,3cb37cc8,31979c53,120210,4,20.2539,43.698,228660,5.34,ac46c066,bb488d29,3329c64a
-stephans-quintet,volume,illustrative particle depth,sheet-0.jpg,24,65586,194,14.7668,49.7218,142724,4.849,42f00608,9ef6d928,5c8fcb20,64996,176,14.6914,49.4878,141950,4.847,4290bf26,75b7bf6,10e8d683
-ngc-1300,volume,illustrative particle depth,sheet-1.jpg,1,93072,10,19.4011,38.6078,116994,6.32,b688c4ff,8166dc19,5aed684f,92316,6,19.2705,38.4408,116525,6.318,626c7637,f1877bb0,89b9e46b
+whirlpool,volume,illustrative particle depth,sheet-0.jpg,15,103095,16,18.5947,76.1378,218132,7.118,8d5e29c,b051a277,1b17391,102298,16,18.4856,75.764,217613,7.124,12518e70,efd7ac41,5b9c63d5
+sombrero,volume,illustrative particle depth,sheet-0.jpg,16,78796,44,9.4511,85.1383,228928,8.18,b594fab6,1877f5c5,86ab1b32,78077,37,9.3938,84.7906,228850,8.173,b9618abe,c60b0a08,2dd90cbb
+pinwheel,volume,illustrative particle depth,sheet-0.jpg,17,104746,12,13.3023,67.0922,216379,7.78,8c9b9120,c8bc0d17,886760c5,103447,11,13.1898,66.7238,216075,7.782,480df36b,ba8c7cc0,f8fc1eb1
+centaurus-a,volume,illustrative particle depth,sheet-0.jpg,18,118693,23,10.217,83.9849,230387,9.401,50808984,85c0163a,c28962ea,117512,22,10.1417,83.716,230387,9.395,6b506828,b8141001,77ec453a
+m87,volume,illustrative particle depth,sheet-0.jpg,19,123728,9,6.4077,89.8272,230400,7.705,74d32cd6,c720f9ee,eb7c7bbf,122531,8,6.3268,89.559,230400,7.701,a6d82301,1e4f45da,4ddaa797
+sculptor,volume,illustrative particle depth,sheet-0.jpg,20,40538,7,9.1182,56.3891,197453,6.565,8a83978b,75462fe4,1e527c2b,40126,7,9.0307,56.0437,197045,6.563,e935879b,606ccdda,21b42437
+cigar,volume,illustrative particle depth,sheet-0.jpg,21,91252,0,4.3111,50.1346,230038,8.805,9882f3b4,c1ca10b8,91ffcedd,90427,0,4.2735,49.8154,230005,8.791,7869c7df,a6bd2f7b,ba65b6d1
+bodes,volume,illustrative particle depth,sheet-0.jpg,22,75809,4,12.4015,36.9568,170276,6.833,125a7a1f,86e2af2f,8d87b901,74969,4,12.3207,36.718,169547,6.822,b3317328,e685c068,3b6d996a
+cartwheel,volume,illustrative particle depth,sheet-0.jpg,23,120894,7,20.3442,44.0497,228866,5.398,bfc4c9b5,3cb37cc8,c81be700,120210,4,20.2539,43.7616,228660,5.384,ac46c066,bb488d29,4c3391b6
+stephans-quintet,volume,illustrative particle depth,sheet-0.jpg,24,65586,194,14.7668,49.776,142724,4.894,42f00608,9ef6d928,bcdd9ccb,64996,176,14.6914,49.5417,141951,4.891,4290bf26,75b7bf6,45446770
+ngc-1300,volume,illustrative particle depth,sheet-1.jpg,1,93072,10,19.4011,38.6457,116994,6.353,b688c4ff,8166dc19,d8679bbf,92316,6,19.2705,38.4788,116525,6.352,626c7637,f1877bb0,7dff1253
 stars,chart,navigation or sky chart / no solid model,sheet-1.jpg,2,33616,0,,15.1454,25224,2.617,66fd7af4,66fd7af4,8d7b1a60,33577,0,,15.0774,25201,2.596,ca4ea0f,ca4ea0f,c506b7b2
 sun,star,dwarf / simulated photosphere,sheet-1.jpg,3,82012,0,4.1607,103.3514,230399,6.208,b3418536,b4cd56cf,67805a6f,81515,0,3.8671,101.8183,230400,6.413,4bc18c7,a324c9eb,bca16165
 proxima-centauri,star,dwarf / simulated photosphere,sheet-1.jpg,4,222273,0,11.5532,79.2576,230400,7.877,30dd5f0f,bf521c9b,c077e0d4,222017,0,10.685,77.4666,230400,7.569,7cfec2ea,e5fadb65,8af253b
@@ -144,7 +144,7 @@ smacs-0723,volume,redshift samples / width enlarged,sheet-5.jpg,22,9464,0,2.4826
 hudf,volume,redshift samples / width enlarged,sheet-5.jpg,23,4390,0,1.5326,4.5445,5714,7.655,51a01762,9850f23f,db00399b,4261,0,1.5036,4.5295,5583,7.735,b77fd1c0,9c2bd418,39021d4c
 veil,volume,illustrative particle depth,sheet-5.jpg,24,67589,0,9.4871,49.9374,203408,8.627,6eb173b,fe0f2d06,fe6e2b7d,67140,0,9.3929,49.6015,203129,8.62,246046c6,a61b05cd,bc36e4da
 fields,chart,navigation or sky chart / no solid model,sheet-6.jpg,1,39609,0,,19.11,48341,4.415,5eec0d13,5eec0d13,86985dcb,39160,0,,18.9514,47566,4.447,b7777690,b7777690,df308945
-solar-neighborhood,chart,navigation or sky chart / no solid model,sheet-6.jpg,2,23617,0,,11.2371,9972,18.308,5de69683,5de69683,42e33008,23487,0,,11.1219,9939,18.062,ea0d8a4e,ea0d8a4e,26df4631
+solar-neighborhood,chart,navigation or sky chart / no solid model,sheet-6.jpg,2,23618,0,,11.2049,9972,18.281,199bc4a8,199bc4a8,9a73f0f0,23486,0,,11.0896,9936,18.037,21770945,21770945,887d0316
 galactic-center,volume,illustrative particle depth,sheet-6.jpg,3,168523,63,12.0031,65.7317,230377,8.865,c7e7ea2b,3e8002b3,d4a7bab1,167431,57,11.9129,65.531,230372,8.857,8c4d3939,3fa81ce3,d0f615c7
 sol,system,host and 8 planets / compressed orbits,sheet-6.jpg,4,14575,0,2.8422,9.2935,32146,10.812,55e65ba3,93d6284c,76024a7b,14400,0,2.6972,9.2109,32331,10.359,394ada0a,ed268585,d307e3a5
 mercury,planet,mapped globe / finite resolution,sheet-6.jpg,5,78336,0,3.3886,54.8029,228851,2.321,b516dc69,9000f9f0,7c515963,78444,0,3.1923,54.3756,228848,2.214,a18aefb1,9beb56ca,2b348344
@@ -155,108 +155,108 @@ jupiter,planet,mapped globe / finite resolution,sheet-6.jpg,9,29862,38,4.2802,58
 saturn,planet,mapped globe / finite resolution,sheet-6.jpg,10,38525,1,6.089,45.2268,120914,3.031,a6a9d093,47c000fc,7867266c,37848,0,5.9086,44.7092,120793,2.894,99da00e0,de5d9f19,e0b9ade5
 uranus,planet,mapped globe / finite resolution,sheet-6.jpg,11,37963,0,3.9779,71.5989,191160,1.758,9f5e3065,fa393e4d,28f149f4,37803,0,4.018,71.0033,190977,1.889,e28f8ce7,f08d437d,e09fd506
 neptune,planet,mapped globe / finite resolution,sheet-6.jpg,12,29448,0,1.9347,29.0322,140938,1.922,9ba3dcf5,3624edc7,e069ada4,29063,0,2.0015,28.4727,140909,1.701,5c9b1731,f85d3ce,1507f6a8
-trappist-1-star,star,dwarf / simulated photosphere,sheet-6.jpg,13,78511,0,4.5245,73.9386,230400,7.775,50d01d70,f6fad8a8,88f4b416,78359,0,4.1509,72.1608,230400,8.039,5f985972,c54a8425,45c00359
-trappist-1,system,host and 7 planets / compressed orbits,sheet-6.jpg,14,9902,0,1.6958,6.6767,22947,10.187,ffe2bd88,c44891b3,47504b62,9594,0,1.5364,6.5466,22912,9.387,36df7b91,d3bf0cfc,e6ba5eb3
+trappist-1-star,star,dwarf / simulated photosphere,sheet-6.jpg,13,78509,0,4.5192,73.9395,230400,7.775,2ab103da,3e93e894,88f4b416,78356,0,4.1456,72.1616,230400,8.039,407ca89d,e9e341df,45c00359
+trappist-1,system,host and 7 planets / compressed orbits,sheet-6.jpg,14,9901,0,1.6861,6.668,22949,10.161,d0d4eb2e,d0668dae,31d7d040,9590,0,1.5262,6.5379,22915,9.361,819e2264,ae947448,bc7f6f17
 trappist-1-b,planet,Webb thermal model / unresolved geography,sheet-6.jpg,15,78312,0,19.7817,145.103,230400,0.128,830433b1,d2b9e155,b293905b,78560,0,19.9955,145.2467,230400,0.129,499d69bd,55e10d91,17f67565
 trappist-1-c,planet,Webb thermal model / unresolved geography,sheet-6.jpg,16,78312,0,14.5953,99.6333,230400,0.133,5a285a6d,55e0f9e2,ffd9bdb5,78551,0,14.6768,99.7854,230400,0.137,d546c63b,4cbf8668,7870e779
-trappist-1-d,planet,Flecked illustration / unresolved geography,sheet-6.jpg,17,77184,0,9.7422,51.618,223605,2.612,d9b0d297,8fd4e1d7,20b01aae,77308,0,9.7636,51.2559,223720,2.543,903783b,eae01011,c780399b
-trappist-1-e,planet,Marbled illustration / unresolved geography,sheet-6.jpg,18,77446,0,6.4077,59.7137,223445,1.873,72084bcf,a38d2f3c,f3b73cec,77521,0,6.4146,59.3796,223207,1.808,7f06e7da,e2bd2774,cc1148a2
-trappist-1-f,planet,Marbled illustration / unresolved geography,sheet-6.jpg,19,77848,0,6.5311,62.979,227738,1.914,4aa68dd6,888bcc5c,a8a1576c,77977,0,6.5537,62.6209,227595,1.849,818deb79,761aba8d,982b7aad
-trappist-1-g,planet,Marbled illustration / unresolved geography,sheet-6.jpg,20,77606,0,6.3866,54.4876,226752,1.659,5923061c,36d7b377,ca5f3f9b,77748,0,6.4072,54.1508,226584,1.597,2bf044db,e016f7d5,132d6b33
-trappist-1-h,planet,Flecked illustration / unresolved geography,sheet-6.jpg,21,77730,0,11.1149,63.1116,221935,3.139,c1cea3d,afdf66e4,e0c58c1f,77874,0,11.1129,62.7257,222010,3.066,1b0a47d1,a7b97f39,99ceca74
-kepler-186-star,star,dwarf / simulated photosphere,sheet-6.jpg,22,75469,0,3.6431,95.7297,230400,7.364,6288264e,d555d00a,26d7d6d4,75281,0,3.422,93.0392,230400,7.54,d137d153,647d1fe6,b1210197
-kepler-186,system,host and 5 planets / compressed orbits,sheet-6.jpg,23,6818,0,1.0076,7.2546,23634,8.241,c904c415,b79fc288,28debf9a,6618,0,0.9148,7.1775,23609,7.738,ba5e8ae1,a0c9c36c,3ae725b0
-kepler-186-b,planet,Marbled illustration / unresolved geography,sheet-6.jpg,24,78183,0,8.0598,65.0537,230158,1.845,f328539d,ca28a432,ad50001c,78318,0,8.0694,64.7069,230166,1.777,1d9c583f,d76089a5,230d4e63
-kepler-186-c,planet,Marbled illustration / unresolved geography,sheet-7.jpg,1,78052,0,5.8133,59.7094,227737,1.675,fd8b395a,3d6aa7f,7886554f,78197,0,5.8198,59.3492,227432,1.611,916ee9ba,4f37b7b2,2ab5cbae
-kepler-186-d,planet,Marbled illustration / unresolved geography,sheet-7.jpg,2,77880,0,6.8152,58.3726,227470,1.699,be2a807f,61798224,af439b6e,78016,0,6.8224,58.0107,227209,1.635,a5df232d,ff7b2eb9,424e6d68
-kepler-186-e,planet,Marbled illustration / unresolved geography,sheet-7.jpg,3,78065,0,7.0055,65.6161,228416,1.873,12457b3d,2d220801,3d461382,78188,0,7.0348,65.2666,228310,1.803,8618b916,c63ef13,4d704942
-kepler-186-f,planet,Marbled illustration / unresolved geography,sheet-7.jpg,4,77527,0,5.6379,47.6572,225514,1.638,c0a6a0ac,13fca777,512073df,77622,0,5.6603,47.2983,225275,1.58,b79e54a3,5ef268fb,3b350c57
-toi-700-star,star,star / simulated photosphere,sheet-7.jpg,5,80062,0,3.7765,88.9176,230397,7.075,ce08e22a,b006302f,2ba124f9,79589,0,3.5578,86.9832,230397,7.258,7df31a9e,b33a03c7,9d95065
-toi-700,system,host and 4 planets / compressed orbits,sheet-7.jpg,6,6899,0,1.0069,6.6098,21069,7.33,72c744c0,26124595,525fc615,6756,0,0.9249,6.5589,21139,6.939,dd691f5c,be652547,c5adc3c
-toi-700-b,planet,Marbled illustration / unresolved geography,sheet-7.jpg,7,78032,0,7.1146,72.6681,229234,1.928,f6965aa3,95293b26,192dab04,78165,0,7.1209,72.3211,229138,1.86,36c10c5a,521bd57b,6fde1fbe
-toi-700-c,planet,Veiled illustration / unresolved geography,sheet-7.jpg,8,77424,0,4.5051,54.3338,225419,1.74,9a9db27e,9127b6e9,77bfa96f,77536,0,4.5096,53.9695,225051,1.668,9a784b2a,6ede3315,abc633bc
-toi-700-e,planet,Marbled illustration / unresolved geography,sheet-7.jpg,9,77883,0,5.9016,58.2231,226624,1.651,4c99e588,7e071de0,f163832f,78027,0,5.9278,57.8752,226292,1.586,d9ec3d5f,84754c59,53c6ceaf
-toi-700-d,planet,Marbled illustration / unresolved geography,sheet-7.jpg,10,77486,0,8.9638,64.3695,227431,1.905,716ee801,3bd90588,240cad05,77592,0,8.99,64.0395,227176,1.837,e43afcb7,80c42511,baf67f36
-hd-110067-star,star,star / simulated photosphere,sheet-7.jpg,11,81794,0,3.5205,106.3141,230400,6.205,ef1a4b15,f0f821af,f7b3b9b8,81342,0,3.2138,104.362,230400,6.603,21a8667b,e697a9d2,ad3ebb86
-hd-110067,system,host and 6 planets / compressed orbits,sheet-7.jpg,12,9708,0,1.5178,8.1216,26141,8.343,c1aad28e,ada777ea,6557baee,9455,0,1.3774,8.0315,26123,7.804,49b317c4,3bbf20aa,3d079b79
-hd-110067-b,planet,Veiled illustration / unresolved geography,sheet-7.jpg,13,78193,0,4.7563,64.3321,230349,1.792,4debc6c6,8b9f1c16,8112aefc,78348,0,4.7593,63.9761,230362,1.72,45466218,c677a28f,c1fc53c7
-hd-110067-c,planet,Veiled illustration / unresolved geography,sheet-7.jpg,14,78175,0,4.3908,58.7822,230005,1.827,7b7c42e5,3314d2ea,10dccc3d,78308,0,4.3865,58.4274,229922,1.752,306720ea,71b6d97,4d8bbb5b
-hd-110067-d,planet,Veiled illustration / unresolved geography,sheet-7.jpg,15,78145,0,4.7669,59.4128,229399,1.754,9d0b64d6,a4d837ab,870c417b,78291,0,4.7631,59.0501,229257,1.681,7a39334e,c7f42f9a,ed4423db
-hd-110067-e,planet,Veiled illustration / unresolved geography,sheet-7.jpg,16,78076,0,4.6336,56.1925,229389,1.7,c22e6a3a,96fef6b3,ad2941c5,78216,0,4.6368,55.8301,229370,1.628,247e3caa,7d3ff1dd,d8dce35e
-hd-110067-f,planet,Veiled illustration / unresolved geography,sheet-7.jpg,17,78166,0,4.7912,71.9273,230193,2.049,229ed51c,d775b3a7,2da9781a,78326,0,4.7863,71.5677,230199,1.97,bd554b8b,cea75813,4eb4ae2f
-hd-110067-g,planet,Veiled illustration / unresolved geography,sheet-7.jpg,18,78167,0,5.4145,64.9729,229566,1.995,43c5319e,ffe5020a,4fc3dec9,78306,0,5.4088,64.6158,229483,1.919,b6bd720b,64185746,de4064d2
-kepler-444-star,star,star / simulated photosphere,sheet-7.jpg,19,80872,0,3.3225,105.5193,230400,6.511,ce27368f,983d4d72,cbcb1f37,80433,0,3.0225,103.8667,230400,6.916,47336317,65f15b2b,c834350b
-kepler-444,system,host and 5 planets / compressed orbits,sheet-7.jpg,20,8144,0,1.1911,7.9947,26533,7.251,b3867acc,c04d0890,6d803643,7950,0,1.0795,7.9083,26573,6.848,ca03b2f7,bd568be2,79f2e0a0
-kepler-444-b,planet,Flecked illustration / unresolved geography,sheet-7.jpg,21,78190,0,9.5273,63.931,230055,2.963,6f8e3250,cb54eb95,d6615537,78321,0,9.524,63.5765,230033,2.894,dec3ae7,cbf4e5d2,56c97a07
-kepler-444-c,planet,Flecked illustration / unresolved geography,sheet-7.jpg,22,78193,0,9.5126,60.5283,230070,2.547,909a0184,35a8920c,406900ee,78331,0,9.5294,60.1663,230104,2.478,7730775b,f83b1a8,cda4d737
-kepler-444-d,planet,Flecked illustration / unresolved geography,sheet-7.jpg,23,78184,0,10.0766,57.6931,230187,2.789,2765d789,9b8fe54,c221a6f5,78310,0,10.0712,57.332,230203,2.719,eb165bc2,3549d074,abdb61c3
-kepler-444-e,planet,Flecked illustration / unresolved geography,sheet-7.jpg,24,78183,0,10.0038,56.2653,229998,2.562,c0cb31e2,26daf91e,c24cb871,78326,0,10.014,55.8667,230032,2.498,b9d1529e,635d000f,ca66c423
-kepler-444-f,planet,Flecked illustration / unresolved geography,sheet-8.jpg,1,78171,0,10.158,59.4628,229586,2.805,6ad331e2,e6488ca6,bd8edbc4,78309,0,10.1393,59.0836,229528,2.737,b2fc8b2c,134325ee,da5e08a
-kepler-102-star,star,star / simulated photosphere,sheet-8.jpg,2,80114,0,3.3271,105.6072,230400,6.375,dc253695,a49f7f11,3b0dd6e2,79692,0,3.0751,103.3366,230400,6.652,786e971a,34065bda,c9c827f
-kepler-102,system,host and 5 planets / compressed orbits,sheet-8.jpg,3,7714,0,1.066,7.4102,23723,7.638,f6db5f7,8c35caad,ec431bea,7552,0,0.9657,7.3525,23720,7.23,8f091743,2e09aee7,b478a62b
-kepler-102-b,planet,Flecked illustration / unresolved geography,sheet-8.jpg,4,78191,0,9.8319,67.1853,230283,3.016,3bbaf942,873aec0b,52ab4fa,78347,0,9.839,66.8365,230290,2.941,7af54a04,21f5dd53,8eae925f
-kepler-102-c,planet,Flecked illustration / unresolved geography,sheet-8.jpg,5,78183,0,9.0133,65.2761,230180,2.912,bfa50744,86a7e4a9,bbba5a1f,78316,0,9.017,64.9092,230188,2.839,4a5f9f83,39ee2bd4,9669998
-kepler-102-d,planet,Marbled illustration / unresolved geography,sheet-8.jpg,6,78172,0,7.1234,64.0837,229937,1.789,1ca9697c,ecc26838,586ea279,78310,0,7.1397,63.7434,229808,1.725,9d395a65,7613a8a5,d7927c3e
-kepler-102-e,planet,Veiled illustration / unresolved geography,sheet-8.jpg,7,78076,0,4.7415,53.4193,227365,1.656,1c257c51,37098e6e,820825db,78231,0,4.7437,53.0621,227237,1.585,31764370,16662602,ca735c15
-kepler-102-f,planet,Flecked illustration / unresolved geography,sheet-8.jpg,8,77785,0,9.4441,61.9526,228490,2.806,52ae4c3b,ca71357e,d6210a22,77921,0,9.4537,61.5971,228434,2.729,80c94395,426ddec8,7234c9a9
-k2-138-star,star,star / simulated photosphere,sheet-8.jpg,9,80151,0,3.4313,109.0631,230394,5.88,becc4682,57225c07,34b8187a,79843,0,3.2144,107.2355,230396,6.249,80898aff,6396b34c,51050c9d
-k2-138,system,host and 6 planets / compressed orbits,sheet-8.jpg,10,8363,0,1.2852,8.5882,28162,8.025,19a3ad99,92136ecc,fb4ae06f,8176,0,1.1769,8.5036,28149,7.537,7cb1287e,f4f6180f,61dc8b0e
-k2-138-b,planet,Marbled illustration / unresolved geography,sheet-8.jpg,11,78181,0,7.0685,54.2565,229933,1.649,add19143,f5ac8b82,3046ef2c,78313,0,7.0887,53.9143,229982,1.588,d1ac065a,a1d06d47,18cfbff
-k2-138-c,planet,Veiled illustration / unresolved geography,sheet-8.jpg,12,78186,0,5.8957,55.9833,230170,1.687,a8f098e8,6176f50e,93f2b783,78351,0,5.9085,55.6258,230146,1.611,d90fb941,58a73470,2de7b6d5
-k2-138-d,planet,Veiled illustration / unresolved geography,sheet-8.jpg,13,78194,0,4.8115,62.0629,230381,1.88,a7a2956a,a503ddc8,661cbbeb,78349,0,4.8255,61.7137,230389,1.805,a3f0e452,98706734,685e69f3
-k2-138-e,planet,Veiled illustration / unresolved geography,sheet-8.jpg,14,78177,0,4.6839,53.3693,230019,1.654,55e5f631,42b07006,911b2db6,78317,0,4.6819,53.0114,229980,1.583,dbd2ddfc,f4eb839b,b9bf3f10
-k2-138-f,planet,Veiled illustration / unresolved geography,sheet-8.jpg,15,78184,0,5.6409,57.8439,230195,1.75,1287cb01,1a9fcb4b,c493c73b,78322,0,5.6571,57.4915,230228,1.675,6a6aa163,d0d62b00,ea16133c
-k2-138-g,planet,Veiled illustration / unresolved geography,sheet-8.jpg,16,78060,0,5.1518,60.8271,229507,1.771,f8aaac0d,4e11848a,8a1b6454,78203,0,5.1667,60.4529,229473,1.699,df8ed681,529b64d9,477fdda0
-kepler-62-star,star,star / simulated photosphere,sheet-8.jpg,17,80329,0,3.2164,104.8098,230394,6.378,b2ac7fc5,3240cc08,73123eff,79838,0,2.9235,103.0529,230393,6.708,7e34a334,44132b92,c60ca2da
-kepler-62,system,host and 5 planets / compressed orbits,sheet-8.jpg,18,7365,0,1.098,7.7333,24440,7.208,b0060a4d,5a7564c6,b65af12d,7205,0,1.0034,7.6613,24451,6.788,c3939e80,2293b932,ff71737
-kepler-62-b,planet,Marbled illustration / unresolved geography,sheet-8.jpg,19,78192,0,5.908,61.9419,230399,1.908,8a1f5f7a,25a99f5e,761de899,78340,0,5.9216,61.5785,230398,1.843,9d081944,e61ccc22,3b81afb2
-kepler-62-c,planet,Flecked illustration / unresolved geography,sheet-8.jpg,20,78140,0,9.2064,62.8459,228646,2.563,57e51d6,ffa0105a,583a5b85,78260,0,9.1988,62.4887,228611,2.493,12eb22c8,ea125b7,9ec3f76
-kepler-62-d,planet,Veiled illustration / unresolved geography,sheet-8.jpg,21,78187,0,4.444,69.0703,230192,1.96,979339d,b1022e8e,c09a6a93,78337,0,4.4356,68.7154,230207,1.883,35a71a0d,625ed0f0,b3c1e04e
-kepler-62-e,planet,Veiled illustration / unresolved geography,sheet-8.jpg,22,77552,0,5.1177,65.0272,225929,1.931,b6448460,b2b5cabe,dc3230dc,77664,0,5.121,64.6692,225642,1.855,6eeafcd1,d3e5a231,f46275f8
-kepler-62-f,planet,Marbled illustration / unresolved geography,sheet-8.jpg,23,77958,0,6.8153,61.3883,228680,1.763,a8c29887,bd7d6940,e6650c06,78072,0,6.8398,61.0362,228559,1.697,63df5040,30e2b9e1,51b27d6c
-kepler-32-star,star,star / simulated photosphere,sheet-8.jpg,24,80459,0,3.6673,94.9965,230400,7.551,b76d82fa,58eb1521,d6da0b19,79995,0,3.3887,92.8292,230400,7.869,2f404dce,452b1cc3,7c3e2c57
-kepler-32,system,host and 5 planets / compressed orbits,sheet-9.jpg,1,7939,0,1.2629,7.4768,25372,7.608,4fdd2c80,11155910,a5304b3a,7715,0,1.148,7.3815,25413,7.107,9c9d107,165e051,3e04044d
-kepler-32-f,planet,Flecked illustration / unresolved geography,sheet-9.jpg,2,78188,0,9.6776,59.2719,229911,3.084,12626153,866c97d6,7c168771,78343,0,9.6982,58.9127,229890,3.019,eceb5919,5e8bb82a,a90c3621
-kepler-32-e,planet,Marbled illustration / unresolved geography,sheet-9.jpg,3,78147,0,7.0533,57.6545,229807,1.746,be0dd251,8c0c1659,e6e26f8,78273,0,7.078,57.3202,229736,1.682,14de9931,b8babc2c,b9274aa9
-kepler-32-b,planet,Veiled illustration / unresolved geography,sheet-9.jpg,4,78166,0,4.3233,61.4299,229991,1.839,addcd0e4,98de2bf1,e5061ae6,78314,0,4.3238,61.0734,230022,1.764,28ba61a3,4b73c4d,4ed6ff6b
-kepler-32-c,planet,Veiled illustration / unresolved geography,sheet-9.jpg,5,78117,0,5.076,56.3012,229166,1.705,8a04129d,1a7758b4,ddd05bef,78245,0,5.0724,55.9404,229137,1.634,9e73313e,d9ede4be,bfb159aa
-kepler-32-d,planet,Veiled illustration / unresolved geography,sheet-9.jpg,6,78038,0,3.7244,62.6786,229069,1.826,24f33680,5fe9bef8,eef55840,78157,0,3.716,62.3108,229017,1.751,d3af1b73,75ddca6d,6a553605
-kepler-18-star,star,star / simulated photosphere,sheet-9.jpg,7,79598,0,2.725,108.1166,230400,6.089,a941d50,f93b3b5,9ad4c0b8,79214,0,2.4925,106.4587,230400,6.599,6320c476,f7c6fe76,8965ec4d
-kepler-18,system,host and 3 planets / compressed orbits,sheet-9.jpg,8,6269,0,0.8524,8.1896,25026,5.785,48b56096,fca38569,43b8be78,6152,0,0.7967,8.1502,25080,5.574,cb9f0227,86ebdea0,8c65fbbc
-kepler-18-b,planet,Veiled illustration / unresolved geography,sheet-9.jpg,9,78192,0,6.371,68.2784,230349,1.966,a7566ccd,a5148651,359e87c1,78362,0,6.3732,67.9309,230347,1.886,c9486e47,c2bf73db,b6f7d159
-kepler-18-c,planet,Banded illustration / unresolved geography,sheet-9.jpg,10,78194,0,5.9209,64.0096,230395,2.047,dcecadaf,6e2d75ea,6755ef65,78352,0,5.956,63.657,230395,1.971,ba678035,c3118010,ceb3511f
-kepler-18-d,planet,Banded illustration / unresolved geography,sheet-9.jpg,11,78191,0,5.6772,66.4648,230389,2.178,4ae87afb,f8a8f482,5ff061b,78338,0,5.7,66.1335,230384,2.101,5a8b3dab,79f704bd,515de5f3
-kepler-11-star,star,star / simulated photosphere,sheet-9.jpg,12,80307,0,3.321,113.7804,230400,5.497,b6d6723e,47900a0c,aec0f8af,79956,0,3.0741,112.3619,230400,5.878,598c62e5,3ea86efc,9f852202
-kepler-11,system,host and 6 planets / compressed orbits,sheet-9.jpg,13,8780,0,1.3138,8.4281,27034,8.069,df7caee8,83ff0f25,5e944bf8,8625,0,1.2083,8.3544,27033,7.601,bfa9326a,82098635,8857a98b
-kepler-11-b,planet,Veiled illustration / unresolved geography,sheet-9.jpg,14,78195,0,4.3041,60.7836,230400,1.774,69ad56e3,ff596954,c42df566,78352,0,4.2869,60.4275,230400,1.7,fe90e420,c0436deb,2dbf26bd
-kepler-11-c,planet,Veiled illustration / unresolved geography,sheet-9.jpg,15,78179,0,5.6086,61.8453,229936,1.845,3b7cecdf,8c03a5ca,4435b5f2,78313,0,5.6099,61.5172,229894,1.772,229f8ade,e57233db,7906c947
-kepler-11-d,planet,Veiled illustration / unresolved geography,sheet-9.jpg,16,80585,0,4.4231,64.8735,230023,1.94,e6866d32,54f4b81a,f13d8529,80512,0,4.4239,64.4624,229939,1.864,b1e14335,6debd811,a65577f
-kepler-11-e,planet,Banded illustration / unresolved geography,sheet-9.jpg,17,80532,0,5.8824,57.0119,229519,1.886,6f2c5fd3,d2a4354c,1508b7f4,80459,0,5.9129,56.6124,229455,1.814,afc72b73,80d48ede,8029d5af
-kepler-11-f,planet,Veiled illustration / unresolved geography,sheet-9.jpg,18,80434,0,4.4801,54.1712,229507,1.71,9b0892e5,44736f31,490f73da,80362,0,4.4845,53.7759,229432,1.637,8931275d,8c139706,3f477083
-kepler-11-g,planet,Veiled illustration / unresolved geography,sheet-9.jpg,19,78003,0,4.5259,56.5245,227086,1.744,16912b53,73868a02,1cbc6ece,78126,0,4.5228,56.1851,226834,1.671,3134a1b,4e5eb57a,5898998
-kepler-90-star,star,star / simulated photosphere,sheet-9.jpg,20,83460,0,3.5813,121.0906,230389,4.767,df606d82,cf69985e,a643a19e,83158,0,3.2747,119.7064,230388,5.126,ca0e2244,c7de86e4,466047d2
-kepler-90,system,host and 8 planets / compressed orbits,sheet-9.jpg,21,11661,0,2.0218,9.7424,32245,8.026,5fb203d,e5e8d8d8,457d69e7,11332,0,1.8465,9.6292,32206,7.451,da90894b,c8c87d79,c3dca258
-kepler-90-b,planet,Marbled illustration / unresolved geography,sheet-9.jpg,22,78179,0,7.8897,60.714,230204,1.67,5f4b8def,616aaa76,68e1a6fb,78346,0,7.9274,60.3698,230206,1.604,d37cd08d,3c25b165,3c36a350
-kepler-90-c,planet,Marbled illustration / unresolved geography,sheet-9.jpg,23,78182,0,6.7985,54.687,229468,1.645,85b16f9b,bc710c45,6a1596aa,78328,0,6.824,54.3707,229299,1.582,a60de2ca,2ba201c8,982b62dd
-kepler-90-i,planet,Marbled illustration / unresolved geography,sheet-9.jpg,24,78187,0,9.3683,61.6121,230213,1.784,fd007432,39ede662,c76b2633,78339,0,9.3933,61.2636,230224,1.719,5ba9380,6d123488,84501b53
-kepler-90-d,planet,Veiled illustration / unresolved geography,sheet-10.jpg,1,78185,0,5.3887,66.6559,229921,1.958,c29c8073,370900de,7b61210b,78334,0,5.38,66.3042,229982,1.88,17764b71,dbf243d,b6325b93
-kepler-90-e,planet,Veiled illustration / unresolved geography,sheet-10.jpg,2,77928,0,4.4237,50.2974,227918,1.588,94916d58,2e3f487d,47a7e5df,78059,0,4.4264,49.9322,227664,1.519,7d8df6c3,4cf48d55,b85b131f
-kepler-90-f,planet,Veiled illustration / unresolved geography,sheet-10.jpg,3,78130,0,5.0606,71.8581,229461,2.071,b9036d7c,ad92f285,75eb7fdb,78278,0,5.0522,71.5072,229437,1.994,4b230ed8,ee18c1c5,f60b0c02
-kepler-90-g,planet,Banded illustration / unresolved geography,sheet-10.jpg,4,77739,0,6.0212,60.34,225249,2.078,66b0513a,10f43fe4,a6ea9c04,77863,0,6.0634,59.9989,224979,2.008,c0f1131f,5557a277,d8a32b87
-kepler-90-h,planet,Banded illustration / unresolved geography,sheet-10.jpg,5,78055,0,5.9578,65.1947,228150,2.351,42850aa8,26b5e535,8f0f445f,78193,0,6.0022,64.8551,228089,2.285,55044be3,601e1378,774e52e0
-kepler-33-star,star,star / simulated photosphere,sheet-10.jpg,6,81349,0,3.0707,116.7077,230400,5.364,930d31c9,2b34674e,f0f320b9,80938,0,2.8153,115.4312,230400,5.81,151c3291,ee564c94,c2d610ed
-kepler-33,system,host and 5 planets / compressed orbits,sheet-10.jpg,7,9656,0,1.2733,9.5099,28797,5.81,29e0cb22,a23d48f,fdeb8bbe,9441,0,1.1763,9.4633,28781,5.589,be1354f0,24a84300,8439feb
-kepler-33-b,planet,Veiled illustration / unresolved geography,sheet-10.jpg,8,78185,0,5.6646,57.2481,229925,1.805,96a12907,d5b9808e,cee46779,78339,0,5.6795,56.9223,229881,1.731,66b28afc,8ed0d04c,f423bd04
-kepler-33-c,planet,Veiled illustration / unresolved geography,sheet-10.jpg,9,78182,0,5.895,49.7314,230170,1.549,541adf42,1de6f725,5af2bea2,78323,0,5.8926,49.3837,230129,1.477,1fcdd4ae,3c9449d3,3ac04e92
-kepler-33-d,planet,Banded illustration / unresolved geography,sheet-10.jpg,10,78188,0,6.1574,60.5388,230255,1.998,b4bd9769,3ebfc0c7,6b947789,78341,0,6.1987,60.2093,230259,1.923,35aa4036,4003ae2,8dfd0baf
-kepler-33-e,planet,Banded illustration / unresolved geography,sheet-10.jpg,11,78190,0,5.6122,66.3135,230204,2.008,f3116497,d74db6e3,adb3c394,78339,0,5.6435,65.9666,230182,1.929,1d784d3f,87313686,2672b654
-kepler-33-f,planet,Banded illustration / unresolved geography,sheet-10.jpg,12,78183,0,6.0383,60.3357,229935,1.977,7843d716,d72cda6d,fe37316d,78326,0,6.0753,59.9926,229884,1.905,ed6abd15,d1d43e44,ae648370
-kepler-223-star,star,star / simulated photosphere,sheet-10.jpg,13,80159,0,2.8679,115.0852,230400,5.61,829334f9,3d195ce8,79f01647,79781,0,2.6436,113.6621,230400,6.112,66778508,e370dff8,d375ef1f
-kepler-223,system,host and 4 planets / compressed orbits,sheet-10.jpg,14,7895,0,1.1011,9.1542,29425,6.021,6d2ffade,6a439f25,e90e6622,7685,0,1.0091,9.084,29485,5.706,298a1fcf,444d2186,98906b78
-kepler-223-b,planet,Veiled illustration / unresolved geography,sheet-10.jpg,15,78190,0,5.45,58.6197,230286,1.809,bab9582,f6585d73,a4a319eb,78341,0,5.4631,58.2656,230267,1.738,3c2983ca,3e9f1d54,f4e5726d
-kepler-223-c,planet,Veiled illustration / unresolved geography,sheet-10.jpg,16,78191,0,4.8864,65.498,230321,1.855,b6c4941d,a00b216e,11cc637a,78352,0,4.8921,65.14,230330,1.776,5a048de7,d1a1e9da,8790758b
-kepler-223-d,planet,Banded illustration / unresolved geography,sheet-10.jpg,17,78184,0,6.4284,59.8966,230149,1.98,3dcd5a01,4ec4cf77,c7f541a3,78338,0,6.4501,59.5572,230052,1.906,7f00b391,223fa8f9,96a9be41
-kepler-223-e,planet,Banded illustration / unresolved geography,sheet-10.jpg,18,78194,0,6.6141,67.3046,230343,2.052,57b6a03f,4429a06c,754b9967,78356,0,6.6525,66.968,230327,1.977,40597470,8bb8eb2d,62d924e3
+trappist-1-d,planet,Flecked illustration / unresolved geography,sheet-6.jpg,17,76673,0,8.4247,49.7737,226905,3.075,238ab456,a5b53618,c276ba80,76767,0,8.4284,49.3888,227038,2.978,634b08b4,e370d523,6a57fc27
+trappist-1-e,planet,Marbled illustration / unresolved geography,sheet-6.jpg,18,77331,0,5.6312,54.2249,223328,2.61,b26fa6eb,f92af7b7,3479b5d,77444,0,5.6252,53.8661,223381,2.514,1b12b49,40f7902e,835ce2df
+trappist-1-f,planet,Marbled illustration / unresolved geography,sheet-6.jpg,19,77600,0,5.9645,55.1922,227389,2.512,d65194c6,8e39514b,50133b69,77728,0,5.9787,54.8184,227406,2.419,2e237f74,7e5b8855,af20937
+trappist-1-g,planet,Marbled illustration / unresolved geography,sheet-6.jpg,20,77508,0,5.863,53.5357,226181,2.295,d18a3264,6db82daa,498d1508,77615,0,5.8756,53.1532,226087,2.202,3d87bdb0,7059a3de,d2376d33
+trappist-1-h,planet,Flecked illustration / unresolved geography,sheet-6.jpg,21,77667,0,9.604,59.0972,222409,3.5,cc7ce7de,dda1ea5b,b8d35d76,77802,0,9.6177,58.7269,222607,3.394,b78fb8d,8460bbf1,18dc1c14
+kepler-186-star,star,dwarf / simulated photosphere,sheet-6.jpg,22,75471,0,3.6399,95.713,230399,7.361,532428d5,583ddc8b,301e5c7f,75281,0,3.4188,93.0221,230399,7.537,5b670221,9cc71bd3,7a3e83e9
+kepler-186,system,host and 5 planets / compressed orbits,sheet-6.jpg,23,6817,0,0.9924,7.1972,23630,8.11,a09f01b5,7f716fac,41b0c637,6616,0,0.8992,7.1194,23609,7.609,b26011d6,27071749,fa73a7b9
+kepler-186-b,planet,Marbled illustration / unresolved geography,sheet-6.jpg,24,78187,0,6.4447,57.2555,230157,2.472,4df9b3d,c2cd53bb,59ccdb7c,78325,0,6.4492,56.8855,230172,2.377,17bc4d0f,6342868c,e9ec9974
+kepler-186-c,planet,Marbled illustration / unresolved geography,sheet-7.jpg,1,77982,0,4.8165,58.1459,228476,2.41,5f0d932e,6a36ff0b,108648d4,78149,0,4.8108,57.7659,228493,2.311,719d9773,8efa82a7,96aa4383
+kepler-186-d,planet,Marbled illustration / unresolved geography,sheet-7.jpg,2,77847,0,6.1253,55.3598,227957,2.244,68409714,bc7c03e4,760d31df,77970,0,6.1304,54.9816,227854,2.151,7b469d45,c1f93e64,ae715d46
+kepler-186-e,planet,Marbled illustration / unresolved geography,sheet-7.jpg,3,77951,0,6.0488,63.6639,228619,2.607,b944765e,370dd6a9,1f3a9f19,78070,0,6.0677,63.2902,228552,2.506,b5889aee,4f58dcf,24a68813
+kepler-186-f,planet,Marbled illustration / unresolved geography,sheet-7.jpg,4,77304,0,5.4056,47.8625,224885,2.353,faf891a6,821f1f5,2082ea9f,77402,0,5.4053,47.4866,224871,2.265,c7cd6ebc,9a1a9f6f,72645721
+toi-700-star,star,star / simulated photosphere,sheet-7.jpg,5,80060,0,3.7739,88.9211,230391,7.076,f68c48cc,8cd1ffed,f20a799f,79587,0,3.5552,86.9861,230390,7.259,67f11ce1,63943014,c594d1d5
+toi-700,system,host and 4 planets / compressed orbits,sheet-7.jpg,6,6896,0,0.9982,6.593,21063,7.347,a6666831,efbd376f,e67ee4e1,6750,0,0.9159,6.5421,21134,6.961,e8bf5fe1,64114036,d4fd02ff
+toi-700-b,planet,Marbled illustration / unresolved geography,sheet-7.jpg,7,77892,0,6.8863,65.9216,227752,2.818,6f58cdfd,ef232ca1,e4bf3695,78011,0,6.8923,65.5527,227696,2.717,91995b2,47613239,685d144f
+toi-700-c,planet,Veiled illustration / unresolved geography,sheet-7.jpg,8,77304,14,5.5582,56.1253,226549,3.07,c6caea51,8ef86a0c,13708637,77399,7,5.5541,55.7422,226543,2.962,85cf4fb9,862abdd2,e1d27dbb
+toi-700-e,planet,Marbled illustration / unresolved geography,sheet-7.jpg,9,77827,0,5.7681,57.0818,226701,2.342,78eee180,59c03729,b2391a8d,77949,0,5.7762,56.7256,226649,2.242,7651e1db,7f1859c0,5c10bdfc
+toi-700-d,planet,Marbled illustration / unresolved geography,sheet-7.jpg,10,77341,0,7.8578,58.8096,226850,2.71,a0ab7d1d,9c878b6f,1fdd620a,77431,0,7.875,58.4485,226884,2.611,d0869b9,45915954,a97c88c7
+hd-110067-star,star,star / simulated photosphere,sheet-7.jpg,11,81791,0,3.5154,106.3194,230400,6.206,863d5844,9bf3a5ee,958b0f4,81341,0,3.2085,104.3675,230400,6.604,3d087ae5,20916dd2,bc2f2071
+hd-110067,system,host and 6 planets / compressed orbits,sheet-7.jpg,12,9706,0,1.5019,8.0939,26140,8.357,e36c2311,f85e2988,571cb643,9454,0,1.3613,8.004,26121,7.816,a03a7d68,951cc3f8,64bd873d
+hd-110067-b,planet,Veiled illustration / unresolved geography,sheet-7.jpg,13,78190,0,5.718,57.4765,230313,2.963,684aa6c2,33b1042a,362afb2c,78334,0,5.729,57.0887,230316,2.861,faddcfd4,2d9531d6,858698e
+hd-110067-c,planet,Veiled illustration / unresolved geography,sheet-7.jpg,14,78173,0,6.1155,58.194,229639,3.064,879982af,e7dd07a1,7613c186,78312,0,6.1104,57.8193,229613,2.954,18dcca25,a3f6462,cdb6e2e3
+hd-110067-d,planet,Veiled illustration / unresolved geography,sheet-7.jpg,15,78157,0,5.3871,54.6713,229538,2.886,b2a644b3,f8577b15,7630dd96,78295,0,5.3895,54.2869,229599,2.78,dc30ea91,47f9c35,e68404d8
+hd-110067-e,planet,Veiled illustration / unresolved geography,sheet-7.jpg,16,78040,0,5.5881,54.5846,229150,2.88,ea628659,1bb0411c,b1f9fcec,78171,0,5.5873,54.2031,229186,2.776,62e1315f,f5ea3398,c53de830
+hd-110067-f,planet,Veiled illustration / unresolved geography,sheet-7.jpg,17,78098,0,6.2045,57.6961,228697,3.116,b868b596,4ff60e72,1ef61a4f,78258,0,6.2074,57.324,228692,3.008,41fb69ac,4ddd35ef,f936ddf4
+hd-110067-g,planet,Veiled illustration / unresolved geography,sheet-7.jpg,18,78140,0,6.4663,64.6416,229260,3.234,11284e3d,9668e309,9b69b442,78275,0,6.4636,64.2628,229252,3.122,db20f7e5,78431fc3,e9f16ff6
+kepler-444-star,star,star / simulated photosphere,sheet-7.jpg,19,80872,0,3.3208,105.5181,230400,6.509,a4870a47,d7211934,5ca1ba93,80434,0,3.0206,103.8656,230400,6.915,704956e3,586c1f3,8568b89c
+kepler-444,system,host and 5 planets / compressed orbits,sheet-7.jpg,20,8143,0,1.1836,7.9698,26534,7.203,71db6e2b,94112873,fc44293b,7949,0,1.0716,7.8834,26567,6.798,ecb5dbae,e68f331b,de632206
+kepler-444-b,planet,Flecked illustration / unresolved geography,sheet-7.jpg,21,78189,0,8.0667,59.8528,230179,3.639,568ec079,fbdcaa7e,42857c7a,78323,0,8.0722,59.4845,230138,3.535,75cb1e85,8008de6,5b4bfaa
+kepler-444-c,planet,Flecked illustration / unresolved geography,sheet-7.jpg,22,78188,0,9.0464,54.2903,230174,3.023,5829259e,425f4243,15056ee0,78329,0,9.0598,53.9122,230210,2.924,3d32dc7d,831aa74c,8e13715
+kepler-444-d,planet,Flecked illustration / unresolved geography,sheet-7.jpg,23,78180,0,8.5884,58.0497,230111,3.191,a734ebfe,e40cf861,ac1ce85f,78320,0,8.5882,57.6797,230128,3.086,98d6d35b,b2920ada,240ddfdb
+kepler-444-e,planet,Flecked illustration / unresolved geography,sheet-7.jpg,24,78183,0,7.3443,53.0265,229795,2.8,6000659f,4f13a14e,8be5891d,78330,0,7.3342,52.6362,229843,2.707,452d8911,7b07c666,3f25e45a
+kepler-444-f,planet,Flecked illustration / unresolved geography,sheet-8.jpg,1,78159,0,9.3533,55.4658,229190,3.242,2a21adc4,b768a67,1b437542,78302,0,9.3543,55.0887,229303,3.138,ca5a092c,2e8cfc2e,61dc87a3
+kepler-102-star,star,star / simulated photosphere,sheet-8.jpg,2,80114,0,3.3235,105.6097,230400,6.373,6fcab2a2,3990f1b7,be39eb9a,79692,0,3.0712,103.339,230400,6.65,b2e28640,115f3c14,fe037d27
+kepler-102,system,host and 5 planets / compressed orbits,sheet-8.jpg,3,7713,0,1.0592,7.3829,23723,7.585,6a6b9b42,782e50fc,5d25e727,7551,0,0.9587,7.3249,23720,7.178,2d47ec73,55b3116b,faafea38
+kepler-102-b,planet,Flecked illustration / unresolved geography,sheet-8.jpg,4,78192,0,9.3023,61.627,230225,3.642,6d369999,ccb99d43,c18d9d0b,78346,0,9.3037,61.2611,230232,3.528,f50d1c62,643db9c7,7ce7ea39
+kepler-102-c,planet,Flecked illustration / unresolved geography,sheet-8.jpg,5,78182,0,8.8173,63.5399,230352,3.349,b41144e9,493b9ef2,8f124f36,78327,0,8.8226,63.1761,230368,3.236,7caf3b78,1558920c,15d24869
+kepler-102-d,planet,Marbled illustration / unresolved geography,sheet-8.jpg,6,78165,0,6.015,62.0296,229982,2.625,16262fa7,9aa7f926,bd4ab7dd,78307,0,6.0266,61.6564,229970,2.528,9c90914b,9408134d,e423e8ac
+kepler-102-e,planet,Veiled illustration / unresolved geography,sheet-8.jpg,7,78019,0,5.6676,52.3813,228662,2.896,fda27b0f,bae10c87,122d0de8,78139,0,5.6718,52.003,228627,2.793,6aa8d0ad,b538638f,d455dda0
+kepler-102-f,planet,Flecked illustration / unresolved geography,sheet-8.jpg,8,77829,0,8.4988,60.5172,228097,3.719,3f06f083,4683da62,a2982fdb,77964,0,8.5128,60.1485,228237,3.602,a824254e,e3e0ee4f,a3f09a4f
+k2-138-star,star,star / simulated photosphere,sheet-8.jpg,9,80150,0,3.4267,109.0646,230396,5.882,f2ff4eaf,8c2135bb,6fc06bd5,79843,0,3.2094,107.2365,230397,6.25,3c30c833,ee5a626e,2881bd04
+k2-138,system,host and 6 planets / compressed orbits,sheet-8.jpg,10,8361,0,1.2679,8.5422,28159,8.02,22f441b5,185c5257,1e04c25d,8175,0,1.1596,8.4579,28145,7.528,e22d5513,7e6c8171,2c024d62
+k2-138-b,planet,Marbled illustration / unresolved geography,sheet-8.jpg,11,78186,0,6.5008,49.9573,229485,2.328,136849d7,89371583,17ac9c5a,78314,0,6.5095,49.584,229438,2.238,83c49954,c060cf61,5736e00c
+k2-138-c,planet,Veiled illustration / unresolved geography,sheet-8.jpg,12,78187,0,8.0279,54.2427,230235,2.71,76ab6423,a095fab2,5e6e9ba6,78341,0,8.0508,53.8628,230246,2.602,d2422bc9,24943099,c584f66b
+k2-138-d,planet,Veiled illustration / unresolved geography,sheet-8.jpg,13,78193,0,5.8997,62.7815,230378,3.047,208746d8,a14ccf36,9f7d792e,78350,0,5.8929,62.3898,230380,2.941,4d72020f,3274cc96,c235128a
+k2-138-e,planet,Veiled illustration / unresolved geography,sheet-8.jpg,14,78180,0,5.397,58.4394,230100,2.765,9f9e852c,230eea9c,e1fa74af,78312,0,5.4005,58.0743,230139,2.664,da3d7323,f0262368,51191815
+k2-138-f,planet,Veiled illustration / unresolved geography,sheet-8.jpg,15,78185,0,6.1088,55.5109,230223,2.78,292fd07a,ae5e6bbc,5d59b4aa,78322,0,6.1144,55.1263,230243,2.68,626ae107,b330bfd7,2e0c2daf
+k2-138-g,planet,Veiled illustration / unresolved geography,sheet-8.jpg,16,78068,0,6.6233,55.4177,228626,2.847,721e057a,4af2eeea,ea2d97a8,78210,0,6.6233,55.0262,228619,2.745,6c31ab21,421d98f7,ddb83640
+kepler-62-star,star,star / simulated photosphere,sheet-8.jpg,17,80328,0,3.2124,104.7991,230392,6.377,109b62b3,404de00,1b46472c,79839,0,2.9187,103.0418,230395,6.708,2e72665a,bf6f93e9,460eef89
+kepler-62,system,host and 5 planets / compressed orbits,sheet-8.jpg,18,7365,0,1.0846,7.6981,24437,7.19,e89c54d6,bfd53774,92b1fe14,7204,0,0.9898,7.626,24451,6.769,bb1ffb77,a6d642b4,d84005be
+kepler-62-b,planet,Marbled illustration / unresolved geography,sheet-8.jpg,19,78192,0,5.7958,53.881,230312,2.382,a2eedd52,c5da2c1b,f5c5a0e8,78342,0,5.7967,53.4908,230310,2.286,9c4ab14,81f5d6b8,d310e997
+kepler-62-c,planet,Flecked illustration / unresolved geography,sheet-8.jpg,20,78104,0,8.514,62.5638,229376,3.183,76ae2001,b8315e98,f29f919b,78231,0,8.4962,62.1679,229417,3.082,f37fe1d3,21ddeaf,d81d94b0
+kepler-62-d,planet,Veiled illustration / unresolved geography,sheet-8.jpg,21,78187,0,5.554,64.4043,230099,3.174,8a73b77c,be232891,b9a9ca5c,78333,0,5.5373,64.0354,230092,3.065,b2743dcf,1b3b572b,4fb15f3f
+kepler-62-e,planet,Veiled illustration / unresolved geography,sheet-8.jpg,22,77296,0,6.2007,63.9961,227756,3.142,71332eb7,e9285a50,a9a0e7e8,77385,0,6.1945,63.6122,227763,3.03,58467c05,73d4a5e,6e73a881
+kepler-62-f,planet,Marbled illustration / unresolved geography,sheet-8.jpg,23,77788,0,6.2074,56.033,228358,2.427,50f02c52,ae56e180,b5038f4a,77927,0,6.2125,55.647,228340,2.329,b360fee8,16ad7463,ed69932e
+kepler-32-star,star,star / simulated photosphere,sheet-8.jpg,24,80459,0,3.6605,94.9971,230400,7.551,60d2fff9,905dd44f,47a0dfa,79995,0,3.3819,92.8301,230400,7.869,646fec0,f0c2f989,246be0ad
+kepler-32,system,host and 5 planets / compressed orbits,sheet-9.jpg,1,7937,0,1.2477,7.4578,25373,7.615,2d6f58da,4a09614c,cbb2ec9,7712,0,1.1324,7.3622,25412,7.111,21e9a77b,7300cfb9,89c28609
+kepler-32-f,planet,Flecked illustration / unresolved geography,sheet-9.jpg,2,78191,0,8.6965,57.5132,230260,3.589,bad62912,65252c02,32c1fc70,78352,0,8.7048,57.1313,230282,3.484,72e2d623,471730dd,b39a2bba
+kepler-32-e,planet,Marbled illustration / unresolved geography,sheet-9.jpg,3,78150,0,6.431,53.2705,229725,2.519,3b8d05ff,3c69b56a,8335946,78277,0,6.4377,52.917,229737,2.424,e040afee,61f5310b,e57d3f9c
+kepler-32-b,planet,Veiled illustration / unresolved geography,sheet-9.jpg,4,78113,0,5.6903,56.018,229661,2.848,18bd50c3,da35b078,a8a379eb,78272,0,5.6977,55.6405,229716,2.747,e4018353,478a52a7,cd09218a
+kepler-32-c,planet,Veiled illustration / unresolved geography,sheet-9.jpg,5,78076,0,6.1304,53.717,229440,2.807,2c53f26f,1b81168c,44b417b9,78210,0,6.139,53.3256,229434,2.707,5b04fcb0,6085ad79,354e892c
+kepler-32-d,planet,Veiled illustration / unresolved geography,sheet-9.jpg,6,77725,0,4.6627,62.9238,228261,3.086,c30af5a5,6fee4c0e,511f3298,77850,0,4.6539,62.532,228189,2.979,dab293f7,3cc5ebff,203ff2f0
+kepler-18-star,star,star / simulated photosphere,sheet-9.jpg,7,79598,0,2.7211,108.1202,230400,6.089,fdda3936,94bdb161,3dd88d55,79213,0,2.4883,106.4621,230400,6.599,f05afa6d,d2b63490,96275646
+kepler-18,system,host and 3 planets / compressed orbits,sheet-9.jpg,8,6269,0,0.8427,8.1642,25026,5.653,c3587102,125d70c2,e242df32,6153,0,0.7868,8.1245,25080,5.439,50e48987,5b1cd226,be246108
+kepler-18-b,planet,Veiled illustration / unresolved geography,sheet-9.jpg,9,78190,0,6.8119,65.2752,230155,3.312,505be972,3e8c81c3,5594b298,78361,0,6.8114,64.9046,230077,3.193,f8b04e86,a257cd75,4ce369dd
+kepler-18-c,planet,Banded illustration / unresolved geography,sheet-9.jpg,10,78194,0,5.1265,60.7436,230384,3.111,62e16b61,cbf6a959,45714910,78345,0,5.1301,60.3597,230377,2.995,46515097,be3d0ea,6717dc14
+kepler-18-d,planet,Banded illustration / unresolved geography,sheet-9.jpg,11,78193,0,4.9976,63.7773,230396,3.016,6a9e4a7,dec892df,48738718,78346,0,4.9893,63.3921,230396,2.909,f8e08dde,946de717,22657b8e
+kepler-11-star,star,star / simulated photosphere,sheet-9.jpg,12,80307,0,3.3145,113.7547,230399,5.502,4dd9a6c3,58e06adc,cb7d7539,79953,0,3.0677,112.3363,230400,5.883,89c292e8,f680c89b,2ddc1eb5
+kepler-11,system,host and 6 planets / compressed orbits,sheet-9.jpg,13,8781,0,1.295,8.4061,27033,8.131,65052597,eda540bb,44b65e8,8625,0,1.1887,8.3327,27033,7.66,816a38a7,52426ecc,a7c5694
+kepler-11-b,planet,Veiled illustration / unresolved geography,sheet-9.jpg,14,78194,0,6.3404,56.5464,230383,2.718,9b7badd8,fbfaec01,3bb2c09c,78350,0,6.3359,56.155,230389,2.614,d8acdffd,2104ea52,fe61978d
+kepler-11-c,planet,Veiled illustration / unresolved geography,sheet-9.jpg,15,78178,0,6.2776,61.3753,230265,2.958,3bb35a79,4e27f55b,49cc7b15,78303,0,6.271,61.0194,230270,2.851,7a7c7288,aed6ee6,d609d10e
+kepler-11-d,planet,Veiled illustration / unresolved geography,sheet-9.jpg,16,80585,0,5.8195,60.4329,229919,3.221,d4a50ec,a953b368,5c2ef543,80509,0,5.8228,60.024,229940,3.109,ad7df5a4,c22986b1,45617b07
+kepler-11-e,planet,Banded illustration / unresolved geography,sheet-9.jpg,17,80541,0,6.0511,67.4141,229110,3.274,b0cfa622,9c0f4207,c7a896d1,80459,0,6.0676,66.9943,229079,3.163,b052c300,f1da1796,38b44020
+kepler-11-f,planet,Veiled illustration / unresolved geography,sheet-9.jpg,18,80414,0,5.5494,53.4178,229236,2.843,d9803e70,7f21d32d,f4c6f835,80349,0,5.539,53.0046,229229,2.738,9cd8d83b,a3d1e248,2b6bb4e2
+kepler-11-g,planet,Veiled illustration / unresolved geography,sheet-9.jpg,19,77952,0,5.3173,52.7983,226769,2.712,47ab89e6,8d6ec313,31f8aa01,78085,0,5.3149,52.4293,226617,2.61,c52bd95b,133f9b10,c4c510f1
+kepler-90-star,star,star / simulated photosphere,sheet-9.jpg,20,83457,0,3.5852,121.0706,230389,4.763,69d1cec7,dab7b41f,c79c34fb,83159,0,3.2781,119.6868,230389,5.123,580547f6,2cdb4cbc,3f4e4c36
+kepler-90,system,host and 8 planets / compressed orbits,sheet-9.jpg,21,11662,0,2.019,9.6582,32240,7.979,818ee253,a22afc94,5869a392,11333,0,1.8434,9.5445,32201,7.402,d89938dc,95b8cbe6,23f920ff
+kepler-90-b,planet,Marbled illustration / unresolved geography,sheet-9.jpg,22,78181,0,6.657,60.0447,230281,2.521,329d929e,73302844,2bc2400b,78338,0,6.671,59.6773,230295,2.421,67200846,d733e69d,8a1b2f00
+kepler-90-c,planet,Marbled illustration / unresolved geography,sheet-9.jpg,23,78181,0,5.6193,49.7927,230191,2.404,56c4ebae,e1e005dc,2be36098,78319,0,5.6401,49.4306,230189,2.312,26eb8a48,2440ce55,efaded72
+kepler-90-i,planet,Marbled illustration / unresolved geography,sheet-9.jpg,24,78189,0,7.953,53.6642,230245,2.323,d64acafb,ecb79c85,1d017c7c,78333,0,7.9534,53.2849,230250,2.231,a7979129,7188166a,410b9626
+kepler-90-d,planet,Veiled illustration / unresolved geography,sheet-10.jpg,1,78182,0,6.8773,61.2065,229610,3.194,d189698c,feb9cd06,3df0e75f,78331,0,6.8926,60.8399,229622,3.081,25bd0885,d494db03,8effadcb
+kepler-90-e,planet,Veiled illustration / unresolved geography,sheet-10.jpg,2,77765,0,5.7176,56.8953,228095,2.729,b9e7650a,23b4b552,d369ef12,77875,0,5.7187,56.5262,228083,2.624,e5f46bdf,adb6f98d,b7c72c35
+kepler-90-f,planet,Veiled illustration / unresolved geography,sheet-10.jpg,3,78078,0,5.2648,63.4549,229365,3.395,ee637c78,1ec9cb5e,7da968d7,78237,0,5.2526,63.0646,229394,3.284,2aeb58c2,c8e58097,2a57dfa2
+kepler-90-g,planet,Banded illustration / unresolved geography,sheet-10.jpg,4,77799,16,5.8389,69.7792,226706,3.558,6c3fc92,fca8c11f,2181e3ef,77907,5,5.8444,69.3925,226707,3.434,4f1d1eb6,2718bcc6,46e0f132
+kepler-90-h,planet,Banded illustration / unresolved geography,sheet-10.jpg,5,78036,0,5.0542,70.5306,227401,3.425,89d1b9ab,af956836,710070c0,78170,0,5.0485,70.1661,227458,3.306,fe9c106b,7c788c3f,9e8cdbd0
+kepler-33-star,star,star / simulated photosphere,sheet-10.jpg,6,81349,0,3.0619,116.7022,230400,5.363,1ac0941b,49854a88,9990811a,80938,0,2.8063,115.4256,230400,5.809,ac533585,9d71d18b,64c85bc7
+kepler-33,system,host and 5 planets / compressed orbits,sheet-10.jpg,7,9658,0,1.2498,9.454,28798,5.648,33f89250,2848ab63,a85c491f,9442,0,1.1525,9.407,28787,5.426,89d5cbfe,6bd48ed6,f1b10add
+kepler-33-b,planet,Veiled illustration / unresolved geography,sheet-10.jpg,8,78187,0,5.7891,58.3211,230045,3.09,223579fe,e998913,b1cec1cc,78342,0,5.7936,57.9665,230052,2.982,9ff35b2e,ccd74ce1,817e0516
+kepler-33-c,planet,Veiled illustration / unresolved geography,sheet-10.jpg,9,78183,0,7.0254,50.5202,230038,2.759,f6d516ad,cced8ea7,2033eb48,78326,0,7.026,50.1344,230035,2.651,c1a1ea3b,636c2a0b,26241c9c
+kepler-33-d,planet,Banded illustration / unresolved geography,sheet-10.jpg,10,78190,0,4.8831,55.4755,230315,2.94,1f8bb526,6c7e818f,b38008a1,78352,0,4.8786,55.0884,230337,2.828,796cff0c,2e254108,c763c950
+kepler-33-e,planet,Banded illustration / unresolved geography,sheet-10.jpg,11,78191,0,6.4193,63.821,230289,3.094,6fccd4e3,4527d32e,e82eb08d,78339,0,6.4197,63.4368,230300,2.981,7e23664b,955ebe06,d7e355b2
+kepler-33-f,planet,Banded illustration / unresolved geography,sheet-10.jpg,12,78186,0,5.3842,53.618,229571,2.737,4195a6bb,b02437e1,61f57137,78312,0,5.4017,53.2575,229561,2.637,be3bf7e0,c2c0f48f,7f0e0b3
+kepler-223-star,star,star / simulated photosphere,sheet-10.jpg,13,80156,0,2.8627,115.0824,230400,5.611,ccd53ff4,733495a7,b707f521,79780,0,2.6382,113.6593,230400,6.113,95fa89e,61dff7b0,f08a4fd8
+kepler-223,system,host and 4 planets / compressed orbits,sheet-10.jpg,14,7895,0,1.0848,9.1165,29425,5.936,d16eb428,7b341928,e0fbb911,7686,0,0.9925,9.0463,29486,5.619,dbba6c9e,4413f65d,796092f2
+kepler-223-b,planet,Veiled illustration / unresolved geography,sheet-10.jpg,15,78192,0,6.2944,55.0255,230285,2.907,13e37934,679c8043,8bf82d9f,78338,0,6.2972,54.6607,230304,2.803,2e09e4b7,9b00229,31fc513
+kepler-223-c,planet,Veiled illustration / unresolved geography,sheet-10.jpg,16,78189,0,6.3055,60.249,230383,2.743,4bad1094,a1937a00,6fbabd48,78352,0,6.3169,59.8747,230386,2.641,8a2d614b,3283d9d2,bda375cc
+kepler-223-d,planet,Banded illustration / unresolved geography,sheet-10.jpg,17,78185,0,5.0169,55.5064,230184,2.823,5e25d892,f3e98f88,bde01e8f,78341,0,5.017,55.1148,230209,2.716,c922979d,eeee76de,5669fb8
+kepler-223-e,planet,Banded illustration / unresolved geography,sheet-10.jpg,18,78195,0,7.4206,56.7704,230399,2.351,ad785949,71328905,74679701,78339,0,7.4337,56.4099,230400,2.257,f8813846,d97da59b,1f18fdef
 moon,moon,mapped globe / finite resolution,sheet-10.jpg,19,78458,0,7.5654,47.5004,223677,1.713,905ed3d1,7f5aa498,db46116d,78582,0,7.4765,47.0949,223981,1.633,fe4b6a82,630ecf75,43daa8f7
 sgr-a,volume,Schwarzschild lens / illustrative gas,sheet-10.jpg,20,74828,0,9.4694,45.8348,213862,3.107,71fce1e3,72dbcec0,bcd7f57f,74190,0,9.3613,45.4386,213342,3.089,33b96ea9,4282da2b,edf93658
 m87-star,volume,Schwarzschild lens / illustrative gas,sheet-10.jpg,21,66507,0,7.6504,54.6794,226266,2.748,c3823c71,2172b49f,8b81d35b,65838,0,7.5964,54.1918,226066,2.731,772f8e2a,eca8fde3,b55cef7f
@@ -282,7 +282,7 @@ gaspra,asteroid,see rock-quality.csv,sheet-11.jpg,16,36304,0,15.1222,84.7174,217
 mathilde,asteroid,see rock-quality.csv,sheet-11.jpg,17,70007,0,10.9966,62.0267,218770,4.627,5cdf08de,f0408b98,5d5348ed,69913,0,10.9586,61.5984,218658,4.562,4362d42,b2d6f85,70266f0a
 moons,chart,navigation or sky chart / no solid model,sheet-11.jpg,18,35483,0,,22.2714,25203,9.656,34220505,34220505,ceae2e4f,35545,0,,22.1669,25236,11.124,dc9e443f,dc9e443f,9605e90b
 asteroids,chart,navigation or sky chart / no solid model,sheet-11.jpg,19,9872,0,,23.9246,43383,7.053,3df6650d,3df6650d,63306729,9962,0,,23.797,43620,7.004,683071d9,683071d9,a8161cdf
-worlds,chart,navigation or sky chart / no solid model,sheet-11.jpg,20,17340,0,,11.9095,17359,5.075,a6e28f76,a6e28f76,f848fc92,17319,0,,11.829,17302,5.01,cb1b9cab,cb1b9cab,b5dab4d5
+worlds,chart,navigation or sky chart / no solid model,sheet-11.jpg,20,17338,0,,11.8256,17359,5.075,3ab3fd42,3ab3fd42,f848fc92,17314,0,,11.745,17302,5.01,dbde3c16,dbde3c16,b5dab4d5
 black-holes,chart,navigation or sky chart / no solid model,sheet-11.jpg,21,57095,0,,21.558,81774,2.853,38571c55,38571c55,27230c1b,56453,0,,21.3902,80968,2.851,17f09b85,17f09b85,35abc679
 clusters,chart,navigation or sky chart / no solid model,sheet-11.jpg,22,6642,0,,11.2822,24956,27.164,d4524444,d4524444,d0094ac0,6361,0,,11.0019,24022,27.923,6cf7cfad,6cf7cfad,f76e3b01
 pleiades,cluster,catalog points / depth partly modeled,sheet-11.jpg,23,19341,0,4.2538,10.7124,47752,14.717,efdf3c3e,967e8fa1,ba9f93f5,18423,0,4.0917,10.444,45325,15.121,b3c6863a,1fe87bbe,6a50eec9

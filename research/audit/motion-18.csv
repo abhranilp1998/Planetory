@@ -1,0 +1,49 @@
+projection,browser,id,drawsPerSecond,medianGapMs,p95GapMs,maxGapMs,gapsOver50ms,medianDrawMs
+before batching,chrome-gl,andromeda,60,16.7,17.8,18.5,0,11.3
+before batching,chrome-gl,whirlpool,60,16.6,17.8,18.4,0,9.8
+before batching,chrome-gl,centaurus-a,60,16.6,17.6,17.8,0,10.9
+final,chrome-gl,andromeda,60,16.7,17.3,17.6,0,11.4
+final,chrome-gl,whirlpool,60,16.6,17.2,17.5,0,10
+final,chrome-gl,centaurus-a,60,16.6,17.3,17.7,0,11.1
+final,chrome-gl,earth,60,16.7,17.5,18.4,0,0.8
+final,chrome-gl,kepler-32-c,60,16.7,17.5,19,0,0.5
+final,chrome-gl,sol,59.9,16.7,17.3,18.4,0,1.7
+final,chrome-gl,mimas,60,16.7,17.7,18.8,0,0.5
+final,chrome-gl,m87-star,60,16.4,18.7,18.9,0,0.6
+final,chrome-gl,vesta,60.1,16.6,18.4,18.5,0,7.9
+before batching,chrome-cpu,andromeda,40.6,24.5,24.9,25.5,0,22.8
+before batching,chrome-cpu,whirlpool,44.8,22.3,22.6,23.2,0,20.7
+before batching,chrome-cpu,centaurus-a,42.8,23.2,23.9,24.2,0,21.7
+final,chrome-cpu,andromeda,40.7,24.6,24.9,25.2,0,22.8
+final,chrome-cpu,whirlpool,43.7,22.8,23.1,23.4,0,21.3
+final,chrome-cpu,centaurus-a,41.5,24,24.4,24.6,0,22.4
+final,chrome-cpu,earth,38.8,25.7,26.7,27.1,0,24.5
+final,chrome-cpu,kepler-32-c,47.5,21,21.4,22.5,0,20.1
+final,chrome-cpu,sol,60.1,16.4,18.7,18.8,0,12.2
+final,chrome-cpu,mimas,52.8,19.5,20,20.3,0,18.4
+final,chrome-cpu,m87-star,50.9,19.6,20,23.1,0,18
+final,chrome-cpu,vesta,49.5,20.1,20.6,21,0,19
+before batching,firefox-gl,andromeda,37,27,28,28,0,26
+before batching,firefox-gl,whirlpool,39.8,25,26,27,0,25
+before batching,firefox-gl,centaurus-a,38.3,26,27,27,0,26
+final,firefox-gl,andromeda,37.4,27,28,29,0,26
+final,firefox-gl,whirlpool,40.2,25,26,28,0,25
+final,firefox-gl,centaurus-a,39,26,27,28,0,25
+final,firefox-gl,earth,59.4,17,19,21,0,14
+final,firefox-gl,kepler-32-c,59.1,16,20,26,0,13
+final,firefox-gl,sol,58,17,20,22,0,15
+final,firefox-gl,mimas,51.1,19,25,26,0,16
+final,firefox-gl,m87-star,51.1,20,24,24,0,16
+final,firefox-gl,vesta,42.1,24,25,27,0,24
+before batching,webkit-gl,andromeda,20.2,49,51,76,3,48
+before batching,webkit-gl,whirlpool,99.9,10,11,12,0,8
+before batching,webkit-gl,centaurus-a,100,10,11,11,0,9
+final,webkit-gl,andromeda,93.5,10,15,15,0,9
+final,webkit-gl,whirlpool,100.1,10,10,11,0,8
+final,webkit-gl,centaurus-a,99.9,10,11,11,0,8
+final,webkit-gl,earth,100.1,10,12,13,0,1
+final,webkit-gl,kepler-32-c,100,10,13,13,0,1
+final,webkit-gl,sol,100,10,12,12,0,2
+final,webkit-gl,mimas,99.9,10,13,13,0,0
+final,webkit-gl,m87-star,99.9,10,12,13,0,0
+final,webkit-gl,vesta,100.1,10,11,11,0,7

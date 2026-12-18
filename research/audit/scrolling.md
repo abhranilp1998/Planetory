@@ -4,6 +4,8 @@
 
 A wheel step should move the view under the pointer, settle promptly and yield to the next action. Text should scroll without moving the model. Swiping, keyboard focus and browser zoom should remain available. Earth stays home and atmospheric descent remains a choice.
 
+See [18 December follow-up](motion-followup.md) for fine wheel input, portrait returns and inspector buttons.
+
 ## Camera response · SCROLL-01 and SCROLL-02
 
 The old Explorer continued approaching its target for over half a second. The new input handler converts line and page units, accumulates distance by elapsed time and applies one ease-out to the lens. A reversal discards the unspent distance. Reset, touch and route changes interrupt movement. In reduced motion a wheel step takes effect immediately. Hover cards dismiss during zoom.

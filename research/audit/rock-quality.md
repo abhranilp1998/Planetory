@@ -2,6 +2,8 @@
 
 The [render register](rock-quality.csv) records **488 presentations of 484 bodies**. The 480 belt inspectors include four of the six dedicated asteroids. Phobos and Deimos share the renderer. The [baseline](https://github.com/abhranilp1998/Planetory/commit/a6c22c6) and local candidate ran in isolated browser pages. A separate public sample reproduced the former 900-pixel limit for all 18 selected presentations before release.
 
+The [18 December follow-up](rock-followup.md) supersedes the seam treatment described here for Prymno and Modestia. The CSV now records the retriangulated display meshes. The archival files are unchanged.
+
 ## Findings
 
 | ID | Severity | Problem and cause | Change and verification | Limits |

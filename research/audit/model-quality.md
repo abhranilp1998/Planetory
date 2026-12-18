@@ -1,8 +1,10 @@
-# Model review · 17 December 2026
+# Model review · 18 December 2026
 
-**Verdict.** The viewer can render the available models at inspection scale. Several classes remain approximations. The tests cannot certify a universal AAA standard. Limitations include [two source meshes with unmatched edges](rock-quality.md#subpixel-coverage), shared asteroid outlines, unobserved terrain, illustrative stellar and exoplanet surfaces, and the cost of redrawing them on slower devices.
+**Verdict.** The viewer can render the available models at inspection scale. Several classes remain approximations. The tests cannot certify a universal AAA standard. Limitations include [two archive meshes requiring display repairs](rock-followup.md), shared asteroid outlines, unobserved terrain, illustrative stellar and exoplanet surfaces, and the cost of redrawing them on slower devices.
 
 [Per-destination browser measurements](model-quality.csv) · [Asset and science register](register.csv) · [Rock measurements](rock-quality.csv) · [Stellar measurements](star-quality.csv) · [Publication record](verification.md)
+
+The 18 December run refreshes the CSV and contact sheets. See the [motion measurements](motion-followup.md), [exoplanet changes](world-detail.md), [galaxy close views](volume-performance.md) and [two repaired display meshes](rock-followup.md). Chart pages remain diagrams. A changed frame identifies a rendering path and cannot judge whether every part of a surface is convincing.
 
 ## What was inspected
 

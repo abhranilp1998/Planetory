@@ -11,7 +11,7 @@ import { zoomLimit } from "../dist/close-view.js";
 import { figure, homePose, turn } from "../dist/orientation.js";
 import { moonOrbits, bodyFrame, spinYaw } from "../dist/planet-frames.js";
 import { belt, beltPosition } from "../dist/small-encounters.js";
-import { rockSources, previewSpin } from "../dist/rocks.js";
+import { rockNote, rockSources, previewSpin } from "../dist/rocks.js";
 import { spectra } from "../dist/belt-spectra.js";
 import { damitQuality } from "../dist/damit-quality.js";
 import { damitCatalog } from "../dist/damit-catalog.js";
@@ -162,7 +162,7 @@ function inspect(n) {
     entry.air = atmosphereOf(id)?.headline;
     if (body?.letter) {
       entry.geometry = "radius globe";
-      entry.texture = exoplanetView(body).source ? "512×256 fitted gradient" : "512×256 + 3D procedural shading";
+      entry.texture = exoplanetView(body).source ? "512×256 fitted gradient" : "512×256 spherical pattern + scale-dependent shading";
       entry.surface = exoplanetView(body).label;
       const values = measurements[id];
       assert.deepEqual(values.slice(0, 3), [body.radiusEarth, body.periodDays, body.catalogDistanceAU ?? body.distanceAU]);
@@ -271,6 +271,7 @@ function inspect(n) {
       assert.ok(model, id);
       entry.science = "galaxies.md / " + model;
       entry.identity = model + " / illustrative depth";
+      entry.lighting = "GAL-07 illustrative cores";
     }
   } else if (n.category === "black-holes") {
     const profile = lensProfiles[id];
@@ -355,6 +356,8 @@ export async function buildAudit() {
     const solution = damitCatalog[number];
     const quality = solution && damitQuality[solution[0]];
     const alias = overrides.get(number);
+    const rebuilt = [6048, 6085].includes(solution?.[0]);
+    if (rebuilt) assert.match(rockNote(b), /retriangulated for display/);
     const routes = beltLink(number);
     rows.push({
       id: "belt-" + number,
@@ -364,11 +367,11 @@ export async function buildAudit() {
       routes,
       search: searchAtlas(number + " " + name).find((r) => r.href === routes)?.href,
       file: "belt-data.js",
-      geometry,
+      geometry: rebuilt ? geometry + " / ROCK-09 display retriangulation" : geometry,
       surface: "Gaia tint",
       orbit: "two-body",
       camera: poseCheck(name.toLowerCase()),
-      spin: hours + " h" + (mismatch ? " / JPL " + rotation + " h P1 SPIN" : ""),
+      spin: hours + " h" + (mismatch ? " / JPL " + rotation + " h P1 SPIN / ROCK-11" : ""),
       science: quality == null ? undefined : "DAMIT quality " + quality + "/5",
       scale: diameter + " km",
       info: reference,
