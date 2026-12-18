@@ -609,7 +609,8 @@ function drawSoftwareStar(c, n, x, y, r, yaw, lat, roll, t, haloExtent = 0, movi
   }
   // Reuse a frame only if a surface feature has moved less than a fraction
   // of one display pixel. Roll is continuous as the canvas rotates directly.
-  const threshold = (small ? 0.29 : 0.15) / r;
+  // Static portraits must finish exactly at home after hover or focus.
+  const threshold = small && t === 0 ? 0 : (small ? 0.29 : 0.15) / r;
   if (
     fresh ||
     surface.stamp !== stamp ||

@@ -102,7 +102,7 @@ test("deep magnification spends its budget on visible device pixels, including H
   assert.equal(writes.length,3);
 });
 
-test("subpixel coverage follows open edges through crops and relighting", async () => {
+test("retriangulated seams stay covered through crops and relighting", async () => {
   const rocks = new Rocks();
   for (const [n, angle, x, y] of [[261,8,473,488],[370,1,1157,494]]) {
     const body = lookup(n);
@@ -124,13 +124,13 @@ test("subpixel coverage follows open edges through crops and relighting", async 
   }
 });
 
-test("short DAMIT edges and collapsed edges shade continuously without closing archive boundaries", async () => {
+test("all displayed belt surfaces have paired edges and continuous short-edge lighting", async () => {
   const rocks = new Rocks();
   let checked = 0, short = 0;
   for (const body of belt) {
     assert.equal(await rocks.prepare(body),"ready");
     rocks.render(body,homePose(body.name.toLowerCase()),0,64);
-    const {p,faces,normal,boundary:masks} = [...rocks.cache.values()].at(-1);
+    const {p,displayFaces:faces,normal,faces:archive} = [...rocks.cache.values()].at(-1);
     const edges = new Set();
     for (let j = 0; j < faces.length; j++) {
       const i = faces[j], k = faces[j%3 === 2 ? j-2 : j+1];
@@ -148,18 +148,33 @@ test("short DAMIT edges and collapsed edges shade continuously without closing a
     let boundary=0;
     for (const edge of edges)
       if (!edges.has(edge%65536*65536+Math.floor(edge/65536))) boundary++;
-    // DAMIT 6048 and 6085 reproduce the archived open boundaries.
-    assert.equal(boundary,[261,370].includes(body.number)?10:0,body.name);
-    if (boundary) {
-      assert.match(rockNote(body),/open edges/);
-      for (let a=0; a<p.length; a+=3)
-        assert.ok(normal[a]*p[a]+normal[a+1]*p[a+1]+normal[a+2]*p[a+2]>0,body.name);
-      for (let j=0; j<faces.length; j++) {
-        const i = j - j%3;
-        const a = faces[i+(j+1)%3], b = faces[i+(j+2)%3];
-        assert.equal(!!(masks[i/3] & (1 << (j%3))), !edges.has(b*65536+a));
-      }
-    } else assert.equal(masks,null);
+    assert.equal(boundary,0,body.name);
+    if (![261,370].includes(body.number)) {
+      assert.equal(archive,faces);
+      continue;
+    }
+    assert.match(rockNote(body),/open edges.*retriangulated/);
+    const original = new Set();
+    for (let j=0; j<archive.length; j++)
+      original.add(archive[j]*65536+archive[j%3 === 2 ? j-2 : j+1]);
+    assert.equal(original.size,archive.length);
+    assert.equal([...original].filter(edge =>
+      !original.has(edge%65536*65536+Math.floor(edge/65536))).length,10);
+    assert.equal(archive.length-faces.length,6);
+    const vertices = new Set(faces);
+    assert.equal(vertices.size - edges.size/2 + faces.length/3,2);
+    for (const i of vertices) {
+      const a = i*3;
+      assert.ok(normal[a]*p[a]+normal[a+1]*p[a+1]+normal[a+2]*p[a+2]>0,body.name);
+    }
+    // Every replacement triangle must face outward from the interior.
+    for (let j=0; j<faces.length; j+=3) {
+      const a=3*faces[j], b=3*faces[j+1], c=3*faces[j+2];
+      const x=p[b]-p[a], y=p[b+1]-p[a+1], z=p[b+2]-p[a+2];
+      const u=p[c]-p[a], v=p[c+1]-p[a+1], w=p[c+2]-p[a+2];
+      const volume=p[a]*(y*w-z*v)+p[a+1]*(z*u-x*w)+p[a+2]*(x*v-y*u);
+      assert.ok(volume>=0,body.name+" inward triangle "+j/3);
+    }
   }
   assert.ok(checked>0,"expected collapsed edges in the packed sample");
   assert.ok(short>0,"expected short nonzero edges in the packed sample");

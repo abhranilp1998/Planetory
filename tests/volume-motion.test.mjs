@@ -1,0 +1,72 @@
+// Match the source projection, optical depth and halo falloff in cropped
+// frames as the view crosses individual particles and the edge of the model.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { makeVolume } from "../dist/volume-models.js";
+import { galaxyIds } from "../dist/cosmic-objects.js";
+import { volumeCamera, volumePixels } from "../dist/volume-raster.js";
+import { homePose, turn } from "../dist/orientation.js";
+
+test("A cropped volume retains light and dust outside its edges, including a blurred halo", () => {
+  const id="andromeda", model=makeVolume(id,4);
+  const m=volumeCamera(id,turn(homePose(id),0.53,0.32));
+  const size=768, width=120, height=90;
+  const full=volumePixels(model,m,size,new Uint8ClampedArray(size*size*4));
+  const cache={};
+  for (const [x,y] of [[322,360],[273,488],[392,223],[121,571],[322,360]]) {
+    const output=volumePixels(model,m,width,new Uint8ClampedArray(width*height*4),cache,{
+      height, u:2*x/size-1, v:1-2*y/size, du:2*width/size, dv:2*height/size,
+    });
+    // Point splats touching the outermost pixel can straddle the crop.
+    for (let j=1; j<height-1; j++) {
+      const start=((y+j)*size+x+1)*4;
+      assert.deepEqual(output.subarray((j*width+1)*4,((j+1)*width-1)*4),
+        full.subarray(start,start+(width-2)*4), "crop "+x+","+y+" row "+j);
+    }
+  }
+});
+
+test("Output and density buffers resize independently during dolly and pan", () => {
+  const model=makeVolume("whirlpool",14), m=volumeCamera("whirlpool"), cache={};
+  const paint=(height,du)=>volumePixels(model,m,120,
+    new Uint8ClampedArray(120*height*4),cache,{height,du,dv:du*height/120,u:-0.2,v:0.2});
+  const opening=paint(90,0.4), cores=cache.cores;
+  paint(90,0.2);
+  assert.equal(cache.cores,cores);
+  const {grid,halo}=cache;
+  paint(72,0.2);
+  assert.equal(cache.grid,grid);
+  assert.equal(cache.halo,halo);
+  assert.notEqual(cache.cores,cores);
+  assert.deepEqual(paint(90,0.4),opening);
+});
+
+test("Close galaxy views increase local contrast without washing out the field", () => {
+  const n=420;
+  const stats=(frame)=>{
+    let gradient=0, sum=0, previous=0;
+    for (let i=0;i<frame.length;i+=4) {
+      const green=frame[i+1]*frame[i+3]/255;
+      if (i%(n*4)) gradient+=Math.abs(green-previous);
+      sum+=green;
+      previous=green;
+    }
+    return {gradient:gradient/(n*n), mean:sum/(n*n)};
+  };
+  for (const id of galaxyIds) {
+    const model=makeVolume(id), cache={};
+    for (const [i,du] of [2,0.25,0.15].entries()) {
+      const m=volumeCamera(id,turn(homePose(id),i*0.13,i*0.23));
+      const render=(galaxy)=>volumePixels(model,m,n,new Uint8ClampedArray(n*n*4),
+        cache,{galaxy,u:-du/2,v:du/2,du,dv:du});
+      const a=render(false), b=render(true);
+      if (i===0) {
+        assert.deepEqual(a,b,id+" at home");
+        continue;
+      }
+      const before=stats(a), after=stats(b);
+      assert.ok(after.gradient>before.gradient,id+" contrast");
+      assert.ok(Math.abs(after.mean-before.mean)<1,id+" brightness");
+    }
+  }
+});

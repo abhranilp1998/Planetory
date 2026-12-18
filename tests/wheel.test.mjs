@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { wheelMotion, wheelPixels } from "../dist/wheel.js";
+import { wheelMotion, wheelPixels, fineWheel, approach } from "../dist/wheel.js";
 
 test("wheel units, fractional trackpad travel and browser shortcuts", () => {
   const delta = (args) => wheelPixels({ deltaY: -2, ...args }, 780);
@@ -13,7 +13,7 @@ test("wheel units, fractional trackpad travel and browser shortcuts", () => {
   assert.equal(delta({deltaY: Infinity}), 0);
 });
 
-function animate(t, apply) {
+function animate(t, apply, options) {
   const frames = new Map(), media = {matches:false};
   let time = 0, id = 0;
   const defaults = {
@@ -31,7 +31,7 @@ function animate(t, apply) {
       else delete globalThis[key];
     });
   }
-  const move = wheelMotion(apply);
+  const move = wheelMotion(apply, options);
   const tick = ms => {
     time += ms;
     for (const [key, fn] of [...frames]) {
@@ -87,4 +87,27 @@ test("a burst preserves distance, a reversal discards inertia, a route change st
   move.push(70);
   assert.equal(distance, before+70);
   assert.equal(frames.size,0);
+});
+
+test("fine pixel bursts are consumed on the scene frame, with no extra callback or tail", t => {
+  const steps = [];
+  const {move, frames} = animate(t, (d, m) => steps.push([d, m]), {scene: true});
+  assert.ok(fineWheel({ deltaMode:0, deltaY:-0.125 }));
+  assert.ok(!fineWheel({ deltaMode:1, deltaY:-1 }));
+  assert.ok(!fineWheel({ deltaMode:0, deltaY:100 }));
+  move.push(-2.5, "a", true);
+  move.push(-3.25, "b", true);
+  assert.equal(frames.size, 0);
+  assert.equal(move.advance(7), true);
+  assert.equal(move.advance(14), false);
+  move.push(100);
+  move.advance(21);
+  assert.ok(steps.pop()[0] > 0);
+  move.push(-2.75, "c", true);
+  move.advance(28);
+  assert.deepEqual(steps, [[-5.75, "b"], [-2.75, "c"]]);
+  assert.equal(move.advance(35), false);
+  assert.equal(frames.size, 0);
+  assert.equal(approach(1, 1.00001, 0.3, 1280), 1.00001);
+  assert.ok(approach(1, 1.02, 0.3, 1280) < 1.02);
 });

@@ -77,9 +77,10 @@ float brushLight(vec3 geo) {
   float curl=ink(vec3(7.*p.x+brush.x,10.*p.y,7.*p.z));
   vec3 q=vec3(p.x+.11*p.z*curl,brush.y*p.y+.09*curl,p.z-.11*p.x*curl);
   float fold=ink(vec3(19.*q.x+brush.x,21.*q.y,19.*q.z));
-  float fine=ink(vec3(51.*q.x,53.*q.y+2.7*fold,51.*q.z+brush.x));
-  float grain=brush.w>0. ? ink(vec3(153.*q.x+brush.x,167.*q.y+3.*fold,153.*q.z)) : 0.;
-  return brush.z*(.6*fold+fine+.72*brush.w*grain);
+  float fine=ink(vec3(47.*q.x+1.7*curl,49.*q.y+3.4*fold,47.*q.z+brush.x));
+  float grain=brush.w>0. ? ink(vec3(153.*q.x+brush.x,167.*q.y+4.*fold,153.*q.z)) : 0.;
+  float strand=max(0.,1.-6.*abs(fine+.45*fold-.13));
+  return brush.z*(.68*fold+fine+brush.w*(.76*grain+.6*(strand-.23)));
 }
 void main() {
   // Intersect a view ray with an oblate spheroid and its equatorial
@@ -567,6 +568,7 @@ export function drawMiniature(
   pose,
   alpha = 1,
   showNotice = true,
+  portrait = false,
 ) {
   if (r < 0.4 || alpha < 0.005 || !body) return "ready";
   const { id } = body;
@@ -581,9 +583,9 @@ export function drawMiniature(
     if (showNotice) paintModelNotice(ctx, state, x, y, r);
     return state;
   }
-  const cacheId = id + (r < 10 ? "/orbit" : "/card");
+  const cacheId = id + (portrait ? "/portrait" : r < 10 ? "/orbit" : "/card");
   if (!miniGlobes.has(cacheId)) {
-    miniGlobes.set(cacheId, new SoftwareGlobe());
+    miniGlobes.set(cacheId, new SoftwareGlobe({ exactPose: portrait }));
     if (miniGlobes.size > 118)
       miniGlobes.delete(miniGlobes.keys().next().value);
   }

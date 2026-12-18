@@ -82,13 +82,31 @@ async function ready(n) {
   if (smallModel(n)) return prepareSmall(n);
 }
 
+// Both chart and catalog portraits ease back to their exact resting pose.
+// Retain the phase during a quick leave/re-entry. Time is in seconds.
+export function previewMotion(state, now, active) {
+  if (!active && !state.level) return null;
+  const dt = bound(now - (state.last ?? now), 0, 0.064);
+  state.last = now;
+  const level = state.level = bound((state.level || 0) + dt / (active ? 0.14 : -0.28), 0, 1);
+  if (!level && !active) {
+    state.time = state.last = undefined;
+    return null;
+  }
+  const weight = level * level * (3 - 2 * level);
+  state.time = (state.time || 0) + dt * weight;
+  return { time: state.time, weight };
+}
+
 export function bindPreview(canvas, n, epoch = Date.now()) {
   const c = canvas.getContext("2d");
   if (!c || !n) return;
   let frame = 0,
-    start = 0,
-    playing = false,
+    hovered = false,
+    focused = false,
     loading = false;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const motion = {};
   const initial = n.system ? systemPose(n.system) : homePose(n.id);
   function request() {
     if (!frame && canvas.isConnected) frame = requestAnimationFrame(draw);
@@ -101,26 +119,28 @@ export function bindPreview(canvas, n, epoch = Date.now()) {
       x = w / 2,
       y = h / 2,
       r = Math.min(x, y);
-    const t = playing ? (now - start) * 0.001 : 0;
-    const pose = t
-      ? turn(initial, Math.sin(t * 0.84) * 1.1, 0.42 * Math.sin(t * 1.17))
+    const moving = !reduced.matches && previewMotion(motion, now / 1000, hovered || focused);
+    if (reduced.matches) motion.level = motion.time = motion.last = undefined;
+    const { time: t, weight } = moving || { time: 0, weight: 0 };
+    const pose = moving
+      ? turn(initial, Math.sin(t * 0.84) * 1.1 * weight, 0.42 * Math.sin(t * 1.17) * weight)
       : initial;
     c.clearRect(0, 0, w, h);
     if (n.system)
-      paintOrbits(c, previewOrbits(n.system, epoch, pose), x, y, w, h, t);
+      paintOrbits(c, previewOrbits(n.system, epoch, pose), x, y, w, h);
     else if (n.body) {
       const { outer } = figure(n.id);
-      drawMiniature(c, n.body, x, y, (r * 0.96) / (outer || 1), pose);
+      drawMiniature(c, n.body, x, y, (r * 0.96) / (outer || 1), pose, 1, true, true);
     } else if (n.starType) {
       // The wide sky-map glow would clip against all four portrait edges.
       // Fade inside the canvas even at the equator of a tilted oblate star.
-      drawStellarMini(c, n, x, y, r * 0.71, pose, t, 1.31);
+      drawStellarMini(c, n, x, y, r * 0.71, pose, 0, 1.31);
     } else if (smallModel(n)) drawSmall(c, n, x, y, r * 0.94, pose);
     else if (hasVolume(n)) {
       volumes ??= new Volumes();
       if (!volumes.preview(c, n, x, y, r * 2, t ? pose : undefined)) request();
     }
-    if (playing) request();
+    if (moving) request();
   }
   const observe = new ResizeObserver(() => {
     if (!canvas.isConnected) {
@@ -132,29 +152,33 @@ export function bindPreview(canvas, n, epoch = Date.now()) {
       loading = true;
       ready(n).then(request);
       const control = canvas.closest("a,button") || canvas.parentElement;
-      const play = () => {
-        if (playing || matchMedia("(prefers-reduced-motion: reduce)").matches)
-          return;
-        playing = true;
-        start = performance.now();
+      control.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "touch") return;
+        hovered = true;
         request();
-      };
-      const stop = () => {
-        playing = false;
+      });
+      control.addEventListener("pointerleave", () => {
+        hovered = false;
         request();
-      };
-      control.addEventListener("pointerenter", play);
-      control.addEventListener("focus", play);
-      control.addEventListener("pointerleave", stop);
-      control.addEventListener("blur", stop);
+      });
+      control.addEventListener("focus", () => {
+        focused = control.matches(":focus-visible");
+        request();
+      });
+      control.addEventListener("blur", () => {
+        focused = false;
+        request();
+      });
     }
     const density = Math.min(
       2,
       devicePixelRatio || 1,
       480 / canvas.clientWidth,
     );
-    canvas.width = Math.max(1, Math.round(canvas.clientWidth * density));
-    canvas.height = Math.max(1, Math.round(canvas.clientHeight * density));
+    const w = Math.max(1, Math.round(canvas.clientWidth * density));
+    const h = Math.max(1, Math.round(canvas.clientHeight * density));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
     request();
   });
   observe.observe(canvas);

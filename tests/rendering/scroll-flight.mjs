@@ -113,6 +113,14 @@ async function panorama(reduced) {
   await settle();
   const origin = samples.at(-1);
   samples.length = 0;
+  controls.querySelector('[data-zoom="1.25"]').click();
+  await settle();
+  const buttonFrames = new Set(samples).size;
+  const buttonChanged = samples.at(-1) !== origin;
+  canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "-" }));
+  await settle();
+  const keyRestored = samples.at(-1) === origin;
+  samples.length = 0;
   const ctrl = wheel(-128, { ctrlKey: true });
   wheel(-128);
   await settle();
@@ -133,7 +141,7 @@ async function panorama(reduced) {
   const restored = samples.at(-1) === origin;
   photo.clear();
   dialog.close();
-  return { ctrl, frames, changed, lines, limit, restored };
+  return { buttonFrames, buttonChanged, keyRestored, ctrl, frames, changed, lines, limit, restored };
 }
 
 async function inspector(page, meteor, reduced, name) {
@@ -167,6 +175,14 @@ async function inspector(page, meteor, reduced, name) {
     reset();
     await settle();
     const home = read();
+    c.closest("figure").querySelector('[aria-label="Zoom in"]').click();
+    const buttonFrames = await settle();
+    await new Promise(done => setTimeout(done, 180));
+    const buttonChanged = read() !== home;
+    c.dispatchEvent(new KeyboardEvent("keydown", { key: "-" }));
+    await settle();
+    await new Promise(done => setTimeout(done, 180));
+    const keyRestored = read() === home;
     const ctrl = wheel(-128, { ctrlKey: true });
     const sideways = wheel(-12, { deltaX: 40 });
     wheel(-128);
@@ -182,7 +198,7 @@ async function inspector(page, meteor, reduced, name) {
     wheel(-200);
     reset();
     await settle();
-    return { frames, changed, lines, limit, restored: read() === home, ctrl, sideways };
+    return { buttonFrames, buttonChanged, keyRestored, frames, changed, lines, limit, restored: read() === home, ctrl, sideways };
   }, reduced);
   console.log(name, result);
   assert.equal(result.sideways, false);
@@ -192,6 +208,8 @@ async function inspector(page, meteor, reduced, name) {
 
 function checkZoom(result, reduced) {
   assert.equal(result.ctrl, false);
+  assert.ok(result.buttonChanged && result.keyRestored);
+  assert.ok(reduced ? result.buttonFrames === 1 : result.buttonFrames > 1);
   assert.ok(result.changed && result.limit && result.restored && result.lines);
   assert.ok(reduced ? result.frames === 1 : result.frames > 1);
 }

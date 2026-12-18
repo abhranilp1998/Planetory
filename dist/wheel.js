@@ -8,49 +8,74 @@ export function wheelPixels(event, pageHeight) {
   return Number.isFinite(pixels) ? pixels : 0;
 }
 
-// For controls without their own camera interpolation. Integrate a quadratic
-// ease-out over elapsed time so a notch travels the same distance at any Hz.
-// Continuous input retargets the unspent distance. Never run a permanent loop.
-export function wheelMotion(apply) {
+// A high-resolution device already supplies a stream with its own velocity.
+// Keep small pixel steps direct. A physical device cannot be inferred from
+// deltaMode alone. Line/page and larger wheel steps retain the short ease.
+export function fineWheel(event) {
+  return event.deltaMode === 0 && Math.abs(event.deltaY) < 40;
+}
+
+// Snap subpixel tails to their target so a finished keyboard transition
+// does not invalidate high-resolution caches indefinitely.
+export function approach(current, target, blend, extent = 1) {
+  const next = current + (target - current) * blend;
+  return Math.abs(next - target) * extent < 0.05 ? target : next;
+}
+
+// Scenes call advance just before projecting their next frame. Independent
+// controls schedule one callback on demand. Neither needs a second loop.
+export function wheelMotion(apply, { scene = false } = {}) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const duration = 140;
-  let frame = null, remaining = 0, pending = 0, previous, meta;
+  let frame = null, remaining = 0, pending = 0, direct = 0, previous, meta;
 
   function cancel() {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
-    remaining = pending = 0;
+    remaining = pending = direct = 0;
     meta = undefined;
   }
   function flush() {
-    const delta = pending, target = meta;
+    const delta = pending + direct, target = meta;
     cancel();
     if (delta) apply(delta, target);
   }
-  function step(now) {
-    frame = null;
-    if (document.hidden) return cancel();
-    const dt = Math.max(0, Math.min(34, now - previous));
-    if (reduced.matches || dt >= remaining) return flush();
-    previous = Math.max(previous, now);
-    const delta = pending * (1 - (1 - dt / remaining) ** 2);
-    remaining -= dt;
-    pending -= delta;
-    // apply may change routes, close a panel or cancel this animation.
-    frame = requestAnimationFrame(step);
-    if (delta) apply(delta, meta);
+  function request() {
+    if (!scene && frame === null) frame = requestAnimationFrame(advance);
   }
-  function push(delta, target) {
+  function advance(now) {
+    frame = null;
+    if (!pending && !direct) return false;
+    if (document.hidden) return cancel();
+    const dt = pending ? Math.max(0, Math.min(34, now - previous)) : 0;
+    if (reduced.matches || dt >= remaining) {
+      flush();
+      return true;
+    }
+    previous = Math.max(previous, now);
+    const eased = pending * (1 - (1 - dt / remaining) ** 2);
+    remaining -= dt;
+    pending -= eased;
+    const delta = eased + direct;
+    direct = 0;
+    // apply may change routes, close a panel or cancel this animation.
+    request();
+    if (delta) apply(delta, meta);
+    return !!delta;
+  }
+  function push(delta, target, fine = false) {
     if (!Number.isFinite(delta) || !delta) return;
     if (pending * delta < 0) cancel();
-    pending += delta;
     meta = target;
-    remaining = duration;
-    if (reduced.matches) return flush();
-    if (frame === null) {
-      previous = performance.now();
-      frame = requestAnimationFrame(step);
+    if (fine) {
+      direct += delta;
+    } else {
+      if (!pending) previous = performance.now();
+      pending += delta;
+      remaining = duration;
     }
+    if (reduced.matches) return flush();
+    request();
   }
-  return { push, cancel, flush };
+  return { push, cancel, flush, advance };
 }

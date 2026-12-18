@@ -1,4 +1,4 @@
-import { wheelMotion, wheelPixels } from "./wheel.js";
+import { wheelMotion, wheelPixels, fineWheel } from "./wheel.js";
 
 // Equirectangular source, projected onto the view ray. The horizon and
 // directions are approximate, based on the contributor's camera heading.
@@ -117,10 +117,11 @@ export function photoRenderer(canvas, controls) {
       if (!delta) return;
       if (delta > 0 ? zoom <= 0.8 : zoom >= 3) return;
       e.preventDefault();
-      wheel.push(delta);
+      wheel.push(delta, undefined, fineWheel(e));
     },
     { passive: false },
   );
+  const increment = (factor) => wheel.push(-Math.log(factor) / 0.002);
   canvas.onkeydown = (e) => {
     if (
       e.ctrlKey || e.metaKey || e.altKey ||
@@ -132,18 +133,12 @@ export function photoRenderer(canvas, controls) {
     e.preventDefault();
     yaw += e.key === "ArrowLeft" ? -0.15 : e.key === "ArrowRight" ? 0.15 : 0;
     pitch += e.key === "ArrowUp" ? 0.15 : e.key === "ArrowDown" ? -0.15 : 0;
-    if (["+", "=", "-"].includes(e.key)) {
-      wheel.cancel();
-      zoom *= e.key === "-" ? 0.8 : 1.25;
-    }
+    if (["+", "=", "-"].includes(e.key))
+      return increment(e.key === "-" ? 0.8 : 1.25);
     draw();
   };
   for (const button of buttons)
-    button.onclick = () => {
-      wheel.cancel();
-      zoom *= Number(button.dataset.zoom);
-      draw();
-    };
+    button.onclick = () => increment(Number(button.dataset.zoom));
   return {
     show(image, view, azimuth) {
       if (

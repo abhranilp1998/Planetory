@@ -77,7 +77,7 @@ async function inspect({ start, length, sample, baseline }) {
       const depth = frame.z.slice();
       const material = hash(opening);
       const geometry = hash(new Uint8Array(model.p.buffer));
-      const {p,normal,faces} = model;
+      const {p,normal,displayFaces:faces} = model;
       let flat = 0, collapsed = 0, seams = 0;
       for (let j=0;j<faces.length;j+=3) {
         const a=faces[j]*3, b=faces[j+1]*3, c=faces[j+2]*3;
@@ -150,7 +150,7 @@ async function inspect({ start, length, sample, baseline }) {
       if (!source || source[0] !== width || source[1] !== height) flags.push("enlarged bitmap");
       if (flags.length && !baseline) issues.push(id + " " + flags.join("/"));
       const result = {
-        id, name:body.name, number:number || "", method, limit, triangles:model.faces.length/3, flat, collapsed, seams,
+        id, name:body.name, number:number || "", method, limit, triangles:faces.length/3, flat, collapsed, seams,
         shapeHash:geometry, frameHash:material, occupied, lit, border, holes, changed, relit:relighting,
         cropPixels:opaque, cropMean:(green / Math.max(1,opaque)).toFixed(2),
         cropRange:high-low, cropGradient:(gradient / Math.max(1,pairs)).toFixed(3),

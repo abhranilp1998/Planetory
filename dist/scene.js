@@ -1,5 +1,5 @@
 import { figure, intersections, turn, homePose, ringTarget } from "./orientation.js";
-import { wheelMotion, wheelPixels } from "./wheel.js";
+import { wheelMotion, wheelPixels, fineWheel, approach } from "./wheel.js";
 import { lensRange, orbitHits, orbitSteps, stepZoom } from "./orbit-focus.js";
 import {
   modelNotice,
@@ -456,11 +456,12 @@ export class Scene {
       // that notch. Only new input at the boundary may change levels.
       this.zoom(pixels * 0.0018, at, id, outward);
       this.followLens();
-    });
+    }, { scene: true });
     const interruptWheel = () => this.wheel.cancel();
     document.addEventListener("pointerdown", interruptWheel, true);
     document.addEventListener("keydown", interruptWheel, true);
     window.addEventListener("blur", interruptWheel);
+    document.addEventListener("visibilitychange", interruptWheel);
     el.addEventListener(
       "wheel",
       (e) => {
@@ -475,12 +476,12 @@ export class Scene {
         const at = point(e);
         this.wheel.push(limit(pixels, -180, 180), {
           at, id: this.zoomPick(e.target, at), outward: this.close <= 1.001,
-        });
+        }, fineWheel(e));
       },
       { passive: false },
     );
     el.addEventListener("pointerdown", (e) => {
-      if (skip(e) || e.button !== 0) return;
+      if (skip(e) || e.button !== 0 || this.pointers.size >= 2) return;
       this.swing = null;
       const here = point(e);
       this.pointers.set(e.pointerId, {
@@ -1184,6 +1185,7 @@ export class Scene {
       document.querySelector(".enc-dialog[open]")
     )
       return;
+    const wheeled = this.wheel?.advance(now);
     if (this.swing) {
       const { start, lat, roll, opening, delta } = this.swing;
       const k = this.reduced.matches
@@ -1195,7 +1197,7 @@ export class Scene {
       if (k === 1) this.swing = null;
     }
     const moving = !!(
-      this.swing ||
+      wheeled || this.swing ||
       Math.abs(this.z - this.target) > 0.001 ||
       (this.pointers.size && this.dragged) ||
       Math.abs(this.shift.x - this.pan.x) > .1 ||
@@ -1216,10 +1218,10 @@ export class Scene {
   paintFrame(now, dt, moving) {
     const factor = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0073);
     const flight = this.reduced.matches ? 1 : 1 - Math.exp(-dt * 0.0048);
-    this.z = mix(this.z, this.target, flight);
-    this.close = mix(this.close, this.targetClose, factor);
+    this.z = approach(this.z, this.target, flight, this.w);
+    this.close = approach(this.close, this.targetClose, factor, this.w);
     for (const k of ["x", "y"])
-      this.shift[k] = mix(this.shift[k], this.pan[k], factor);
+      this.shift[k] = approach(this.shift[k], this.pan[k], factor);
     const digital = this.target === 0 && this.close > zoomLimit(objects.get(this.body.id)) + 0.01;
     const scale = this.close.toFixed(1) + (digital ? "× · digital" : "×");
     if (this.zoomLabel.textContent !== scale)

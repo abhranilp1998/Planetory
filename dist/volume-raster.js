@@ -79,6 +79,109 @@ function cubic(data, i, step, t, blend) {
   const right = (lo - 2 * hi + data[i + step * 2]) * t * t * t;
   return lo * u + hi * t + blend * (left + right) / 6;
 }
+// A compact, continuous halo rounds the brightest existing points.
+function glint(cores, p, n, du, dv, energy) {
+  for (let oy = -1; oy <= 2; oy++) {
+    const dy = oy - dv;
+    for (let ox = -1; ox <= 2; ox++) {
+      const dx = ox - du;
+      const falloff = Math.max(0, 1 - (dx * dx + dy * dy) / 4);
+      cores[p + ox + oy * n] += energy * falloff ** 3;
+    }
+  }
+}
+function project(model, m, n, cache, area) {
+  const { height = n, u: left = -1, v: top = 1, du = 2, dv = 2 } = area;
+  const { gridWidth, softWidth, grid, halo, cores } = cache;
+  const stride = gridWidth * 4, step = softWidth * 4;
+  const data = model.data;
+  const resolution = gridWidth - 2,
+    h = softWidth - 2;
+  // In a close galaxy view the diffuse grid has a finite resolution, but
+  // its modeled point sources can still use the extra output pixels. Ease
+  // the core contrast up with sampling density. The gain is illustrative.
+  const detail = area.galaxy ? Math.min(1, Math.max(0, (2 * n / du - 1600) / 2600)) : 0;
+  const coreWeight = 0.12 + 0.18 * detail;
+  const glintWeight = 0.84 + 0.63 * detail;
+  // At high magnification cull particles safely beyond the crop. The
+  // widest filter is the coarse halo, with one cell for the splat, three
+  // for the blur and one for the final bilinear interpolation.
+  const margin = 5 / h;
+  const xMin = Math.max(0, (1 + left) / 2 - margin);
+  const xMax = Math.min(1, (1 + left + du) / 2 + margin);
+  const yMin = Math.max(0, (1 - top) / 2 - margin);
+  const yMax = Math.min(1, (1 - top + dv) / 2 + margin);
+  const [xx, xy, xz, yx, yy, yz, zx, zy, zz] = m;
+  // Project short runs of 256 seven-value particles in the same order.
+  // Calling the hot loop repeatedly within a frame reduces WebKit's
+  // first-view stalls without dropping samples or changing accumulation.
+  const batch = 256 * 7;
+  for (let i = 0; i < data.length; i += batch)
+    projectRange(i, Math.min(data.length, i + batch));
+
+  function projectRange(start, end) {
+    for (let i = start; i < end; i += 7) {
+      const x = data[i],
+        y = data[i + 1],
+        z = data[i + 2];
+      const depth = x * zx + y * zy + z * zz;
+      const fac = 1 / (1 - 0.36 * depth);
+      const u = 0.5 + (x * xx + y * xy + z * xz) * fac,
+        v = 0.5 - (x * yx + y * yy + z * yz) * fac;
+      if (u < xMin || v < yMin || u >= xMax || v >= yMax) continue;
+      const gx = u * resolution + 0.5,
+        gy = v * resolution + 0.5,
+        ix = gx | 0,
+        iy = gy | 0;
+      const tx = gx - ix,
+        ty = gy - iy;
+      const index = iy * stride + ix * 4;
+      let red = data[i + 3],
+        green = data[i + 4],
+        blue = data[i + 5],
+        dust = 0;
+      if (red < 0) {
+        dust = -red * Math.min(4.9, Math.max(0.15, 1.42 + depth * 9.3));
+        red = green = blue = 0;
+      }
+      splat(grid, index, (1 - tx) * (1 - ty), red, green, blue, dust);
+      splat(grid, index + 4, tx * (1 - ty), red, green, blue, dust);
+      splat(grid, index + stride, (1 - tx) * ty, red, green, blue, dust);
+      splat(grid, index + stride + 4, tx * ty, red, green, blue, dust);
+      if (dust) continue;
+      const a = u * h + 0.5,
+        b = v * h + 0.5,
+        hx = a | 0,
+        hy = b | 0;
+      const fi = hy * step + hx * 4,
+        dx = a - hx,
+        dy = b - hy;
+      splat(halo, fi, (1 - dx) * (1 - dy), red, green, blue, 0);
+      splat(halo, fi + 4, dx * (1 - dy), red, green, blue, 0);
+      splat(halo, fi + step, (1 - dx) * dy, red, green, blue, 0);
+      splat(halo, fi + step + 4, dx * dy, red, green, blue, 0);
+
+      // Keep tight luminous cores at the output resolution.
+      const fx = ((u * 2 - 1 - left) * n) / du,
+        fy = ((v * 2 - 1 + top) * height) / dv,
+        j = fx | 0,
+        k = fy | 0;
+      if (fx >= 0 && fy >= 0 && j + 1 < n && k + 1 < height) {
+        const bright = data[i + 6];
+        const energy = ((red + green + blue) * coreWeight + bright * glintWeight) * fac;
+        const p = k * n + j,
+          du = fx - j,
+          dv = fy - k;
+        if (detail && bright && j > 0 && k > 0 && j + 2 < n && k + 2 < height)
+          glint(cores, p, n, du, dv, detail * bright);
+        cores[p] += energy * (1 - du) * (1 - dv);
+        cores[p + 1] += energy * du * (1 - dv);
+        cores[p + n] += energy * (1 - du) * dv;
+        cores[p + n + 1] += energy * du * dv;
+      }
+    }
+  }
+}
 // Two scales of volume emission, a nearer dust screen and small point
 // sources. Bilinear splats avoid flickering when a star moves across a pixel.
 // Each particle retains its depth. Extinction is weighted toward the near
@@ -92,80 +195,22 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
     stride = gridWidth * 4;
   const softWidth = Math.ceil(gridWidth / 6) + 2,
     step = softWidth * 4;
-  if (cache.size !== n * height || cache.gridWidth !== gridWidth) {
-    cache.size = n * height;
+  if (cache.gridWidth !== gridWidth) {
     cache.gridWidth = gridWidth;
+    cache.softWidth = softWidth;
     cache.grid = new Float32Array(stride * gridWidth);
     cache.halo = new Float32Array(step * softWidth);
-    cache.cores = new Float32Array(n * height);
   }
+  if (cache.cores?.length !== n * height)
+    cache.cores = new Float32Array(n * height);
   const { grid, halo, cores } = cache;
   grid.fill(0);
   halo.fill(0);
   cores.fill(0);
-  const data = model.data;
   const resolution = gridWidth - 2,
     h = softWidth - 2;
   const intensity = resolution * resolution * 0.00000174 * model.density;
-  const [xx, xy, xz, yx, yy, yz, zx, zy, zz] = m;
-  for (let i = 0; i < data.length; i += 7) {
-    const x = data[i],
-      y = data[i + 1],
-      z = data[i + 2];
-    const depth = x * zx + y * zy + z * zz;
-    const fac = 1 / (1 - 0.36 * depth);
-    const u = 0.5 + (x * xx + y * xy + z * xz) * fac,
-      v = 0.5 - (x * yx + y * yy + z * yz) * fac;
-    if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
-    const gx = u * resolution + 0.5,
-      gy = v * resolution + 0.5,
-      ix = gx | 0,
-      iy = gy | 0;
-    const tx = gx - ix,
-      ty = gy - iy;
-    const index = iy * stride + ix * 4;
-    let red = data[i + 3],
-      green = data[i + 4],
-      blue = data[i + 5],
-      dust = 0;
-    if (red < 0) {
-      dust = -red * Math.min(4.9, Math.max(0.15, 1.42 + depth * 9.3));
-      red = green = blue = 0;
-    }
-    splat(grid, index, (1 - tx) * (1 - ty), red, green, blue, dust);
-    splat(grid, index + 4, tx * (1 - ty), red, green, blue, dust);
-    splat(grid, index + stride, (1 - tx) * ty, red, green, blue, dust);
-    splat(grid, index + stride + 4, tx * ty, red, green, blue, dust);
-    if (dust) continue;
-    const a = u * h + 0.5,
-      b = v * h + 0.5,
-      hx = a | 0,
-      hy = b | 0;
-    const fi = hy * step + hx * 4,
-      dx = a - hx,
-      dy = b - hy;
-    splat(halo, fi, (1 - dx) * (1 - dy), red, green, blue, 0);
-    splat(halo, fi + 4, dx * (1 - dy), red, green, blue, 0);
-    splat(halo, fi + step, (1 - dx) * dy, red, green, blue, 0);
-    splat(halo, fi + step + 4, dx * dy, red, green, blue, 0);
-
-    // Keep tight luminous cores at the output resolution.
-    const fx = ((u * 2 - 1 - left) * n) / du,
-      fy = ((v * 2 - 1 + top) * height) / dv,
-      j = fx | 0,
-      k = fy | 0;
-    if (fx >= 0 && fy >= 0 && j + 1 < n && k + 1 < height) {
-      const bright = data[i + 6];
-      const energy = ((red + green + blue) * 0.12 + bright * 0.84) * fac;
-      const p = k * n + j,
-        du = fx - j,
-        dv = fy - k;
-      cores[p] += energy * (1 - du) * (1 - dv);
-      cores[p + 1] += energy * du * (1 - dv);
-      cores[p + n] += energy * (1 - du) * dv;
-      cores[p + n + 1] += energy * du * dv;
-    }
-  }
+  project(model, m, n, cache, area);
   soften(halo, softWidth, 3);
   if (model.remnant && resolution > 350)
     soften(grid, gridWidth, resolution > 560 ? 2 : 1);

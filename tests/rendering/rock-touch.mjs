@@ -88,6 +88,18 @@ try {
       console.log(width,"preview area",draft[0][1],"settled",frames.at(-1)[1],"event-driven ms",gaps);
       const turned=await sample();
       assert.ok(diff(zoomed,turned)>100);
+      const lamp = figure.getByRole("slider", { name: "Sun angle" });
+      await page.evaluate(()=>window.rockFrames=[]);
+      await lamp.focus();
+      for (let step=0;step<6;step++) await lamp.press("PageUp");
+      await page.waitForFunction(()=>window.rockFrames.at(-1)?.[0]==="putImageData");
+      const lighting = await page.evaluate(()=>window.rockFrames);
+      assert.ok(lighting.some(([type,size])=>type==="drawImage" && size<=141000));
+      assert.ok(diff(turned,await sample())>100);
+      for (let step=0;step<6;step++) await lamp.press("PageDown");
+      await page.waitForTimeout(175);
+      await settle();
+      assert.equal(diff(turned,await sample()),0);
       await button("Geometry only").tap();
       await settle();
       assert.ok(diff(turned,await sample())>50);

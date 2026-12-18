@@ -96,7 +96,14 @@ export function isRock(obj) {
   return numbered(obj) || records.has(keyOf(obj));
 }
 const damitBase = "https://damit.cuni.cz/projects/damit/";
-const openFits = new Set([6048, 6085]); // Prymno and Modestia
+// Display-only corrections for two specific archived triangulations.
+// Re-anchor each of two nearly coplanar triangle fans at a shared boundary
+// vertex and omit their overlapping end triangles. Indices are zero-based.
+// See research/audit/rock-followup.md for the original files and checks.
+const fanRepairs = new Map([
+  [6048, { anchors: {235:231, 336:234}, omit: [407,592] }], // Prymno
+  [6085, { anchors: {238:232, 338:237}, omit: [409,588] }], // Modestia
+]);
 function solution(key, obj) {
   return (
     !Object.hasOwn(models, key) &&
@@ -111,12 +118,12 @@ export function rockNote(obj) {
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
-  if (obj.diameterOnly && beltFits[obj.number]?.study)
-    return "Diameter reference · The sphere shows the JPL effective diameter. Its round outline is a scale convention.";
   const hours = Math.abs(rotationHours(key, obj));
   // Compare magnitudes. A negative Gaia period encodes retrograde rotation.
   const comparison = obj.rotation > 0 && Math.abs(hours / obj.rotation - 1) > .01
-    ? " Model period " + hours + " h differs from JPL’s " + obj.rotation + " h." : "";
+    ? " Model period " + hours + " h differs from JPL’s " + obj.rotation + " h. Playback uses the model period. The discrepancy is unresolved." : "";
+  if (obj.diameterOnly && beltFits[obj.number]?.study)
+    return "Diameter reference · The sphere shows the JPL effective diameter. Its round outline is a scale convention." + comparison;
   if (beltFits[obj.number]) return beltFits[obj.number].note + comparison;
   const fit = solution(key, obj);
   if (fit) {
@@ -126,8 +133,8 @@ export function rockNote(obj) {
     const attribution = fit[2].length ? "" : " No study linked in the DAMIT record.";
     const companion = key === "ida"
       ? " Galileo’s image shows Dactyl. The 3D model depicts Ida alone." : "";
-    const boundary = openFits.has(fit[0])
-      ? " The archive mesh contains open edges. Subpixel seams are softened for display." : "";
+    const boundary = fanRepairs.has(fit[0])
+      ? " The archive mesh contains open edges. Two overlapping triangle fans are retriangulated for display using existing vertices." : "";
     return "DAMIT reconstruction. The viewing angle and fine surface detail are illustrative." +
       companion + boundary + quality + alternatives + comparison + attribution;
   }
@@ -513,26 +520,11 @@ export function spectralTint([,blue,cyan,green,orange,red], brightness) {
 // without importing the entire orbit table at startup. Covered by parity tests.
 const cardAlbedo = { 4: .4228, 243: .262, 253: .0436, 951: .246 };
 
-// A set bit identifies the vertex opposite an unmatched directed edge.
-// Never weld, relocate or add vertices to a published shape.
-function boundaryMasks(faces) {
-  const unmatched = new Map();
-  const masks = new Uint8Array(faces.length / 3);
-  for (let i = 0; i < faces.length; i += 3) {
-    for (let j = 0; j < 3; j++) {
-      const a = faces[i + (j + 1) % 3], b = faces[i + (j + 2) % 3];
-      if (!unmatched.delete(b * 65536 + a)) unmatched.set(a * 65536 + b, i + j);
-    }
-  }
-  for (const j of unmatched.values()) masks[Math.floor(j / 3)] |= 1 << (j % 3);
-  return masks;
-}
-
 function mesh(obj, key, source, n) {
   const fit = obj.diameterOnly ? null : beltFits[obj.number];
   if (fit?.components) source = binarySurface(fit, n);
   const grid = source?.p ? source : topology(n);
-  const { count, faces } = grid;
+  const { count } = grid;
   const p = source?.p || new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
   const tone = new Float32Array(count).fill(1);
@@ -544,7 +536,12 @@ function mesh(obj, key, source, n) {
   // model-space threshold stays fixed during zoom. Preserve fine edges in
   // spacecraft and other meshes, joining only exact coincidences there.
   const archive = source?.p && solution(key, obj);
-  const boundary = openFits.has(archive?.[0]) ? boundaryMasks(faces) : null;
+  const repair = fanRepairs.get(archive?.[0]);
+  // Use one index buffer for normal generation, shadows and the visible
+  // surface. Keep the archived indices and all positions intact.
+  const faces = repair ? grid.faces
+    .filter((_, i) => !repair.omit.includes(Math.floor(i / 3)))
+    .map(vertex => repair.anchors[vertex] ?? vertex) : grid.faces;
   const limitSquared = archive ? (1 / 256) ** 2 : 0;
   const collapsed = new Map();
   function join(a,b) {
@@ -590,11 +587,7 @@ function mesh(obj, key, source, n) {
   }
   const seed = obj.number || records.get(key)?.[0] || (key === "phobos" ? 401 : 402);
   for (let i = 0; i < normal.length; i += 3) {
-    let length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
-    // One unmatched fan in Prymno winds inward. Both open solutions are
-    // convex, so orient their lighting away from the interior origin.
-    if (boundary && normal[i]*p[i]+normal[i+1]*p[i+1]+normal[i+2]*p[i+2] < 0)
-      length = -length;
+    const length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
     normal[i] /= length;
     normal[i + 1] /= length;
     normal[i + 2] /= length;
@@ -608,8 +601,8 @@ function mesh(obj, key, source, n) {
     count,
     p,
     normal,
-    faces,
-    boundary,
+    faces: grid.faces,
+    displayFaces: faces,
     tone,
     seed,
     color,
@@ -758,14 +751,6 @@ function visibility(map,size,u,v,depth,ndl) {
     b*((1-a)*(map[i+size]<=z)+a*(map[i+size+1]<=z));
 }
 
-// Nearest point along an edge, or -1 if the pixel is outside the allowed
-// subpixel footprint. Check both endpoints even on grazing projections.
-function edgeWeight(x, y, dx, dy, pad) {
-  const t = Math.max(0, Math.min(1, (x*dx + y*dy) / (dx*dx + dy*dy)));
-  const u = x - t*dx, v = y - t*dy;
-  return u*u + v*v <= pad*pad ? t : -1;
-}
-
 // Orthographic software rasterization keeps the exact same 3D geometry,
 // shading and visibility on devices where WebGL is unavailable.
 function raster(frame, model, pose, obj, offsetX, offsetY) {
@@ -777,7 +762,7 @@ function raster(frame, model, pose, obj, offsetX, offsetY) {
     view,
     seed,
     tone,
-    faces,
+    displayFaces: faces,
     color,
     rough,
     terrain,
@@ -845,14 +830,10 @@ function raster(frame, model, pose, obj, offsetX, offsetY) {
       ev = y2 - y0;
     const den = du * ev - dv * eu;
     if (den >= -1e-9) continue; // Screen y is down.
-    // Independently quantized edges at a T-junction can straddle a pixel
-    // center. Allow two packed coordinate steps, never over 1/8 px.
-    const mask = model.boundary?.[i / 3];
-    const pad = mask ? Math.min(.125, 2 * half / 32767) : 0;
-    const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - pad)),
-      right = Math.min(width - 1, Math.floor(Math.max(x0, x1, x2) + pad));
-    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - pad)),
-      bottom = Math.min(height - 1, Math.floor(Math.max(y0, y1, y2) + pad));
+    const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2))),
+      right = Math.min(width - 1, Math.floor(Math.max(x0, x1, x2)));
+    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2))),
+      bottom = Math.min(height - 1, Math.floor(Math.max(y0, y1, y2)));
     if (top > bottom || left > right) continue;
     const ia = ai * 3, ib = bi * 3, ic = ci * 3;
     const d1 = ev / den,
@@ -862,19 +843,8 @@ function raster(frame, model, pose, obj, offsetX, offsetY) {
       let w = ((y - y0) * du - (left - x0) * dv) / den;
       let index = y * width + left;
       for (let x = left; x <= right; x++, v += d1, w += d2, index++) {
-        let alpha = 1 - v - w, beta = v, gamma = w;
-        if (alpha < -1e-6 || beta < -1e-6 || gamma < -1e-6) {
-          if (!mask) continue;
-          // Sample on the segment to avoid extrapolating depth or light.
-          let t;
-          if ((mask & 1) && (t = edgeWeight(x-x1,y-y1,x2-x1,y2-y1,pad)) >= 0) {
-            alpha = 0; beta = 1-t; gamma = t;
-          } else if ((mask & 2) && (t = edgeWeight(x-x0,y-y0,eu,ev,pad)) >= 0) {
-            alpha = 1-t; beta = 0; gamma = t;
-          } else if ((mask & 4) && (t = edgeWeight(x-x0,y-y0,du,dv,pad)) >= 0) {
-            alpha = 1-t; beta = t; gamma = 0;
-          } else continue;
-        }
+        const alpha = 1 - v - w, beta = v, gamma = w;
+        if (alpha < -1e-6 || beta < -1e-6 || gamma < -1e-6) continue;
         const depth =
           alpha * view[a + 2] + beta * view[b + 2] + gamma * view[c + 2];
         if (depth <= z[index]) continue;

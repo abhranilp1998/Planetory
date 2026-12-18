@@ -58,13 +58,18 @@ async function inspect(page, study) {
   assert.equal(result.text.includes("No study linked"), missing, name);
   assert.equal(result.text.includes("differs from JPL"), mismatch, name);
   if (mismatch) {
+    const dialog = page.locator("dialog[open]");
+    await dialog.getByLabel("Compare a property").selectOption({label:"JPL rotation"});
+    assert.equal(await dialog.locator(".enc-compare strong").innerText(), rotation+" h");
+    assert.equal(await dialog.locator(".enc-facts div").filter({hasText:"JPL rotation period"}).locator("dd").innerText(), rotation+" h");
+    assert.match(result.text,/Playback uses the model period.*unresolved/);
     assert.ok(result.text.includes(model + " h") && result.text.includes(rotation + " h"), name);
   }
   if (flag != null) assert.ok(result.text.includes(flag + "/5"), name);
   if (number === 358) {
     const toggle = figure.getByRole("button", { name: "Diameter only" });
     await toggle.click();
-    assert.match(await caption.innerText(), /Diameter reference/);
+    assert.match(await caption.innerText(), /Diameter reference.*differs from JPL.*unresolved/);
     await toggle.click();
     assert.equal(await caption.innerText(), result.text);
   }

@@ -186,13 +186,15 @@ export class Volumes {
     const animated = hole(node.id);
     const m = volumeCamera(node.id, pose);
     const poseKey = m.join(",");
-    const changed = this.lastPose !== poseKey;
+    // A pan changes the visible crop even at constant angle and zoom.
+    // Wait for a pause before restoring the expensive full-resolution pass.
     const now = performance.now();
-    if (changed) this.moved = now;
-    const turning = now - this.moved < 115;
-    const zooming = Math.abs(width - this.lastWidth) > 0.8;
+    if (this.lastPose !== poseKey || x !== this.lastX || y !== this.lastY ||
+        width !== this.lastWidth) this.moved = now;
+    this.lastX = x;
+    this.lastY = y;
     this.lastWidth = width;
-    const moving = turning || zooming;
+    const moving = now - this.moved < 115;
     if (animated) {
       if (this.lens === undefined) this.lens = gpuLens();
       if (this.lens?.draw(ctx, node.id, m, x, y, width, clock)) return true;
@@ -233,7 +235,10 @@ export class Volumes {
       }
       if (animated)
         lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
-      else volumePixels(this.model, m, n, this.frame.data, this.cache, area);
+      else {
+        area.galaxy = node.category === "galaxies";
+        volumePixels(this.model, m, n, this.frame.data, this.cache, area);
+      }
       this.paint.putImageData(this.frame, 0, 0);
       this.lastPose = poseKey;
       this.lastKey = key;

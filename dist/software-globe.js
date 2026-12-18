@@ -59,6 +59,10 @@ function sample(map, u, v, color) {
   }
 }
 export class SoftwareGlobe {
+  constructor({ exactPose = false } = {}) {
+    this.exactPose = exactPose;
+  }
+
   draw(context, body, geometry, maps, miniature = false, moving = false) {
     const [x, y, r, lon, lat, opacity, roll = 0] = geometry;
     const close = !miniature && r > 305;
@@ -146,9 +150,11 @@ export class SoftwareGlobe {
       filtered,
       Math.round(relief * 50),
       Math.round((detail?.strength ?? 0) * 100),
-      Math.round(lon * quantize),
-      Math.round(lat * quantize),
-      Math.round(roll * quantize),
+      // A portrait is only painted on interaction. A quantized cache hit
+      // here could leave the near-home pose visible indefinitely on exit.
+      this.exactPose ? lon : Math.round(lon * quantize),
+      this.exactPose ? lat : Math.round(lat * quantize),
+      this.exactPose ? roll : Math.round(roll * quantize),
       !!clouds,
       !!night,
       !!ring,

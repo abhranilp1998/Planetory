@@ -1,5 +1,5 @@
 import { polarMoon } from "./polar-surface.js";
-import { wheelMotion, wheelPixels } from "./wheel.js";
+import { wheelMotion, wheelPixels, fineWheel, approach } from "./wheel.js";
 import { lensRange, orbitHits, orbitSteps, stepZoom } from "./orbit-focus.js";
 import { drawOrbitGuide } from "./orbit-guides.js";
 import {
@@ -19,7 +19,7 @@ import {
   systemPose,
   viewVector,
 } from "./orbit-camera.js";
-import { previewOrbits, paintOrbits } from "./model-preview.js";
+import { previewOrbits, paintOrbits, previewMotion } from "./model-preview.js";
 import { drawBlast } from "./blast.js";
 import { remnantAsset } from "./remnant-view.js";
 import { beginMoonGallery, finishMoonGallery } from "./moon-model.js";
@@ -819,6 +819,7 @@ export class CosmicScene {
   frame(t) {
     this.frameId = 0;
     if (document.hidden) return;
+    this.wheel?.advance(t);
     const dt = t - this.tick;
     const rotating = this.autoOrbit && !this.dragging && !this.inspecting &&
       !this.flight && !document.querySelector("dialog[open]");
@@ -831,7 +832,7 @@ export class CosmicScene {
     if (
       this.node &&
       this.w &&
-      (moving || this.zoomChanged || this.blast?.playing || dt >= (this.reduced.matches ? 90 : 32))
+      (moving || this.previewing || this.zoomChanged || this.blast?.playing || dt >= (this.reduced.matches ? 90 : 32))
     ) {
       this.tick = t;
       this.cameraMoving = moving || (this.zoomChanged && !this.reduced.matches);
@@ -844,12 +845,13 @@ export class CosmicScene {
       const blend = this.reduced.matches
         ? 1
         : 1 - Math.exp(-Math.min(dt, 80) * 0.012);
-      this.zoom = mix(this.zoom, this.goalZoom, blend);
-      this.panX = mix(this.panX, this.goalX, blend);
-      this.panY = mix(this.panY, this.goalY, blend);
+      this.zoom = approach(this.zoom, this.goalZoom, blend, this.w);
+      this.panX = approach(this.panX, this.goalX, blend);
+      this.panY = approach(this.panY, this.goalY, blend);
       this.driftX = mix(this.driftX, this.pointerX, blend * 0.4);
       this.driftY = mix(this.driftY, this.pointerY, blend * 0.4);
       this.sequence?.advance(t);
+      this.previewing = false;
       this.draw(t);
       this.showApproach(
         !this.flight && !this.inspecting && !this.touring && !this.blast && this.node.id,
@@ -1161,8 +1163,8 @@ export class CosmicScene {
       else this.placePins(labels);
       if (!this.subjectTarget.hidden) {
         const high = n.system ? 0.64 : smallModel(n) ? 1 : n.image ? 0.78 : 1;
-        const tw = Math.round(this.width),
-          th = Math.round(this.width * high);
+        // Keep fractional disk coordinates during fine wheel and pinch steps.
+        const tw = this.width, th = tw * high;
         ringTarget(this.subjectTarget, n.id, this.lat, this.roll, tw > 8);
         const style = this.subjectTarget.style;
         style.width = tw + "px";
@@ -1182,16 +1184,15 @@ export class CosmicScene {
     const chapter = (this.node.id === "universe" || this.node.id === "fields") && chapterSource[obj.id];
     const target = chapter ? objects.get(chapter) : obj;
     const pose = homePose(target.id);
-    const active = this.hovered === obj.id && !this.reduced.matches;
+    const point = this.points.get(obj.id);
+    if (this.reduced.matches) point.motion = undefined;
+    else if (this.hovered === obj.id) point.motion ??= {};
+    const active = point.motion && previewMotion(point.motion, t, this.hovered === obj.id);
     if (active) {
-      if (this.previewHover !== obj.id) {
-        this.previewHover = obj.id;
-        this.previewStart = t;
-      }
-      const elapsed = t - this.previewStart;
-      pose.yaw += Math.sin(elapsed * 0.58) * 0.86;
-      pose.lat += 0.24 * Math.sin(elapsed * 0.91);
-    } else if (this.previewHover === obj.id) this.previewHover = null;
+      this.previewing = true;
+      pose.yaw += Math.sin(active.time * 0.58) * 0.86 * active.weight;
+      pose.lat += 0.24 * Math.sin(active.time * 0.91) * active.weight;
+    } else point.motion = undefined;
     if (!chapter && (target.body || target.starType || smallModel(target)))
       this.points.get(target.id).pose = pose;
     if (target.body) {
@@ -1216,7 +1217,7 @@ export class CosmicScene {
         y,
         size,
         t,
-        active ? t - this.previewStart : 0,
+        active,
       );
     } else if (target.starType) {
       const r = Math.max(4.4, size * (chapter ? 0.305 : 0.3));
@@ -1376,21 +1377,21 @@ export class CosmicScene {
     }
     return "loading";
   }
-  drawSystemPreview(c, system, x, y, size, t, elapsed) {
+  drawSystemPreview(c, system, x, y, size, t, motion) {
     const now = Date.now();
     let sample = this.previews.get(system.id);
     if (!sample || now - sample.epoch > 60000) {
       sample = previewOrbits(system, now);
       this.previews.set(system.id, sample);
     }
-    if (elapsed)
+    if (motion)
       sample = previewOrbits(
         system,
         sample.epoch,
         turn(
           sample.initial,
-          0.86 * Math.sin(0.58 * elapsed),
-          0.4 * Math.sin(elapsed * 0.91),
+          0.86 * Math.sin(0.58 * motion.time) * motion.weight,
+          0.4 * Math.sin(motion.time * 0.91) * motion.weight,
         ),
       );
     const point = this.points.get(system.id);
@@ -2057,7 +2058,7 @@ export class CosmicScene {
       this.changeZoom(Math.exp(-pixels * 0.0022), x, y, cross, undefined, 0, pin);
       if (this.node !== node || this.zoomArrival || this.flight) return;
       this.followZoom();
-    });
+    }, { scene: true });
     const interruptWheel = () => {
       if (this.wheeling) this.cancelWheel();
     };
@@ -2083,7 +2084,7 @@ export class CosmicScene {
         this.wheel.push(clamp(pixels, -250, 250), {
           x: e.clientX, y: e.clientY, outward: this.zoom <= 1.001,
           pin: e.target.closest(".pin-label, .pin-quick") ? pin?.dataset.id : undefined,
-        });
+        }, fineWheel(e));
       },
       { passive: false },
     );

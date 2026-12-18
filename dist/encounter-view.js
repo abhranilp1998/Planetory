@@ -1,4 +1,4 @@
-import { wheelMotion, wheelPixels } from "./wheel.js";
+import { wheelMotion, wheelPixels, fineWheel } from "./wheel.js";
 import { icon } from "./icons.js";
 import { modelNotice, showModelNotice } from "./model-loading.js";
 const { min, max, PI } = Math;
@@ -193,8 +193,7 @@ export function modelInspector({
     request();
   }
   function increment(factor) {
-    wheel.cancel();
-    setZoom(pose.zoom * factor);
+    wheel.push(-Math.log(factor) / 0.0026);
   }
   const minus = control("Zoom out", "minus", () => increment(1 / 1.25));
   const plus = control("Zoom in", "plus", () => increment(1.25));
@@ -220,11 +219,16 @@ export function modelInspector({
   if (controls) {
     const panel = el("div");
     panel.className = "enc-options";
-    controls(panel, () => {
-      if (state === "ready") {
+    controls(panel, ({ lightingOnly = false } = {}) => {
+      if (state !== "ready") return;
+      // Continuous relighting changes neither the model nor its sources.
+      // Reuse the gesture budget and settle back to full detail on idle.
+      if (lightingOnly) preview();
+      else {
+        finishPreview();
         credit(caption);
-        request();
       }
+      request();
     });
     if (panel.childElementCount) caption.before(panel);
   }
@@ -295,7 +299,7 @@ export function modelInspector({
       if (delta > 0 ? minus.disabled : plus.disabled) return;
       e.preventDefault();
       e.stopPropagation();
-      wheel.push(delta);
+      wheel.push(delta, undefined, fineWheel(e));
     },
     { passive: false },
   );

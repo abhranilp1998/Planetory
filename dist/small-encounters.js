@@ -358,14 +358,15 @@ function chart(body, ms) {
   return frame;
 }
 
+const jplRotation = hours => hours + " h";
 const measurements = [
   ["diameter", "Diameter", "Smallest first", "Largest first", km],
   [
     "rotation",
-    "Rotation",
+    "JPL rotation",
     "Fastest first",
     "Slowest first",
-    (v) => v.toFixed(2) + " h",
+    jplRotation,
   ],
   [
     "period",
@@ -480,7 +481,7 @@ export function beltModel(body) {
       // a second canvas at fractional coordinates changes the edge pixels
       // when Chrome switches compositing paths after readback.
       const d = Math.round(h * .98 * pose.zoom);
-      if (interacting && d > 500)
+      if (interacting && Math.min(w,d) * Math.min(h,d) > 140000)
         return rocks.draw(ctx, inspected, w/2, h/2, d/2, pose, clock * spin.rate, true);
       const x = Math.round((w-d)/2), y = Math.round((h-d)/2);
       const crop = {
@@ -543,7 +544,7 @@ function asteroidDetails(body, ms, locate) {
       ["Effective diameter", km(diameter)],
       [
         "JPL rotation period",
-        rotation.toLocaleString("en-US", { maximumFractionDigits: 3 }) + " h",
+        jplRotation(rotation),
       ],
       ["Orbital period", Math.round(period).toLocaleString("en-US") + " days"],
       ["Semimajor axis", a.toFixed(3) + " AU"],

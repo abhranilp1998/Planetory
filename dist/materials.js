@@ -169,10 +169,10 @@ function planetSeed(body) {
 export function surfaceBrush(body, radius) {
   if (!body.letter || radius <= 74 || phaseCurves[body.id]) return null;
   const hash = planetSeed(body), style = styleIndex(body.radiusEarth);
-  const stretch = [1, 1.15, 2.35, 3.65][style];
+  const stretch = [1, 1.1, 2.25, 3.1][style] * (.83 + (hash >>> 24) / 750);
   return [
     (hash & 4095) / 128, stretch,
-    clamp((radius - 74) / 140) * [0.28, 0.19, 0.18, 0.16][style],
+    clamp((radius - 74) / 140) * [0.32, 0.24, 0.235, 0.205][style],
     clamp((radius - 260) / 275),
   ];
 }
@@ -181,79 +181,150 @@ export function brushLight(brush, x, y, z) {
   const curl = noise(7*x + seed, 10*y, 7*z) - .5;
   const u = x + .11*z*curl, v = stretch*y + .09*curl, w = z - .11*x*curl;
   const fold = noise(19*u + seed, 21*v, 19*w) - .5;
-  const fine = noise(51*u, 53*v + 2.7*fold, 51*w + seed) - .5;
-  const grain = brush[3] ? noise(153*u + seed, 167*v + 3*fold, 153*w) - .5 : 0;
-  return brush[2] * (.6*fold + fine + .72*brush[3]*grain);
+  const fine = noise(47*u + 1.7*curl, 49*v + 3.4*fold, 47*w + seed) - .5;
+  const grain = brush[3] ? noise(153*u + seed, 167*v + 4*fold, 153*w) - .5 : 0;
+  // Follow the curved isobands, fading the thin highlights at small sizes.
+  const thread = Math.max(0, 1 - 6*Math.abs(fine + .45*fold - .13));
+  return brush[2] * (.68*fold + fine + brush[3]*(.76*grain + .6*(thread-.23)));
 }
 
-function illustration(body, width) {
+// Sample broad folds on a sparse spherical grid, then interpolate before
+// painting fine marks. The preview and the full map use the same control
+// points. Only two rows live at once, including a duplicate longitude.
+const steps = 128, stride = steps + 1;
+const cosine = new Float64Array(stride), sine = new Float64Array(stride);
+for (let i = 0; i < steps; i++) {
+  cosine[i] = Math.cos(2 * Math.PI * i / steps);
+  sine[i] = Math.sin(2 * Math.PI * i / steps);
+}
+cosine[steps] = 1;
+
+function interpolate(line, n, t) {
+  return line[n] + (line[n+1] - line[n])*t;
+}
+
+function illustration(body, data, width, height) {
   const [low, high] = palette(body);
   const style = styleIndex(body.radiusEarth);
   const hash = planetSeed(body);
   const a = (hash & 1023) / 32, b = ((hash >>> 10) & 1023) / 32;
-  const scale = 1.6 + (hash >>> 20) / 2048;
+  const scale = 1.4 + (hash >>> 20) / 1550;
   const grain = clamp((width - 96) / 320);
-  const jets = 7 + 1.1 * body.radiusEarth;
   const accent = ((hash >>> 12) & 255) / 127.5 - 1;
-  const sweep = 0.5 + (hash >>> 24) / 215;
+  const sweep = 0.5 + (hash >>> 24) / 185;
   const bias = ((hash >>> 8) & 255) / 255;
-  return (data, offset, x, y, z) => {
-    const flow = noise(a + scale*x, scale*y, b + scale*z) - 0.5;
-    const curl = noise(5*x + b, 5*y + 2*flow, 5*z + a) - 0.5;
-    const fine = noise(17*x + flow, 17*y + 2*curl, 17*z + b) - 0.5;
-    const dust = grain ? grain * (noise(52*x + a, 52*y, 52*z) - 0.5) : 0;
+  // An oblique sweep for veils and asymmetric bends in the bands.
+  // These are drawings. Neither vorticity nor rotation is inferred.
+  const tilt = style === 2 ? .56*accent : (style === 3 ? .02 : .34)*accent;
+  const axis = Math.sqrt(1 - tilt*tilt);
+  const ca = Math.cos(a), sa = Math.sin(a);
+  const center = .94*bias - .47;
+  const pull = ((hash & 1) ? 1 : -1) * (.42 + sweep*.48);
+  function row(yIndex, values) {
+    const angle = Math.PI * (2*yIndex/steps - .5);
+    const y = Math.sin(angle), radius = Math.cos(angle);
+    for (let i = 0; i <= steps; i++) {
+      const x = radius*cosine[i], z = radius*sine[i];
+      const east = ca*x - sa*z, depth = sa*x + ca*z;
+      const lat = y*axis + east*tilt;
+      const across = east*axis - y*tilt;
+      const flow = noise(a+scale*x,scale*y,b+scale*z) - .5;
+      const curl = noise(5*x+b,5*y+2*flow,5*z+a) - .5;
+      const d = lat - center;
+      const eddy = clamp(1 - 3.4*across*across - 12*d*d - 4*(1-depth)*(1-depth));
+      const shift = pull*eddy*eddy;
+      const arc = lat + shift*(across - shift*d);
+      values[i] = flow;
+      values[i+stride] = curl;
+      values[i+2*stride] = arc;
+      values[i+3*stride] = noise(b+2*x+curl, 5*sweep*arc+2*flow+curl, 2*z+a)-.5;
+    }
+  }
+  const top = new Float32Array(4*stride), bottom = new Float32Array(4*stride);
+  const line = new Float32Array(4*stride);
+  // Each map gets one irregular belt profile. Reuse it along the bent
+  // latitude field, so spans and narrow tracers vary together.
+  const belts = style === 3 ? new Float32Array(2048) : null;
+  if (belts) for (let i = 0; i < belts.length; i++) {
+    const lat = (i/2047 - .5)*2.6;
+    const p = lat * (3 + .7*body.radiusEarth) + a;
+    const t = p + (noise(.68*p,b,a)-.5)*.8;
+    const broad = noise(t,b,a) - .5;
+    const tracer = noise(4.2*t,b,a) - .5;
+    belts[i] = .48 + .92*broad + .4*tracer + .23*(noise(11*t,a,b)-.5);
+  }
+  function paint(offset, flow, curl, arc, fold) {
+    const rough = flow + .66*curl + .27*fold;
+    const fine = noise(7*rough + a, 14*arc + 5*flow, 5*fold + b) - .5;
+    const dust = grain ? grain*(noise(20*rough, 36*arc + 8*fold, 9*fine + a)-.5) : 0;
     let light;
     if (style === 0) {
-      const p = 0.74*flow + 0.58*curl + 0.38*fine + 0.26*dust;
-      const grains = clamp(6*p + bias);
-      light = 0.13 + 0.66*grains + 0.27*fine + 0.44*dust;
+      const p = .66*flow + .54*curl + .27*fold + .27*fine + .32*dust;
+      const grains = clamp(5*p + bias);
+      const flecks = clamp(10*(Math.abs(dust + .36*fine) - .25));
+      light = .15 + .53*grains + .42*p + .21*fine + .24*dust + .42*flecks*(.58-grains);
     } else if (style === 1) {
-      const vein = Math.abs(flow + 0.42*curl + 0.18*fine + 0.08*dust);
-      const rim = clamp(1 - 32*Math.abs(vein - .06 - bias*.09));
-      light = 0.14 + 0.57*clamp(4*vein) + 0.52*flow + 0.19*fine + 0.17*dust + 0.22*rim;
+      const trace = flow + .35*curl + .23*fold + .11*fine + .048*dust;
+      const vein = Math.abs(trace + .12*arc);
+      const rim = clamp(1 - 40*Math.abs(vein - .06 - bias*.09));
+      light = .09 + .54*clamp(4*vein) + .46*flow + .19*fine + .17*dust + .26*rim + .15*fold;
     } else if (style === 2) {
-      const folds = noise(b + 2*x + curl, 6*sweep*y + 3*flow + curl, 2*z + a);
-      const mist = noise(6*x, 20*sweep*y + 5*flow + 3*curl + fine, 6*z + b);
-      const silk = clamp(1 - 11*Math.abs(mist - .3 - bias*.35));
-      light = 0.01 + 0.62*folds + 0.32*mist + 0.46*flow + 0.09*fine + 0.15*silk;
+      const mist = noise(3*curl+a,17*sweep*arc+4*flow+2*fold+fine,2*flow+b)-.5;
+      const silk = clamp(1 - 13*Math.abs(mist + .18 - bias*.36));
+      light = .42 + .71*fold + .39*mist + .63*flow + .18*fine + .15*dust + .20*silk;
     } else {
-      const latitude = y + (1 - y*y) * (0.09*flow + 0.046*curl + 0.008*fine);
-      const phase = jets*latitude + b + .46*Math.sin(9*latitude + a);
-      const belts = Math.cos(phase * Math.PI + 0.66*Math.sin(phase*1.7));
-      const edge = noise(4*x + b, 3*phase + curl, 4*z + a);
-      light = 0.32 + 0.24*belts + 0.41*edge + 0.36*curl + 0.08*dust;
+      const latitude = arc + (1-arc*arc)*(.092*flow + .041*curl + .023*fold + .009*fine + .004*dust);
+      const p = clamp(.5 + latitude/2.6)*2047;
+      const k = Math.min(2046,Math.floor(p));
+      light = belts[k] + (belts[k+1]-belts[k])*(p-k) + .26*fold + .17*curl + .17*fine + .07*dust;
     }
-    const v = clamp(light);
-    const mid = v*(1-v)*4;
+    const value = clamp(light), mid = value*(1-value)*4;
     const tint = mid * (accent + flow + curl*.5);
-    data[offset] = low[0] + (high[0] - low[0])*v + 11*tint;
-    data[offset+1] = low[1] + (high[1] - low[1])*v + 34*tint;
-    data[offset+2] = low[2] + (high[2] - low[2])*v - 22*tint;
-  };
-}
-export function paintSurface(body, data, w = 512, h = 256) {
-  const thermal = !!phaseCurves[body.id];
-  const paint = thermal ? null : illustration(body, w);
-  for (let j = 0; j < h; j++) {
-    const v = (j + 0.5) / h,
-      parallel = Math.cos(Math.PI * (v - 0.5));
-    for (let i = 0; i < w; i++) {
-      const u = (i + 0.5) / w,
-        offset = 4 * (j * w + i);
-      if (thermal) {
-        const cosine = parallel * Math.cos((u - 0.5) * 2 * Math.PI);
-        const k = Math.round(
-          420 * clamp((thermalBrightness(body, cosine) - 120) / 420),
-        );
-        data.set(heatScale[k], offset);
-      } else {
-        const angle = 2 * Math.PI * i / (w - 1);
-        const x = parallel * Math.cos(angle), z = parallel * Math.sin(angle);
-        const y = Math.sin(Math.PI * (v - 0.5));
-        paint(data, offset, x, y, z);
-      }
-      data[offset + 3] = 255;
+    data[offset] = low[0] + (high[0] - low[0])*value + 11*tint;
+    data[offset+1] = low[1] + (high[1] - low[1])*value + 21*tint;
+    data[offset+2] = low[2] + (high[2] - low[2])*value - 20*tint;
+    data[offset+3] = 255;
+  }
+  let previous = -2;
+  const du = steps/Math.max(1,width-1);
+  for (let j = 0; j < height; j++) {
+    const v = (j + .5)/height*steps/2;
+    const k = Math.floor(v);
+    if (k !== previous) {
+      if (k !== previous+1) row(k,top);
+      else top.set(bottom);
+      row(k+1,bottom);
+      previous = k;
     }
+    for (let i=0;i<line.length;i++) line[i] = top[i] + (bottom[i]-top[i])*(v-k);
+    for (let i=0;i<width;i++) {
+      const u = i*du, left = Math.min(steps-1,Math.floor(u));
+      const f = u-left;
+      const flow = interpolate(line,left,f), curl = interpolate(line,left+stride,f);
+      const arc = interpolate(line,left+2*stride,f), fold = interpolate(line,left+3*stride,f);
+      paint(4*(j*width+i), flow, curl, arc, fold);
+    }
+  }
+}
+
+export function paintSurface(body, data, w = 512, h = 256) {
+  if (!phaseCurves[body.id]) return illustration(body, data, w, h);
+  // The fitted cosine field is symmetric about both axes. The uniform
+  // nightside uses the same color in every row.
+  const half = Math.ceil(w/2), cosines = new Float64Array(half);
+  for (let i=0;i<half;i++) cosines[i]=Math.cos(((i+.5)/w-.5)*2*Math.PI);
+  const night = Math.round(420*clamp((thermalBrightness(body,-1)-120)/420));
+  for (let j=0;j<Math.ceil(h/2);j++) {
+    const parallel = Math.cos(Math.PI*((j+.5)/h-.5));
+    for (let i=0;i<half;i++) {
+      const mu = parallel*cosines[i];
+      const k = mu<=0 ? night : Math.round(420*clamp((thermalBrightness(body,mu)-120)/420));
+      const offset = 4*(j*w+i), mirror = 4*((j+1)*w-1-i);
+      data.set(heatScale[k],offset);
+      data.set(heatScale[k],mirror);
+      data[offset+3] = data[mirror+3] = 255;
+    }
+    data.copyWithin(4*(h-1-j)*w,4*j*w,4*(j+1)*w);
   }
 }
 export function imaginedSurface(body) {

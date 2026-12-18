@@ -19,7 +19,7 @@ export function studyControls(subject, panel, redraw) {
   slider.oninput = () => {
     subject.sunAngle = slider.valueAsNumber;
     value.value = slider.value+"°";
-    redraw();
+    redraw({ lightingOnly: true });
   };
   sun.append(slider,value);
   const plain = make("button", "Geometry only");
