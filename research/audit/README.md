@@ -6,6 +6,8 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 ## Current review
 
+[Development branch · Six P1 navigation, loading and touch fixes](development-p1.md)
+
 [18 December publication checks](verification.md#motion-and-model-update--18-december)
 
 [18 December motion checks](motion-followup.md) · [Exoplanet comparisons](world-detail.md) · [Galaxy pan and detail measurements](volume-performance.md) · [Asteroid geometry and spin sources](rock-followup.md)

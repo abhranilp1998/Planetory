@@ -10,6 +10,8 @@ const root = mkdtempSync(join(tmpdir(), "atlas-browser-"));
 const cwd = join(root, "tests", "rendering");
 const results = join(cwd, "test-results");
 const engines = process.argv.slice(2);
+const focused = engines[0] === "--p1";
+if (focused) engines.shift();
 if (!engines.length) engines.push("chrome", "webkit", "firefox");
 const env = {
   ...process.env,
@@ -27,7 +29,8 @@ try {
   cpSync(join(source, "node_modules"), join(cwd, "node_modules"), {
     recursive: true,
   });
-  for (const task of [
+  for (const task of focused ? ["p1", "quick-jump"] : [
+    "p1",
     "run",
     "compare",
     "lenses",

@@ -1,3 +1,5 @@
+import "./atlas-directory.js";
+import { finishStartup } from "./navigation.js";
 import { setAirGuide } from "./air-guide.js";
 import { paintScale, scaleFor } from "./object-scale.js";
 import {
@@ -931,15 +933,11 @@ applyIcons();
 clock();
 setInterval(clock, 1000);
 window.addEventListener("hashchange", () => transition());
-transition(true);
+await transition(true);
 
-document.querySelectorAll(".brand,.deep-link").forEach((link) =>
-  link.addEventListener("click", () => {
-    try {
-      sessionStorage.setItem(
-        "atlas-explorer-location",
-        location.hash || "#/explorer",
-      );
-    } catch {}
-  }),
-);
+// The fragment belongs to the router. A keyboard skip only moves focus.
+$(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  $("#main").focus({ preventScroll: true });
+});
+finishStartup();

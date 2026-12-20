@@ -24,6 +24,7 @@ import { drawBlast } from "./blast.js";
 import { remnantAsset } from "./remnant-view.js";
 import { beginMoonGallery, finishMoonGallery } from "./moon-model.js";
 import { Volumes, hasVolume } from "./volumes.js";
+import { redshiftAsset, redshiftCount } from "./redshift-field.js";
 import {
   drawSmall,
   smallModel,
@@ -155,6 +156,7 @@ export class CosmicScene {
       if (this.inspecting) this.photos.retry(node.image);
       else if (node.body) this.globes.retry(node.body);
       else if (node.remnant) remnantAsset(node.id).retry();
+      else if (redshiftCount(node.id)) redshiftAsset().retry();
       else if (node.cluster) loadCluster(node.id).retry();
       else retrySmall(node);
       this.draw(performance.now());
@@ -280,6 +282,7 @@ export class CosmicScene {
   }
   prepare(n, primary = false) {
     if (n.remnant) remnantAsset(n.id,!primary);
+    else if (primary && redshiftCount(n.id)) redshiftAsset();
     else if (smallModel(n)) prepareSmall(n, true);
     else if (n.cluster) loadCluster(n.id);
     else if (n.image && !hasVolume(n)) this.photos.object(n, true);
@@ -1076,6 +1079,7 @@ export class CosmicScene {
         );
       else if (hasVolume(n)) {
         if (n.remnant) modelState = remnantAsset(n.id).state;
+        else if (redshiftCount(n.id)) modelState = redshiftAsset().state;
         if (modelState === "ready") {
           if (this.blast) drawBlast(this,c,n,x,y,this.width);
           else this.volumes.draw(c,n,x,y,this.width,this,clock);
@@ -1083,6 +1087,8 @@ export class CosmicScene {
           // Same source geometry and camera as the detailed model. Chart
           // visitors already have this compact version when they arrive.
           remnantPreview = this.volumes.preview(c, n, x, y, this.width, this);
+        } else if (n.image) {
+          this.photos.paint(c, n, x, y, this.width, false);
         }
       }
       else if (n.image)
@@ -1266,7 +1272,7 @@ export class CosmicScene {
           t,
         )
       )
-        if (target.remnant) this.photos.paint(c,target,x,y,size,false);
+        if (target.remnant || redshiftCount(target.id)) this.photos.paint(c,target,x,y,size,false);
         else glow(c, x, y, size * 0.33, "#cebcaa", 0.34);
     } else if (target.image)
       this.photos.paint(c, target, x, y, size, size > 230);

@@ -1,4 +1,5 @@
 import { requestLocation } from "./device-location.js";
+import { modelAsset } from "./model-loading.js";
 import { kolkata, presetAt } from "./kolkata.js";
 import { wheelPixels } from "./wheel.js";
 import { surfaceControls } from "./surface.js";
@@ -77,7 +78,10 @@ function refresh() {
 }
 let request, mapKey, fadeFrame, fadeStart = -Infinity, pending, journey = 0;
 let overlays = [null, null];
-function mapNotice(message, failed = false) {
+let reloadStreet = false;
+function mapNotice(message, failed = false, reload = false) {
+  reloadStreet = reload;
+  $("map-retry").textContent = reload ? "Reload page" : "Retry";
   $("map-notice").hidden = !message;
   $("map-state").textContent = message;
   $("map-retry").hidden = !failed;
@@ -139,12 +143,29 @@ groundCanvas.addEventListener("webglcontextlost", event=>{
 });
 groundCanvas.addEventListener("webglcontextrestored",()=>{ if (isLocal()) requestDetail(true); });
 
+// Re-request a rejected entry URL. A browser may still cache the failure
+// of a child module until the document itself is reloaded.
+let streetModules, moduleFailures = 0;
+function streetModule(path) {
+  const url = import.meta.resolve?.(path) ?? path;
+  return modelAsset(url, source => import(source));
+}
 async function prepareCity(controller) {
+  streetModules ??= [
+    streetModule("./street-data.js?v=44"),
+    streetModule("./street-render.js"),
+  ];
+  const modules = await Promise.all(streetModules.map(asset =>
+    asset.state === "unavailable" ? asset.retry() : asset.ready));
+  if (controller.signal.aborted || controller !== request) return;
+  if (modules.includes(null)) {
+    moduleFailures++;
+    throw new Error("Street files unavailable");
+  }
+  moduleFailures = 0;
+  const [{loadCity,sceneSummary,walker},{cityRenderer}] = modules;
   const deadline=setTimeout(()=>controller.abort(),15000);
   try {
-    const [{loadCity,sceneSummary,walker},{cityRenderer}] = await Promise.all([
-      import("./street-data.js?v=44"), import("./street-render.js")
-    ]);
     const data=await loadCity(target,controller.signal);
     if(controller.signal.aborted || controller!==request) return;
     stage ??= cityRenderer(groundCanvas);
@@ -193,10 +214,14 @@ function requestDetail(force = false) {
     }
     fadeFrame=requestAnimationFrame(fade);
   }) : null;
-  pending=Promise.allSettled([imagery,wantCity ? prepareCity(controller) : null]).then(([photo,mesh])=>{
+  // Terrain gates touchdown. Satellite images may finish independently.
+  if (ground) imagery?.catch(() => {});
+  pending=Promise.allSettled([ground ? null : imagery,wantCity ? prepareCity(controller) : null]).then(([photo,mesh])=>{
     if(controller!==request) return;
     pending=null;
-    if(mesh.status==="rejected" || (ground && !city)) {
+    if (ground && !city && moduleFailures > 1) {
+      mapNotice("Street files unavailable. Reload to try again. Private targets will reset.", true, true);
+    } else if(mesh.status==="rejected" || (ground && !city)) {
       mapNotice("Local 3D unavailable · holding above the target",true);
     } else if(photo.status==="rejected" && !ground) {
       mapNotice("Local imagery unavailable · regional view",true);
@@ -208,6 +233,7 @@ function requestDetail(force = false) {
   return pending;
 }
 $("map-retry").onclick = async () => {
+  if (reloadStreet) return location.reload();
   const token=journey;
   await requestDetail(true);
   if (token===journey && city && isLocal()) travel(altitudeOf(index));
@@ -459,7 +485,7 @@ canvas.addEventListener("wheel", (event) => {
   wheelRun.moved = true;
   select(next, true, true);
 }, { passive: false });
-let swipe, pinchDistance;
+let swipe, pinchDistance, pinchUsed = false;
 const fingers = new Map();
 function separation() {
   const [p, q] = fingers.values();
@@ -471,8 +497,10 @@ canvas.onpointerdown = (event) => {
   if (event.pointerType === "touch") {
     fingers.set(event.pointerId, {x:event.clientX, y:event.clientY});
     canvas.setPointerCapture(event.pointerId);
+    if (fingers.size === 1) pinchUsed = false;
     if (fingers.size > 1) {
       swipe = null;
+      if (fingers.size > 2) pinchUsed = true;
       pinchDistance = separation();
       return;
     }
@@ -481,15 +509,19 @@ canvas.onpointerdown = (event) => {
   swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, orbit, turn, pitch };
   canvas.setPointerCapture(event.pointerId);
 };
-canvas.onpointercancel = (event) => { fingers.delete(event.pointerId); swipe = null; };
+canvas.onpointercancel = (event) => {
+  fingers.delete(event.pointerId);
+  pinchUsed = true;
+  swipe = null;
+};
 canvas.onpointermove = (event) => {
   if (fingers.has(event.pointerId)) {
     fingers.set(event.pointerId, {x:event.clientX, y:event.clientY});
     if (fingers.size === 2) {
       const dist = separation();
-      if (!pending && !frame && Math.abs(dist-pinchDistance) > 35) {
+      if (!pinchUsed && Math.abs(dist-pinchDistance) > 35) {
+        pinchUsed = true;
         step(dist-pinchDistance);
-        pinchDistance = dist;
       }
       return;
     }
@@ -513,7 +545,7 @@ canvas.onpointerup = (event) => {
   const delta = swipe.y - event.clientY;
   const x = Math.abs(swipe.x - event.clientX);
   swipe = null;
-  if (!onStreet() && !pending && !frame && Math.abs(delta) >= 34 && Math.abs(delta) > x) step(delta);
+  if (!onStreet() && Math.abs(delta) >= 34 && Math.abs(delta) > x) step(delta);
 };
 canvas.onkeydown = (event) => {
   if (onStreet() && !frame && ["ArrowLeft","ArrowRight"].includes(event.key)) {

@@ -1,6 +1,6 @@
 import { remnantAsset } from "./remnant-view.js";
 import { remnantIds } from "./supernovae.js";
-import { redshiftCount } from "./redshift-field.js";
+import { redshiftAsset, redshiftCount } from "./redshift-field.js";
 import { makeVolume, volumeIds } from "./volume-models.js";
 import { volumeCamera, volumePixels, volumePoint } from "./volume-raster.js";
 import { rasterWindow } from "./raster-window.js";
@@ -75,6 +75,7 @@ export class Volumes {
     }
   }
   project(node, childId, width, pose) {
+    if (redshiftCount(node.id) && !redshiftAsset().value) return { x: 0, y: 0, depth: 0 };
     this.load(node.id);
     const mark = this.model?.anchors.get(childId) || [0, 0, 0];
     return volumePoint(volumeCamera(node.id, pose), mark, width);
@@ -82,6 +83,7 @@ export class Volumes {
   preview(ctx, node, x, y, width, pose) {
     if (!hasVolume(node) || !(width > 0)) return false;
     const id = node.id;
+    if (redshiftCount(id) && !redshiftAsset().value) return false;
     const remote = node.remnant && remnantAsset(id, true);
     if (remote && !remote.value) return false;
     let thumb = this.thumbs.get(id);
@@ -180,6 +182,7 @@ export class Volumes {
   draw(ctx, node, x, y, width, pose, clock = 0) {
     if (!hasVolume(node) || !(width > 0) || !Number.isFinite(width))
       return false;
+    if (redshiftCount(node.id) && !redshiftAsset().value) return false;
     const loaded = node.remnant && remnantAsset(node.id);
     if (loaded && !loaded.value) return false;
     this.load(node.id, loaded?.value);

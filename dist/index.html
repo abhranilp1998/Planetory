@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-+UYLPtHLW/VLuG9ro/Fz+zVrPbcrQij2Q6zfN82agj4='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-2jw4TP3+bONWYEENvnFhv4aovCFzKpWy8nuAFZXpqDM='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -13,7 +13,7 @@
       name="description"
       content="Explore Earth, the solar system and distant worlds in an interactive orbital atlas."
     />
-    <title>Orbital Atlas · Earth</title>
+    <title>Orbital Atlas · Explorer</title>
     <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -28,18 +28,23 @@
       as="image"
       fetchpriority="high"
     />
-    <link rel="stylesheet" href="./style.css?v=7d7f4a7033" />
+    <link rel="stylesheet" href="./style.css?v=e5dccb1cbb" />
     <link rel="stylesheet" href="./object-info.css?v=09852355cd" />
     <link rel="stylesheet" href="./feedback.css?v=atlas-32" />
     <link rel="stylesheet" href="./explore.css?v=746dbba505" />
     <link rel="stylesheet" href="./encounters.css?v=atlas-32" />
     <link rel="stylesheet" href="./encounter-view.css?v=inspect-1216a" />
     <link rel="stylesheet" href="./camera.css?v=366f94be54" />
-    <link rel="stylesheet" href="./atlas-ui.css?v=bc5013f554" />
+    <link rel="stylesheet" href="./atlas-ui.css?v=eaacf58048" />
   </head>
   <body>
-    <a href="#main" class="skip">Skip to explorer</a>
-    <div id="app">
+    <section id="atlas-startup" aria-label="Orbital Atlas">
+      <p role="status">Loading Explorer…</p>
+      <small>If loading stops, reload this tab.</small>
+      <button type="button" hidden>Reload page</button>
+    </section>
+    <div id="app" inert aria-busy="true">
+      <a href="#main" class="skip">Skip to explorer</a>
       <header class="mast">
         <a
           class="brand"
@@ -295,8 +300,10 @@
           "./solar-layers.js": "./solar-layers.js?v=76ee10f545",
           "./close-view.js": "./close-view.js?v=54a701982c",
           "./air-guide.js": "./air-guide.js?v=10ca3f3c14",
-          "./texture-upload.js": "./texture-upload.js?v=21ec25f356", "./device-location.js": "./device-location.js?v=7a9d4bbde0", "./atmosphere-render.js": "./atmosphere-render.js?v=6e00726e23", "./surface.js": "./surface.js?v=efb6727023", "./planet-studies.js": "./planet-studies.js?v=f951ec8bf3", "./damit-quality.js": "./damit-quality.js?v=4b00e7eabb", "./galaxy-morphology.js": "./galaxy-morphology.js?v=d0709dffe8", "./hipparcos-flags.js": "./hipparcos-flags.js?v=db42814700", "./atlas-destinations.js": "./atlas-destinations.js?v=488343ea55",
-          "./supernovae.js": "./supernovae.js?v=blast-1", "./remnant-view.js": "./remnant-view.js?v=sn-1", "./atlas-search.js": "./atlas-search.js?v=b850a0c1bb",
+          "./texture-upload.js": "./texture-upload.js?v=21ec25f356", "./device-location.js": "./device-location.js?v=7a9d4bbde0", "./atmosphere-render.js": "./atmosphere-render.js?v=6e00726e23", "./surface.js": "./surface.js?v=0f4ab037f1", "./planet-studies.js": "./planet-studies.js?v=f951ec8bf3", "./damit-quality.js": "./damit-quality.js?v=4b00e7eabb", "./galaxy-morphology.js": "./galaxy-morphology.js?v=d0709dffe8", "./hipparcos-flags.js": "./hipparcos-flags.js?v=db42814700", "./atlas-destinations.js": "./atlas-destinations.js?v=488343ea55",
+          "./supernovae.js": "./supernovae.js?v=blast-1", "./remnant-view.js": "./remnant-view.js?v=sn-1", "./atlas-directory.js": "./atlas-directory.js?v=84dd88393b",
+          "./navigation.js": "./navigation.js?v=48bec5fd62",
+          "./atlas-search.js": "./atlas-search.js?v=b850a0c1bb",
           "./object-scale.js": "./object-scale.js?v=2fab7d2893",
           "./astronomy.js": "./astronomy.js?v=19c07d55b7",
           "./belt-data.js": "./belt-data.js?v=atlas-32",
@@ -307,7 +314,7 @@
           "./constellations.js": "./constellations.js?v=atlas-32",
           "./cosmic-catalog.js": "./cosmic-catalog.js?v=atlas-32",
           "./cosmic-objects.js": "./cosmic-objects.js?v=f9bff2485f",
-          "./cosmic-scene.js": "./cosmic-scene.js?v=4b29b1f922",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=9ed506df0e",
           "./cosmic-sky.js": "./cosmic-sky.js?v=atlas-32",
           "./belt-visits.js": "./belt-visits.js?v=photo-1216b",
           "./belt-observations.js": "./belt-observations.js?v=44f85997fb",
@@ -335,7 +342,7 @@
           "./meteor-model.js": "./meteor-model.js?v=0fe7f13e16",
           "./mimas-mesh.js": "./mimas-mesh.js?v=atlas-32",
           "./model-loading.js": "./model-loading.js?v=4d4a435d5e",
-          "./model-preview.js": "./model-preview.js?v=0565cca8d5",
+          "./model-preview.js": "./model-preview.js?v=aaf682d166",
           "./model-view.js": "./model-view.js?v=95856c343e",
           "./moon-geometry.js": "./moon-geometry.js?v=b547246420",
           "./moon-model.js": "./moon-model.js?v=048be12e6c",
@@ -354,8 +361,9 @@
           "./orientation.js": "./orientation.js?v=atlas-111",
           "./polar-sky.js": "./polar-sky.js?v=atlas-32",
           "./preview.js": "./preview.js?v=f968854bce",
-          "./redshift-data.js": "./redshift-data.js?v=atlas-32",
-          "./redshift-field.js": "./redshift-field.js?v=atlas-32",
+          "./redshift-counts.js": "./redshift-counts.js?v=fd4f1b55b3",
+          "./redshift-data.js": "./redshift-data.js?v=7182daec64",
+          "./redshift-field.js": "./redshift-field.js?v=3e9a31d7e3",
           "./rocks.js": "./rocks.js?v=aa293b168f",
           "./stellar-companions.js": "./stellar-companions.js?v=479102df42",
           "./stellar-comparison.js": "./stellar-comparison.js?v=69be32131d",
@@ -379,12 +387,11 @@
           "./volume-lensing.js": "./volume-lensing.js?v=a3b17061d4",
           "./volume-models.js": "./volume-models.js?v=0131af8ee2",
           "./volume-raster.js": "./volume-raster.js?v=994846e6e0",
-          "./volumes.js": "./volumes.js?v=185083a7c7"
+          "./volumes.js": "./volumes.js?v=9a67188e29"
         }
       }
     </script>
-    <script type="module" src="./atlas-directory.js?v=dbb68409c1"></script>
-    <script type="module" src="./navigation.js?v=67bc5d9741"></script>
-    <script type="module" src="./app.js?v=18e92c94ae"></script>
+    <script type="module" async src="./startup.js?v=ede3cdf00e"></script>
+    <script type="module" src="./app.js?v=db5ac458d1"></script>
   </body>
 </html>

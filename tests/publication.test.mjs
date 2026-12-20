@@ -111,6 +111,22 @@ test("Each page enforces local code and styling, exact import maps and limited c
   }
 });
 
+test("all four entry pages resolve the same versioned redshift modules", () => {
+  const modules = ["./redshift-counts.js", "./redshift-field.js", "./redshift-data.js"];
+  let expected;
+  for (const page of ["index", "cosmos", "contents", "atmosphere"]) {
+    const html = readFileSync(join(root, page + ".html"), "utf8");
+    const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    const paths = modules.map(name => imports[name]);
+    for (const [i, path] of paths.entries()) {
+      assert.equal(path?.split("?")[0], modules[i]);
+      assert.match(path, /\?v=[a-f0-9]{10}$/);
+    }
+    expected ??= paths;
+    assert.deepEqual(paths, expected, page);
+  }
+});
+
 test("fingerprinted module and stylesheet URLs agree with their source bytes across pages", () => {
   const files = new Set();
   for (const page of ["index", "cosmos", "contents", "atmosphere"]) {

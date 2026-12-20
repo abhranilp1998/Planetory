@@ -161,8 +161,15 @@ function buildSearch(body) {
       for (const category of module.filters.slice(1)) filter.append(new Option(category));
       render();
     } catch {
-      status.textContent = "Catalog unavailable. Retry or clear the search to browse sections.";
-      const retry = button("Retry catalog", () => { retry.remove(); load(true); });
+      // WebKit can retain a failed dependency even with a new entry URL.
+      status.textContent = again
+        ? "Catalog still unavailable. Reload this page and reopen Quick jump, or clear the search to browse sections."
+        : "Catalog unavailable. Retry or clear the search to browse sections.";
+      const retry = button(again ? "Reload page" : "Retry catalog", () => {
+        if (again) return location.reload();
+        retry.remove();
+        load(true);
+      });
       status.after(retry);
     }
   }
@@ -194,7 +201,8 @@ document.addEventListener("click", (event) => {
   showLookup(trigger.dataset.atlasOpen, trigger);
 });
 window.addEventListener("keydown", (event) => {
-  if (event.key !== "/" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+  if (event.key !== "/" || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+    document.getElementById("atlas-startup") ||
     event.target.closest?.("input,textarea,select,[contenteditable]") || overlay?.open) return;
   event.preventDefault();
   showLookup("search", document.activeElement);

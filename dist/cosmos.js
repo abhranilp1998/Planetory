@@ -1,3 +1,5 @@
+import "./atlas-directory.js";
+import { finishStartup } from "./navigation.js";
 import { solarLayerNames } from "./solar-layers.js";
 import { setAirGuide } from "./air-guide.js";
 import { paintScale, scaleFor } from "./object-scale.js";
@@ -1420,3 +1422,4 @@ window.addEventListener("atlas:repeat-destination", () => {
   if (location.hash.startsWith("#sol?belt=") || location.hash.startsWith("#sun?")) route();
 });
 route();
+finishStartup();

@@ -1,4 +1,19 @@
-import data from "./redshift-data.js";
+import counts from "./redshift-counts.js";
+import { modelAsset } from "./model-loading.js";
+
+export const redshiftCount = (id) => Object.hasOwn(counts, id) ? counts[id] : 0;
+let samples;
+export function redshiftAsset() {
+  if (samples) return samples;
+  const path = import.meta.resolve?.("./redshift-data.js") ?? "./redshift-data.js";
+  return samples = modelAsset(path, async (url) => {
+    const { default: data } = await import(url);
+    for (const [id, count] of Object.entries(counts)) {
+      if (data[id]?.length !== count) throw new Error("Incomplete field " + id);
+    }
+    return data;
+  });
+}
 
 export const redshiftFields = {
   jades: {
@@ -54,6 +69,8 @@ const distant = comovingDistance(10);
 export function redshiftPositions(id) {
   const region = redshiftFields[id];
   if (!region) return [];
+  const data = samples?.value;
+  if (!data) throw new Error("Load redshift samples before building a field");
   return data[id].map(([name, ra, dec, z, x, y]) => {
     const depth = 0.49 - (0.98 * comovingDistance(z)) / distant;
     // Undo the display perspective at the opening angle so RA/Dec match
@@ -70,4 +87,3 @@ export function redshiftPositions(id) {
     };
   });
 }
-export const redshiftCount = (id) => data[id]?.length || 0;

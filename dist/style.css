@@ -1290,7 +1290,8 @@ dialog a {
   *:before,
   *:after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* Even a fractional visibility transition can skip the first Tab. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

@@ -1,6 +1,6 @@
 // Test actual search, including a first request which never reaches the catalog.
 import assert from "node:assert/strict";
-import { launch } from "./browsers.mjs";
+import { configure, launch } from "./browsers.mjs";
 import { serve } from "./server.mjs";
 const pages = process.env.PAGES === "1";
 const { url, close } = pages
@@ -14,8 +14,7 @@ try {
       const page = await browser.newPage({
         viewport: { width: 360, height: 740 }, reducedMotion: "reduce", hasTouch: true,
       });
-      const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
+      const errors = await configure(page, engine, false, url);
       page.setDefaultTimeout(15000);
       await page.goto(url + "/contents.html");
       const folds = page.locator(".atlas-chapter summary");
@@ -51,7 +50,7 @@ try {
         await page.locator('.atlas-result-state').filter({hasText:/match/}).waitFor();
         assert((await first.getAttribute("href")).endsWith(suffix), term);
         await input.press("Enter");
-        await page.waitForURL("**/" + suffix);
+        await page.waitForURL("**/" + suffix, { waitUntil: "domcontentloaded" });
       }
       for (const [term,id] of [["TRAPPIST-1 system","trappist-1"],["HIP 32349","sirius"],["M87","m87"],["M87*","m87-star"]]) {
         await jump(term, "cosmos.html#" + id);
@@ -67,6 +66,8 @@ try {
       await page.locator("#sky-dialog").waitFor({state:"hidden"});
       await jump("mesosphere", "atmosphere.html#mesosphere");
       await page.getByRole("heading", { name:"Mesosphere" }).first().waitFor();
+      await page.locator('[data-layer="mesosphere"][aria-current="step"]').waitFor();
+      assert(await page.locator("#descend").isEnabled());
       assert.deepEqual(errors, []);
       console.log(engine, pages ? "Pages" : "local", "index, search and layers passed");
     } finally { await browser.close(); }

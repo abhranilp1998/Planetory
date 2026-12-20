@@ -8,6 +8,36 @@
   src: url("./assets/fonts/geist.woff2") format("woff2");
   font-display: swap;
 }
+#app[aria-busy="true"], .observatory[aria-busy="true"] {
+  visibility: hidden;
+}
+#atlas-startup {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  background: #070a0e;
+  color: #f4efe6;
+  text-align: center;
+  font: 16px/1.45 Atlas Sans, system-ui, sans-serif;
+}
+#atlas-startup p {
+  max-width: 28em;
+  margin: 0;
+}
+#atlas-startup button {
+  color: #ffd49a;
+  border: 1px solid #ffd49a80;
+  border-radius: 24px;
+  padding: 11px 22px;
+}
+#atlas-startup button:hover, #atlas-startup button:focus-visible {
+  background: #ffd49a20;
+}
 :where(.atlas-dialog,.atlas-page,.object-scale) {
   --atlas-gold: #ffd49a;
   --atlas-line: #b9c7e133;

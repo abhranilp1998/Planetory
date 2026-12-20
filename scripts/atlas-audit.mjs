@@ -29,7 +29,7 @@ import { tracedDisks } from "../dist/galaxy-morphology.js";
 import { galaxyGuide } from "../dist/galaxy-guide.js";
 import { clusters } from "../dist/cluster-catalog.js";
 import { labels, figures, borders } from "../dist/constellation-data.js";
-import { redshiftFields, redshiftPositions } from "../dist/redshift-field.js";
+import { redshiftAsset, redshiftFields, redshiftPositions } from "../dist/redshift-field.js";
 import { flight, ionosphere, layerSources } from "../dist/atmosphere-data.js";
 import { kolkata } from "../dist/kolkata.js";
 import {
@@ -477,6 +477,7 @@ export async function buildAudit() {
       sample(id, key, name, depth);
     }
   }
+  await redshiftAsset().ready;
   for (const id of Object.keys(redshiftFields)) {
     for (const { name, ra, dec, x, y, z, depth } of redshiftPositions(id)) {
       assert.ok(

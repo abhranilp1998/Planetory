@@ -6,6 +6,18 @@ const deep = stage.classList.contains("observatory");
 const destination = new URL(deep ? "./" : "./cosmos.html", location.href);
 let arrival, departure;
 
+// Only the entry point knows when the first route and actions are ready.
+export function finishStartup() {
+  const startup = document.getElementById("atlas-startup");
+  const restoreFocus = startup.contains(document.activeElement);
+  startup.dispatchEvent(new Event("atlas:ready"));
+  startup.remove();
+  stage.removeAttribute("aria-busy");
+  stage.inert = false;
+  if (restoreFocus) stage.querySelector("main").focus({ preventScroll: true });
+  enter();
+}
+
 function enter() {
   arrival?.cancel();
   departure?.cancel();
@@ -22,7 +34,6 @@ function enter() {
     { duration: 380, easing: "cubic-bezier(.18,.72,.19,1)" },
   );
 }
-enter();
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) enter();
 });
@@ -34,9 +45,7 @@ document.addEventListener("click", (event) => {
     event.metaKey ||
     event.ctrlKey ||
     event.shiftKey ||
-    event.altKey ||
-    reduced.matches ||
-    !stage.animate
+    event.altKey
   )
     return;
 
@@ -49,6 +58,16 @@ document.addEventListener("click", (event) => {
   )
     return;
 
+  // This also covers dynamically created links, including scripted zoom
+  // transitions and Quick jump. Native navigation needs the same handoff.
+  if (!deep && !departure) {
+    try {
+      sessionStorage.setItem("atlas-explorer-location", location.hash || "#/explorer");
+    } catch {
+      // Deep Sky has a default Explorer link when storage is disabled.
+    }
+  }
+  if (reduced.matches || !stage.animate) return;
   const href = link.href;
   event.preventDefault();
   if (departure) return;

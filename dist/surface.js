@@ -226,8 +226,17 @@ export function surfaceControls({
   }
   for (const button of tools.querySelectorAll("[data-walk]"))
     button.onclick = () => step(+button.dataset.walk);
+  document.addEventListener("focusin", (event) => {
+    if (active() && event.target.closest("dialog")) movement.cancel();
+  });
   document.addEventListener("keydown", (e) => {
-    if (!active() || dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (
+      !active() || e.defaultPrevented || e.isComposing ||
+      e.ctrlKey || e.metaKey || e.altKey ||
+      e.target.closest?.("input,textarea,select,[contenteditable]") ||
+      (e.target !== document.body && !e.target.closest?.(".descent-scene")) ||
+      document.querySelector("dialog[open]")
+    ) return;
     if (e.key === "Escape") {
       expand(false);
       return;

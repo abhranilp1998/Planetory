@@ -9,6 +9,7 @@ import { drawMiniature, readyPlanetPreview } from "./globes.js";
 import { drawSmall, prepareSmall, smallModel } from "./model-view.js";
 import { drawStellarMini } from "./stellar-disc.js";
 import { hasVolume, Volumes } from "./volumes.js";
+import { redshiftAsset, redshiftCount } from "./redshift-field.js";
 
 let volumes;
 const bound = (x, min, max) => Math.min(max, Math.max(min, x));
@@ -77,6 +78,7 @@ export function paintOrbits(ctx, sample, x, y, width, height, t = 0) {
   ctx.restore();
 }
 async function ready(n) {
+  if (redshiftCount(n.id)) return redshiftAsset().ready;
   if (n.body) return readyPlanetPreview(n.body);
   if (n.system) return Promise.all(n.system.planets.map(readyPlanetPreview));
   if (smallModel(n)) return prepareSmall(n);
@@ -137,6 +139,7 @@ export function bindPreview(canvas, n, epoch = Date.now()) {
       drawStellarMini(c, n, x, y, r * 0.71, pose, 0, 1.31);
     } else if (smallModel(n)) drawSmall(c, n, x, y, r * 0.94, pose);
     else if (hasVolume(n)) {
+      if (redshiftCount(n.id) && !redshiftAsset().value) return;
       volumes ??= new Volumes();
       if (!volumes.preview(c, n, x, y, r * 2, t ? pose : undefined)) request();
     }

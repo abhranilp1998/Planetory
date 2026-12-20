@@ -11,10 +11,20 @@ import {
 import { lensPixels, inverseRadius } from "../dist/volume-lensing.js";
 import {
   redshiftCount,
+  redshiftAsset,
+  redshiftFields,
   redshiftPositions,
   comovingDistance,
 } from "../dist/redshift-field.js";
 import { Volumes, hasVolume, volumeNote } from "../dist/volumes.js";
+
+const samples = await redshiftAsset().ready;
+test("Generated catalog counts agree with all published deep-field samples", () => {
+  assert.deepEqual(Object.keys(samples).sort(), Object.keys(redshiftFields).sort());
+  assert.equal(redshiftCount("veil"), 0);
+  for (const [id, rows] of Object.entries(samples))
+    assert.equal(redshiftCount(id), rows.length, id);
+});
 
 const holes = ["sgr-a", "m87-star"];
 const clouds = [

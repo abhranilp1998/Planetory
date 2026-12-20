@@ -8,6 +8,8 @@ Explore Earth and the Solar System, fly to nearby stars and galaxies, and compar
 
 [Changes since v1.2.0](research/audit/release-changes.md) · [Science, motion and model checks](research/audit/release-verification.md)
 
+**Development branch** · The [six P1 fixes and verification checklist](research/audit/development-p1.md) apply to `development/ideas`. Use the local server below to try them. The GitHub Pages links above open the published version.
+
 Open **Feedback** in either view to email Abhranil Paul, suggest a change or edit a catalog entry. The [contribution guide](CONTRIBUTING.md) covers issues, data corrections, pull requests and private security reports.
 
 Aim at a planet, moon or host star and keep scrolling or spreading two fingers to approach it. Reverse the gesture to move back out. Drag to turn the view. In Explorer, **Orbits** controls the path and axis guides. In Deep Sky, use **Labels**. Open **Scale & tilt** to read the angle in three dimensions.
@@ -41,6 +43,16 @@ Open [Earth](http://127.0.0.1:4176/#/planet/earth), the [Solar System](http://12
 - The local sky updates every minute. Change the time by up to 24 hours in either direction, or choose **Now**. The chart looks up with east on the left. Ringed markers identify Solar System objects. **Above horizon** lists altitude and compass bearing. Daylight, local obstructions and atmospheric conditions affect visibility.
 - In [TRAPPIST-1 e](https://abhranilp1998.github.io/Planetory/#/planet/trappist-1-e) or any other exoplanet profile, select **Planet info** and **Model a transit**. Play or scrub the crossing to see how much starlight the planet would block.
 - In Deep Sky, switch between [Worlds](https://abhranilp1998.github.io/Planetory/cosmos.html#worlds), [Stars](https://abhranilp1998.github.io/Planetory/cosmos.html#stars), [Systems](https://abhranilp1998.github.io/Planetory/cosmos.html#solar-neighborhood) and [Black holes](https://abhranilp1998.github.io/Planetory/cosmos.html#black-holes). Page arrows step through larger collections.
+
+## Keyboard navigation and recovery
+
+- **Skip to explorer** moves focus into the current scene or library. It preserves the address, camera and simulation time. Use **Back** to return to the previous destination.
+- Open **Quick jump** with `/`. On the [street](http://127.0.0.1:4176/atmosphere.html#surface), choose **Explore surface** and type a name such as `andromeda`. Press Enter to open the result or Escape to return to the surface. W, A, S and D resume walking once the dialog closes.
+- In Deep Sky, **Planet explorer** returns to the last Explorer route used to enter Deep Sky in this tab. This includes links from search, companions, star profiles and zoom. A fresh direct visit or blocked session storage starts you at Earth.
+- If Explorer or Deep Sky cannot start, choose **Reload page** to reopen the same address. On a slow connection the button appears after eight seconds. You can keep waiting and the view will open when ready.
+- [JADES](http://127.0.0.1:4176/cosmos.html#jades), the Hubble Ultra Deep Field and SMACS 0723 share a separate download for measured redshifts. If the model is unavailable, **Retry** fetches the samples again. **Full image** opens the telescope image independently.
+- During an [Earth flight](http://127.0.0.1:4176/atmosphere.html), swipe up or spread two fingers to descend one layer. Swipe down or pinch inward to ascend. A fresh gesture can change direction while satellite images load. At ground level, drag to look around. The camera waits for terrain before landing.
+- If Quick jump or a street scene fails, try **Retry catalog** or **Retry**. A browser that remembers a failed module may need **Reload page**. Public routes and named Kolkata landmarks stay in the address. Reopen Quick jump and retype your search after a reload. Manual and device locations stay in memory and reset to the Kolkata sample.
 
 ## Inspect a model
 
@@ -76,14 +88,21 @@ Use installed Chrome and Playwright’s WebKit and Firefox test browsers. The te
 cd tests/rendering
 npm ci
 npx playwright install firefox webkit chromium --only-shell
+npm test -- --p1
 npm test
 ```
+
+`npm test -- --p1` runs only the [P1 browser checks](tests/rendering/p1.mjs) and [Quick jump journey](tests/rendering/quick-jump.mjs). Add an engine name to narrow the run, for example `npm test -- --p1 webkit`. Include Chrome for the two-finger tests. These checks use local files and simulated failures. The full `npm test` includes both checks. Look in `test-results/p1/` for recovery screenshots and any failed cases.
 
 Use `npm test -- chrome` for a single engine. Use `npm test -- swiftshader` for Chromium’s software WebGL implementation. Tests record the actual renderer, compare premultiplied color, opacity, motion, brightness and screen captures, and check the final composite at Earth’s limb. The model capture includes both renderers and multiple camera positions. A separate route pass checks layout, loading, the asteroid inspectors, offline map behavior, all four local Kolkata scenes and failed downloads. The normal suite blocks external requests.
 
 Chrome and Firefox run with WebGL enabled and disabled. WebKit’s fallback test makes WebGL contexts unavailable. It cannot disable the operating system compositor. Viewport tests simulate screen sizes. On systems without a WebGL context, the atmosphere and street views use the same camera and terrain geometry with lower resolution and simplified materials.
 
 ## Publication
+
+Keep experiments on `development/ideas`. Review the [P1 checklist](research/audit/development-p1.md) before proposing a release. The local test commands do not publish anything.
+
+After regenerating `dist/redshift-data.js`, run `node scripts/update-policy.mjs` to regenerate the field counts from the published samples and refresh the import maps. Run `node --test tests/*.test.mjs` to verify the counts, projected positions and asset revisions.
 
 GitHub Pages publishes `dist/` after the checks pass on `main`. The browser policy allows local modules and styles. Only Deep Sky connects to the NOAA data feed. Run `node scripts/update-policy.mjs` after editing a fingerprinted file or import map. It refreshes 10-digit hexadecimal revisions and the exact SHA-256 script policy. For a legacy named revision, update it or switch its local URL to `?v=0000000000` on all pages first. After publication, run `node scripts/verify-pages.mjs` from a clean checkout of the intended commit. It compares actual GET bodies with local files, including versioned code URLs. Use `--code` to omit nested assets.
 
