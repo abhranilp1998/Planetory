@@ -1,0 +1,50 @@
+name: Atlas rendering review
+
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rendering-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chrome, webkit, firefox]
+        suite: [standard, motion, quality]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned browser tools
+        working-directory: tests/rendering
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps ${{ matrix.engine }}
+      - name: Run isolated review
+        working-directory: tests/rendering
+        shell: bash
+        run: |
+          mkdir -p test-results
+          npm test -- --${{ matrix.suite }} ${{ matrix.engine }} 2>&1 | tee test-results/review.log
+      - name: Retain measurements and failure evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: review-${{ github.sha }}-${{ matrix.suite }}-${{ matrix.engine }}-${{ github.run_attempt }}
+          path: tests/rendering/test-results/
+          retention-days: 7
+          if-no-files-found: warn
