@@ -62,8 +62,59 @@ Android 13, Chrome 160, 491 × 914 CSS px. A separate Chrome tab used browser-pr
 
 The checkout changed during this run, including the addition of default motion and adaptation of the moving volume raster. These are diagnostic samples across builds. Andromeda improved initially but remained the slowest scene, with occasional long gaps. Chrome process PSS ranged from 257,132 to 289,551 KiB. Battery temperature ranged from 30 to 36 °C. The device was charging. Arrival time includes the local test connection and ends when the first control is visible. Callback counts do not measure completed GPU draws. The harness subsequently gained explicit zoom assertions, a timeout, and an optional display check.
 
+The panel initially entered ambient mode after Sleep. A temporary Android suppression request then brought it to OFF at brightness 0.0. A phone-local timer releases the request after ten hours. The original always-on preference was restored and the display state was verified again. The later [sleep helper](../../tests/rendering/phone-display.mjs) makes temporary suppression optional. [Automated power tests](../../tests/phone-display.test.mjs) cover a dark panel, ambient mode, timer failure and unexpected brightness with simulated responses. The updated harness has not been rerun on hardware.
+
 The [phone test](../../tests/rendering/phone.mjs) is opt-in. Further checks include a fixed build on a second Android and an iPhone, physical gestures, VoiceOver, TalkBack, trackpad use and manual background and resume. Confirm real provider behavior separately. Never enter personal data during a recorded run.
 
 ## Automated checks
 
 The local branch command exercised startup and recovery, Quick jump, a simulated older catalog map, orbit paths and touch navigation. The new accessibility and rotation checks also passed individually in Chrome, Firefox and WebKit. The motion suite passed in Chrome. Eight representative subjects ran in both Chrome rendering modes and 74 exoplanet maps were compared. The local YAML check verifies parsing. No hosted checks have run for these local commits.
+
+## P3 implementation and limits
+
+All eleven entries have a local implementation. Each scientific view identifies the input data or approximation it uses. The interactive views load their larger modules only after selection. The bounds below are part of the interpretation of the display.
+
+| Area | Implemented and exercised | Scope |
+| --- | --- | --- |
+| Measurement provenance | Sources → Trace this orbit, change inputs, restore | 18 catalog and estimated orbit pairs, including Kepler-32 c |
+| Guided journeys | Follow sunlight, pause, step in both directions, exit and recover the original Deep Sky zoom | Five stops. The return view is held within the same Deep Sky document |
+| Saved destinations | Save, revisit across viewers, remove, clear, reject an external link, block storage | Up to 40 saved places and 8 tab visits. Catalog pages only |
+| Lunar exploration | Globe, marked Tycho, pinch and reverse, drag, keyboard, reset, texture failure | One globe-to-relief transition. An absent globe still permits a relief view |
+| Historical and future positions | Pause the solar map on a UTC date and restore live time | [JPL approximate positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) for 1800–2050. No reconstruction of historical star fields |
+| Tonight | Change time and place, reopen events, verify polar dates | [Astronomy Engine](https://github.com/cosinekitty/astronomy) rise and set for the Sun, Moon and five bright planets. Sea-level horizon and approximate refraction. Times use UTC |
+| Surveyed terrain | Rotate, change vertical scale and compare the sampled extrema | One region near Tycho. Elevations are relative to a sphere and grid cells can be interpolated |
+| Atmosphere | Change elevation and air column, compare with a vacuum | Direct transmission and single scattering at 650, 550 and 450 nm. Clear shell only |
+| Stellar evolution | Step, play and pause from main sequence through giant phases | Eight published model stages. The intervals are uneven and the disk radius is compressed |
+| Galaxy encounter | Scrub, play, change inclination and inspect the tidal tails | Equal softened core masses and massless tracers in one plane. No gas dynamics or coalescence |
+| Black hole optics | Compare zero spin, edge-on and near-polar views | A distant Kerr shadow in vacuum. No accretion model or estimate of a specific object’s spin |
+
+### Reproducing the lunar grid
+
+The [NASA PDS data set](https://pds.nasa.gov/ds-view/pds/viewProfile.jsp?dsid=LRO-L-LOLA-4-GDR-V1.0) includes the [LOLA LDEM_64 label](https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/LDEM_64.LBL). The 2019 v3.1 product has 23,040 samples per row, starting in the north at longitude 0° east. Each signed little-endian integer is half-metres above a sphere of radius 1,737,400 m. The grid can have artifacts near 45° latitude. The [USGS feature entry](https://planetarynames.wr.usgs.gov/SearchResults?Feature+Name=Tycho&Target=16_Moon) and [NASA’s account of the central peak](https://science.nasa.gov/resource/tycho-craters-central-peak-on-the-moon/) provide context.
+
+The [extractor](../../scripts/tycho.mjs) verifies a byte range against the captured checksum, then takes nearest grid samples with longitude spacing corrected for latitude. There are 129 × 129 samples at nominal 900 m spacing. The center value is −2,753.5 m. The relief view interpolates between samples and shades the surface using local slopes. The globe reuses the packaged Moon map. Its annotation marks the location and the close view switches to the elevation grid.
+
+To reproduce from the repository root, choose a temporary path for the range file and use the same path in both commands.
+
+```sh
+curl -fL --range 387210240-399052799 https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/LDEM_64.IMG -o /tmp/atlas-tycho.bin
+node scripts/tycho.mjs /tmp/atlas-tycho.bin
+node scripts/update-policy.mjs
+node --test tests/experiments.test.mjs
+```
+
+### Interpreting the experiments
+
+- [Color of sunlight](../../dist/scattering.js) uses the [inverse fourth-power dependence](https://www.giss.nasa.gov/edu/icp/research/ppa/1997/reyes/) with an illustrative vertical optical depth of 0.1 at 550 nm for the default column. Direct light uses exponential extinction. The sky integrates 32 path samples per viewing elevation. The drawn Sun, brightness curve and three-channel colors are illustrative.
+- [Solar evolution](../../dist/evolution.js) uses [Schröder and Smith, Table 1](https://arxiv.org/pdf/0801.4031#page=3). The model uses the same rounded age for two pairs of stages. Time between stages is not proportional to playback time. Tests compare the tabulated luminosities against the radius and temperature scaling.
+- [Galaxy encounter](../../dist/encounter.js) follows the restricted approach in [Toomre and Toomre](https://articles.adsabs.harvard.edu/pdf/1972ApJ...178..623T) using illustrative initial conditions. Velocity Verlet integration takes four steps of 0.01 per stored sample with softening length 0.15. The initial separation is six model units. Tests check the barycenter, the closest pass and the independence of core motion from tracer count.
+- [Kerr shadow](../../dist/shadow.js) uses the distant-observer impact coordinates of [Perlick and Tsupko, equations 57–58](https://arxiv.org/pdf/2105.07101#page=18). Sampling between the two zero-height endpoints avoids gaps close to the spin axis. At zero spin the radius is √27 in units of GM/c². The dashed circle stays at zero spin for comparison.
+
+## Later findings and next checks
+
+1. **Fixed during implementation.** The original galaxy view clipped tails and aligned stars into rows. The camera now fits the particle extent, with repeatable angular variation in the initial disks. Touch, landscape and keyboard tests exercise the shared controls.
+2. **Fixed during implementation.** The global Moon texture may fail independently of the elevation grid. The relief remains available. A test interrupts the image request and checks the fallback. Blocked browser storage leaves bookmarks usable within the current document.
+3. **Fixed in the combined run.** Selecting the Moon and immediately pressing Info could open the previous planet’s panel before the hash change was processed. The panel then disappeared. A [regression](../../tests/rendering/development.mjs) issues both actions in one browser task and checks Moon details, focus and Back. It failed before the fix. The action now waits for the requested destination.
+4. **Open device checks.** Repeat on a fixed build with a physical iPhone, Android, assistive technologies and real gestures. Compare Andromeda frame gaps at sustained load. Include the later P3 experiments. Verify energy use while unplugged.
+5. **Open scientific evidence.** Recheck the 11 period differences and 63 missing study associations when new catalog evidence arrives. Preserve the unresolved labels. Check the next annual meteor calendar separately before applying year-specific windows outside 2027.
+6. **Open hosted checks.** Review the first three-engine GitHub run once these commits are pushed. A scheduled run needs the workflow on the default branch. No release or merge is part of this review.

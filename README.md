@@ -80,13 +80,34 @@ node --test tests/*.test.mjs
 - Open **Info → Overview** for the model explanation, including gaps in moon maps. In **Sources** on Kepler-32 c, expand **Trace this orbit** and move the input slider. In the main belt, search for Apollonia and open **Compare rotation periods**.
 - Tab to skip navigation in each viewer. In Quick jump, ↓ enters results, ↑ from the first result returns to the search box and Home or End selects the first or last visible result. Escape returns focus to the opener.
 
+### Explore the development features
+
+Start the [local server](#run-locally) first. These links stay on your computer.
+
+- Open [Follow sunlight](http://127.0.0.1:4176/cosmos.html#sun?journey=light) to visit the Sun, Mercury, Earth, the Moon and Saturn. Starting from **Contents** in Deep Sky also remembers your current view. Use Previous, Pause, Next or Exit. Escape ends the tour. With reduced motion the tour waits for you to advance.
+- In **Contents → Saved places**, save the current public catalog entry or reopen one of your last eight visits. Up to 40 bookmarks stay in this browser. Recent visits last for this tab. You can remove bookmarks individually or clear recent visits together. With storage blocked, changes last only for the current page. Flight targets and observer coordinates stay out of these lists.
+- In [Night Sky](http://127.0.0.1:4176/cosmos.html#night-sky), choose a place and time. Open **Above horizon → Tonight** to see rising and setting times for the next 24 hours in UTC. Crossings include daylight hours. You can use a preset or enter coordinates without requesting a device position.
+- Open the [Moon](http://127.0.0.1:4176/cosmos.html#moon) and choose **Info → Overview → Explore Tycho crater**. Spread two fingers or choose **Crater** to descend. Drag to rotate the surveyed tile. **True scale** removes vertical exaggeration. Pinch inward or choose **Globe** to return.
+
+Open **Experiments** in the Contents drawer or at the bottom of [Full contents](http://127.0.0.1:4176/contents.html). Drag on the picture, move a slider, or use the arrow keys with a slider focused. **Reset** restores the starting values. **Close** returns focus to the button that opened the experiment.
+
+| Experiment | What to try | What the view represents |
+| --- | --- | --- |
+| Tycho relief | Compare 1× and 3× vertical scale | One sample of the [LRO lunar grid](https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/LDEM_64.LBL) covering about 115 km on each side |
+| Color of sunlight | Compare Horizon, Overhead and Vacuum | Three wavelengths in a uniform shell using [Rayleigh scattering](https://www.giss.nasa.gov/edu/icp/research/ppa/1997/reyes/) |
+| Life of the Sun | Advance from red giant to helium burning | Eight published stages of [one solar model](https://arxiv.org/pdf/0801.4031#page=3) with a logarithmic luminosity axis |
+| Galaxy encounter | Play a pass and tilt the disks | A simplified [tidal encounter](https://articles.adsabs.harvard.edu/pdf/1972ApJ...178..623T) with two cores and 2,400 tracers |
+| Kerr shadow | Compare zero spin, edge-on and near-pole views | A [distant observer’s shadow outline](https://arxiv.org/pdf/2105.07101#page=18) in vacuum at the chosen spin |
+
+See the [development review](research/audit/development-p2.md#p3-implementation-and-limits) for model limits, source data, checks and remaining work.
+
 ### Checking performance on a phone
 
 In Explorer open **Data & credits**. In Deep Sky use the **Credits** link. Choose **Run 8-second frame check**, then drag, zoom or hold the scene still. Keep the same orientation and tab for the full check. The overlay reports atlas draws per second, gaps longer than 50 ms, the longest gap and canvas size. Results stay on the device.
 
 Repeat on the same scene with and without movement. The atlas intentionally draws less often when idle or when reduced motion is active. This measures the app’s render loop. Display refresh, GPU presentation and battery use require separate measurements.
 
-For an optional Android test, connect one authorized test device with Chrome open. From the repository root run `node tests/rendering/phone.mjs 1200 --sleep`. Install the browser dependencies below first. The script opens a separate tab, uses temporary ADB forwarding, requests a screen wake lock for the visible test and closes the tab afterward. The optional `--sleep` sends Android's Sleep key and checks display state. Ambient display can remain on under the phone's own settings. The run reports browser animation callbacks, transferred bytes, battery temperature and Chrome process memory. Charging invalidates a battery-drain comparison. Use a stable checkout for comparable measurements.
+For an optional Android test, connect one authorized test device with Chrome open. From the repository root run `node tests/rendering/phone.mjs 1200 --sleep`. Install the browser dependencies below first. The script opens a separate tab, uses temporary ADB forwarding, requests a screen wake lock for the visible test and closes the tab afterward. The optional `--sleep` sends Android's Sleep key and verifies display state and reported brightness. A phone with an always-on display can remain in ambient mode. For a ten-hour rest, use `node tests/rendering/phone.mjs 1200 --sleep --rest-hours=10`. If the panel stays in ambient mode, the script first starts a device-local expiry timer, then requests temporary ambient suppression and checks sleep again. The timer releases only this test’s request. The option accepts whole hours from 1 to 24. It leaves the saved always-on preference alone. The run reports browser animation callbacks, transferred bytes, battery temperature and Chrome process memory. Charging invalidates a battery-drain comparison. Use a stable checkout for comparable measurements.
 
 ### Browser rendering checks
 
@@ -104,7 +125,7 @@ npm test
 
 `npm test -- --p1` runs only the [P1 browser checks](tests/rendering/p1.mjs) and [Quick jump journey](tests/rendering/quick-jump.mjs). Add an engine name to narrow the run, for example `npm test -- --p1 webkit`. Include Chrome for the two-finger tests. These checks use local files and simulated failures. The full `npm test` includes both checks. Look in `test-results/p1/` for recovery screenshots and any failed cases.
 
-Use `npm test -- --checks` for the development workflow, `npm test -- --motion` for sequential timing and gesture tests, or `npm test -- --quality` for close-up and renderer comparisons. Each accepts engine names. The [read-only branch checks](.github/workflows/checks.yml) run on development pushes and pull requests. The [weekly rendering workflow](.github/workflows/rendering.yml) requires the workflow to be present on the default branch for GitHub to schedule it. It runs each suite on separate runners and saves results for seven days. Neither workflow publishes the site. The [Pages workflow](.github/workflows/pages.yml) remains restricted to main.
+Use `npm test -- --checks` for the development workflow including [interactive experiments](tests/rendering/development.mjs), calendar boundaries, dated orbits and motion controls, `npm test -- --motion` for sequential timing and gesture tests, or `npm test -- --quality` for close-up and renderer comparisons. Each accepts engine names. The [read-only branch checks](.github/workflows/checks.yml) run on development pushes and pull requests. The [weekly rendering workflow](.github/workflows/rendering.yml) requires the workflow to be present on the default branch for GitHub to schedule it. It runs each suite on separate runners and saves results for seven days. Neither workflow publishes the site. The [Pages workflow](.github/workflows/pages.yml) remains restricted to main.
 
 Use `npm test -- chrome` for a single engine. Use `npm test -- swiftshader` for Chromium’s software WebGL implementation. Tests record the actual renderer, compare premultiplied color, opacity, motion, brightness and screen captures, and check the final composite at Earth’s limb. The model capture includes both renderers and multiple camera positions. A separate route pass checks layout, loading, the asteroid inspectors, offline map behavior, all four local Kolkata scenes and failed downloads. The normal suite blocks external requests.
 
@@ -112,7 +133,7 @@ Chrome and Firefox run with WebGL enabled and disabled. WebKit’s fallback test
 
 ## Publication
 
-Keep experiments on `development/ideas`. Review the [P1 checklist](research/audit/development-p1.md) before proposing a release. The local test commands do not publish anything.
+Keep experiments on `development/ideas`. Review the [P1 checklist](research/audit/development-p1.md) and [development review](research/audit/development-p2.md) before proposing a release. The local test commands do not publish anything.
 
 After regenerating `dist/redshift-data.js`, run `node scripts/update-policy.mjs` to regenerate the field counts from the published samples and refresh the import maps. Run `node --test tests/*.test.mjs` to verify the counts, projected positions and asset revisions.
 
