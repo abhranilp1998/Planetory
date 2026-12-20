@@ -1,6 +1,7 @@
 // Loaded only when the local sky is opened. All inputs stay in this document.
 import {
   Observer,
+  SearchRiseSet,
   Vector,
   MakeTime,
   Equator,
@@ -59,4 +60,27 @@ export function observe(date, latitude, longitude) {
     solarAltitude,
     horizontal: ([x, y, z]) => horizonFrom(new Vector(x, y, z, rotationTime)),
   };
+}
+
+// Search by elapsed time to avoid daylight-saving and local date boundaries.
+export function nightEvents(start, latitude, longitude) {
+  const observer = new Observer(latitude, longitude, 0);
+  const end = +start + 86400000;
+  const events = [];
+  for (const name of ["Sun","Moon","Mercury","Venus","Mars","Jupiter","Saturn"]) {
+    for (const direction of [1,-1]) {
+      // A sidereal day can be shorter than 24 h. Include a second crossing.
+      let from = start;
+      while (+from < end) {
+        const found = SearchRiseSet(name, observer, direction, from, (end - from) / 86400000);
+        if (!found || +found.date >= end || +found.date < +from) break;
+        const date = found.date;
+        const sun = Equator("Sun", date, observer, true, true);
+        const light = skyLight(Horizon(date, observer, sun.ra, sun.dec, null).altitude);
+        events.push({date, name, rising: direction === 1, light});
+        from = new Date(+date + 60000);
+      }
+    }
+  }
+  return events.sort((a,b) => a.date - b.date);
 }

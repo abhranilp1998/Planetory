@@ -1229,6 +1229,7 @@ function renderPanel() {
     sheet.replaceChildren(
       title("Above the horizon"),
       make("p", "", night.stamp()),
+      night.events(),
       make(
         "p",
         "",

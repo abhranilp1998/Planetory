@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { observe, skyLight } from "../dist/observer.js";
+import { observe, skyLight, nightEvents } from "../dist/observer.js";
 import { horizonDisk, horizonMap, direction } from "../dist/horizon.js";
 import { validCoordinates } from "../dist/night-controls.js";
 import { objects } from "../dist/cosmic-objects.js";
@@ -139,4 +139,15 @@ test("device opt-in only supplies a rounded position, and denial leaves manual e
   });
   assert.deepEqual(accepted, [[22.57, 88.36]]);
   assert.equal(failed.length, 3);
+});
+
+test("local events use the selected day, skip polar non-crossings and preserve UTC order",()=>{
+  const start = new Date("2027-06-21T00:00Z");
+  const rows = nightEvents(start,22.57,88.36);
+  assert.ok(rows.every(({date},i)=>date>=start && date-start<86400000 && (!i || date>=rows[i-1].date)));
+  const sun = rows.filter(row=>row.name==="Sun");
+  assert.deepEqual(sun.map(row=>row.rising),[false,true]);
+  assert.ok(sun[0].date.getUTCHours()===12 && sun[1].date.getUTCHours()===23);
+  assert.ok(!nightEvents(start,81,0).some(row=>row.name==="Sun"));
+  assert.ok(!nightEvents(new Date("2027-12-21T00:00Z"),81,0).some(row=>row.name==="Sun"));
 });

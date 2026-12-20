@@ -7,6 +7,26 @@ const out=process.env.RESULTS || "test-results";
 await mkdir(out,{recursive:true});
 const engines=process.argv.slice(2);
 const tasks = {
+  async tonight(page,shot) {
+    await page.clock.setFixedTime(new Date("2027-06-21T00:00Z"));
+    await page.goto(url+"/cosmos.html#night-sky");
+    const list=page.locator("#night-list");
+    await list.tap();
+    const box=page.locator(".atlas-events");
+    await box.locator("summary").tap();
+    await box.locator("time").first().waitFor();
+    assert.match(await box.innerText(),/Sun sets/);
+    assert.match(await box.innerText(),/Moon rises/);
+    await shot("events");
+    await page.keyboard.press("Escape");
+    await page.locator("#night-next").tap();
+    await page.locator("#night-place").tap();
+    await page.getByRole("button",{name:"London",exact:true}).tap();
+    await list.tap();
+    await box.locator("summary").tap();
+    await box.locator("time").first().waitFor();
+    assert.match(await box.innerText(),/22 Jun/);
+  },
   async saved(page,shot) {
     await page.goto(url+"/#/planet/saturn");
     const contents=page.locator('[data-atlas-open="contents"]:visible').first();

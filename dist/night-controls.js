@@ -186,7 +186,40 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
     } else $("#night-open").removeAttribute("aria-current");
     update();
   }
+  function events() {
+    const box = make("details","oi-evidence atlas-events");
+    const status = make("p","oi-caption","Calculating…");
+    const start = scene.sky.date;
+    const [,lat,lon] = place;
+    box.append(make("summary","","Tonight · next 24 hours"),status);
+    box.ontoggle = async () => {
+      if (!box.open) return;
+      box.ontoggle = null;
+      try {
+        const {nightEvents} = await import("./observer.js");
+        const rows = nightEvents(start,lat,lon);
+        const format = new Intl.DateTimeFormat("en-GB",{
+          timeZone:"UTC",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false
+        });
+        status.textContent = "Approximate UTC times from the selected sky. Sea-level horizon, assuming typical refraction. Terrain and weather can change visibility.";
+        if (!rows.some(row=>row.name==="Sun"))
+          box.append(make("p","","No sunrise or sunset during this interval."));
+        for (const {date,name,rising,light} of rows) {
+          const row = make("div","");
+          const when = make("time","",format.format(date));
+          when.dateTime = date.toISOString();
+          row.append(when,make("span","",name+(rising?" rises":" sets")));
+          if(name!=="Sun") row.append(make("small","",light));
+          box.append(row);
+        }
+      } catch {
+        status.textContent = "Times unavailable. Reopen Above horizon to try again.";
+      }
+    };
+    return box;
+  }
   return {
+    events,
     route,
     locationSheet,
     stamp: () => place[0] + " · " + time.textContent,
