@@ -35,6 +35,9 @@ test("Touch distinguishes a tap, a drag, a second finger and a held preview", (t
       body: node(),
       createElement: (tag) => (tag === "aside" ? popup : node()),
       querySelector: () => null,
+      querySelectorAll: () => [{
+        getBoundingClientRect: () => ({top:435,bottom:500,left:0,right:360,width:360,height:65}),
+      }],
       addEventListener: (k, fn) => listeners.set(k, fn),
     },
   };
@@ -88,6 +91,7 @@ test("Touch distinguishes a tap, a drag, a second finger and a held preview", (t
   t.mock.timers.tick(460);
   assert.ok(classes.has("pinned") && classes.has("shown"));
   assert.equal(nodes.get("strong").textContent, "Saturn");
+  assert.match(popup.style.transform, /,10px,0\)/, "clear the protected controls");
   assert.ok(fire("pointerup"));
   assert.ok(fire("click"));
   assert.equal(opened, undefined);

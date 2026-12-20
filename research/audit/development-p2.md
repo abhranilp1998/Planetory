@@ -28,3 +28,5 @@ Track measurement provenance, guided journeys, bookmarks and recent destinations
 ## Findings during implementation
 
 Record reproduction, disposition and remaining checks here. A passing browser emulation does not establish real phone, assistive technology or hosted workflow behavior.
+
+- The touch unit fixture omitted the new rectangle query. Added a protected row and an assertion for placement away from it. Ten Chrome touch journeys passed at 360, 390, 844 landscape, 820 and 1024 px. Desktop Neptune and Uranus zoom, reset and handoff passed in Chrome, WebKit and Firefox.
