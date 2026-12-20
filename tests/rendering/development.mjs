@@ -31,6 +31,19 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async evolution(page,shot) {
+    const {box,first,pixels,finish}=await experiment(page,"evolution");
+    await box.getByRole("button",{name:"Red giant"}).tap();
+    await box.locator("output").filter({hasText:"2730×"}).waitFor();
+    await shot("giant");
+    assert.ok(first!==await pixels());
+    await box.getByRole("slider").press("ArrowRight");
+    await box.locator("output").filter({hasText:"Core helium burning"}).waitFor();
+    await box.getByRole("button",{name:"Play"}).tap();
+    await box.locator("output").filter({hasText:"Asymptotic giant"}).waitFor();
+    await box.getByRole("button",{name:"Pause"}).tap();
+    await finish();
+  },
   async scattering(page,shot) {
     const {box,first,pixels,finish}=await experiment(page,"scattering");
     await shot("sky");

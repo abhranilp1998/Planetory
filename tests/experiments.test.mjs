@@ -18,3 +18,14 @@ test("Rayleigh column conserves a vacuum beam and removes more blue at low sun",
   assert.ok(r>g && g>b && r<transmission(90,1)[0]);
   assert.ok(Math.abs(Math.log(r)/Math.log(b)-(450/650)**4)<1e-8);
 });
+
+import {track} from "../dist/evolution.js";
+test("solar stages retain distinct giant and helium epochs and satisfy radiative scaling",()=>{
+  assert.equal(track.length,8);
+  assert.equal(track[4][1],track[5][1]);
+  assert.ok(track[4][4]>20*track[5][4]);
+  for(const [i,[,age,l,t,r,m]] of track.entries()) {
+    assert.ok(Math.abs(r*r*(t/5774)**4/l-1)<0.025);
+    assert.ok(!i || age>=track[i-1][1] && m<=track[i-1][5]);
+  }
+});
