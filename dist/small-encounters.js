@@ -7,7 +7,7 @@ import { meteorModel } from "./meteor-model.js";
 import { modelInspector } from "./encounter-view.js";
 import { observations, studyControls } from "./belt-observations.js";
 import { spectra } from "./belt-spectra.js";
-import { Rocks, rockNote, rockSources, previewSpin } from "./rocks.js";
+import { Rocks, rockNote, rockSources, periodReview, previewSpin } from "./rocks.js";
 import { homePose, turn } from "./orientation.js";
 
 const DAY = 86400000,
@@ -454,7 +454,7 @@ export function beltModel(body) {
     subject: body.name + " 3D model",
     origin: () => homePose(body.name.toLowerCase()),
     turn,
-    autoplay: false,
+    autoplay: true,
     prepare: () => rocks.prepare(body),
     retry: () => rocks.retry(body),
     credit(node) {
@@ -497,6 +497,23 @@ export function beltModel(body) {
     },
   });
 }
+function spinDetails(body) {
+  const {hours,ratio,discrepancy,nearDouble,modelId,unlinked} = periodReview(body);
+  const {seconds,rate} = previewSpin(body);
+  const trace = el("details","object-scale spin-trace");
+  trace.append(el("summary",null,discrepancy ? "Compare rotation periods" : "Trace this rotation"));
+  trace.append(el("p",null,"JPL lists " + body.rotation + " h for (" + body.number + ") " + body.name +
+    ". The displayed turn uses " + hours + " h" + (modelId ? " from DAMIT model " + modelId : "") +
+    ". " + hours + " × 3,600 ÷ " + seconds + " s gives " + rate.toFixed(1) + "× playback speed."));
+  if (discrepancy) trace.append(el("p",null,
+    "Model ÷ JPL = " + ratio.toFixed(4) + ". " +
+    (nearDouble ? "One period is close to twice the other. A repeated light-curve pattern can produce this ambiguity. " : "") +
+    "The available values do not establish a unique period. The comparison chart uses JPL."));
+  if (unlinked) trace.append(el("p",null,"The archive lists no paper for this model. The database citation describes the archive. A study of the same asteroid may use another solution."));
+  if (modelId) trace.append(link("Model " + modelId,"https://damit.cuni.cz/projects/damit/asteroid_models/view/" + modelId));
+  trace.append(link("JPL rotation record","https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" + body.number));
+  return trace;
+}
 function asteroidDetails(body, ms, locate) {
   const { a, e, i, period, diameter, rotation, number } = body;
   const photo = photos.get(number);
@@ -536,6 +553,7 @@ function asteroidDetails(body, ms, locate) {
     tags,
     scale,
     beltModel(body),
+    spinDetails(body),
     observations(body, spectra[body.number]),
     el("p", null, highlight),
     chart(body, ms),

@@ -229,3 +229,17 @@ test("Thumbnail collection reuses its six bitmaps, updates each after drag and l
   assert.equal(writes, 13);
   assert.equal(bitmaps, 7);
 });
+
+test("the inspector traces 11 disputed periods and 63 unlinked model records separately", async () => {
+  const {periodReview} = await import("../dist/rocks.js");
+  const rows = belt.map(body=>({number:body.number,...periodReview(body)}));
+  const ids = key=>rows.filter(r=>r[key]).map(r=>r.number);
+  assert.deepEqual(ids("discrepancy"),[181,241,346,358,366,397,410,429,449,496,513]);
+  assert.deepEqual(ids("nearDouble"),[358,397,449]);
+  assert.equal(ids("unlinked").length,63);
+  for (const {number,modelId,unlinked} of rows) {
+    if (!unlinked) continue;
+    assert.equal(damitCatalog[number][0],modelId);
+    assert.deepEqual(damitCatalog[number][2],[]);
+  }
+});

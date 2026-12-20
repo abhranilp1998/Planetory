@@ -52,6 +52,13 @@ async function inspect(page, study) {
       height: Math.round(rect.height),
     };
   });
+  const trace=page.locator("dialog[open] .spin-trace");
+  await trace.locator("summary").click();
+  const explanation=await trace.innerText();
+  assert.ok(explanation.includes(rotation+" h") && explanation.includes(model+" h"),name);
+  assert.equal(explanation.includes("Model ÷ JPL"), mismatch);
+  assert.equal(explanation.includes("lists no paper"),missing);
+  await trace.locator("summary").click();
   assert.deepEqual(result.overflow, [], name + " overflow " + JSON.stringify(result.overflow));
   assert.equal(result.jpl, "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" + number, name);
   for (const url of links) assert.ok(result.citations.includes(url), name + " missing " + url);

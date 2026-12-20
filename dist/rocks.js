@@ -110,6 +110,18 @@ function solution(key, obj) {
     damitCatalog[records.get(key)?.[0] || obj?.number]
   );
 }
+// Rotation is a magnitude here. The renderer retains signed model periods.
+export function periodReview(body) {
+  const key = keyOf(body);
+  const hours = Math.abs(rotationHours(key,body));
+  const ratio = hours / body.rotation;
+  const fit = solution(key,body);
+  const id = fit?.[0];
+  return {hours, ratio, discrepancy: Number.isFinite(ratio) && Math.abs(ratio - 1) > .01,
+    modelId:id, unlinked:!!id && !fit[2].length,
+    nearDouble:Math.abs(Math.max(ratio,1/ratio) - 2) < .04};
+}
+
 export function rockNote(obj) {
   const key = keyOf(obj);
   if (request(key, obj)?.state === "unavailable")
@@ -118,9 +130,9 @@ export function rockNote(obj) {
     return "Shape and relative reflectance from Ernst et al. (JHU APL), resampled for display. Color and fine texture are illustrative.";
   if (Object.hasOwn(models, key))
     return "Simplified spacecraft shape model from NASA PDS. Color and fine surface detail are illustrative.";
-  const hours = Math.abs(rotationHours(key, obj));
+  const {hours, discrepancy} = periodReview(obj);
   // Compare magnitudes. A negative Gaia period encodes retrograde rotation.
-  const comparison = obj.rotation > 0 && Math.abs(hours / obj.rotation - 1) > .01
+  const comparison = discrepancy
     ? " Model period " + hours + " h differs from JPL’s " + obj.rotation + " h. Playback uses the model period. The discrepancy is unresolved." : "";
   if (obj.diameterOnly && beltFits[obj.number]?.study)
     return "Diameter reference · The sphere shows the JPL effective diameter. Its round outline is a scale convention." + comparison;

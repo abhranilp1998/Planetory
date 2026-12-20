@@ -70,8 +70,11 @@ export function modelInspector({
   let available = !!ctx && !prepare;
   let state = ctx ? (prepare ? "loading" : "ready") : "unavailable";
   const pose = { ...origin(), zoom: 1 };
-  let running =
-    autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let paused = false;
+  try { paused = controls && sessionStorage.getItem("atlas.camera.motion") === "paused"; } catch {}
+  let running = autoplay && !paused && !reduced.matches;
+  let reducedLast = reduced.matches;
   let image,
     width,
     height,
@@ -131,6 +134,8 @@ export function modelInspector({
       canvas.height = height;
       image = ctx.createImageData(width, height);
     }
+    if (running && !reducedLast && reduced.matches) toggle();
+    reducedLast = reduced.matches;
     if (running && previous !== null) clock += min(60, now - previous) / 1000;
     previous = now;
     const painted = paint(ctx, image, clock, pose, previewTimer !== null || running);
@@ -175,6 +180,7 @@ export function modelInspector({
     request();
   }
   function rotate(horizontal, vertical) {
+    if (running && controls) toggle();
     if (turn) Object.assign(pose, turn(pose, horizontal, vertical));
     else {
       pose.yaw += horizontal;

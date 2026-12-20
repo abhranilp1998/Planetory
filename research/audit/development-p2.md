@@ -32,3 +32,11 @@ Record reproduction, disposition and remaining checks here. A passing browser em
 - The touch unit fixture omitted the new rectangle query. Added a protected row and an assertion for placement away from it. Ten Chrome touch journeys passed at 360, 390, 844 landscape, 820 and 1024 px. Desktop Neptune and Uranus zoom, reset and handoff passed in Chrome, WebKit and Firefox.
 - A live change to reduced motion initially left Deep Sky turning in Chrome. The shared camera controller now also reconciles motion preferences at draw time. The rotation test tracks actual yaw across zoom, navigation and pause.
 - The first Android Andromeda loops with auto-rotation recorded 169–171 animation callbacks per eight seconds and 23–25 gaps over 50 ms. A continuous camera never reaches the static raster pass. Limit the moving pixel budget after repeated slow projections and explicitly pause for the full-detail regression.
+
+## Rotation and study review
+
+A fresh read-only [archive comparison](../../scripts/asteroid-provenance.py) verified all 480 stored JPL periods, 454 DAMIT reference sets and 68 individual model pages. The [eleven differences](rock-followup.md) persist. The 63 DAMIT records with no linked study were verified individually, including the two overlapping rotation cases, Eucharis and Germania. A matching asteroid name alone cannot identify the specific fit.
+
+Apollonia, Vienna and Hamburga have period ratios near 1:2 or 2:1. We use a two-percent tolerance around a factor of two for the explanatory note. This does not establish which solution is correct. The Gaia query returned spin estimates for Vienna (30.910463 h), Lotis (8.952947 h) and Gryphia (1045.1856 h). The other eight entries had no value in the queried field. Gaia and DAMIT playback choices, model IDs, archive flags and the JPL comparison remain separate. The inspector now shows the ratio and how each model period is compressed for playback.
+
+Run `python3 -B scripts/asteroid-provenance.py /path/to/new-empty-cache` to repeat the [JPL](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html), [DAMIT](https://damit.cuni.cz/projects/damit/pages/documentation) and [Gaia](https://gea.esac.esa.int/archive/) checks. The read-only mode fails on changed associations. Review any changes before accepting a new catalog.
