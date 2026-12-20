@@ -671,13 +671,18 @@ function paintRoute(n) {
 function route() {
   if (dialog.open) dialog.close();
   inspect(false);
-  endTour();
+  endTour(false);
   const [id, query] = location.hash.slice(1).split("?");
   const n = objects.get(id) || objects.get("universe");
   if (id !== n.id) history.replaceState(null, "", "#" + n.id);
   paintRoute(n);
   const params = new URLSearchParams(query);
   if (n.id === "sun") {
+    if (params.get("journey") === "light") {
+      history.replaceState(null,"","#sun");
+      beginSunlight();
+      return;
+    }
     const layer = params.get("layer");
     if (params.has("wind")) showPanel("telemetry");
     else if (solarLayerNames.some((_, i) => String(i) === layer)) openAirGuide?.(Number(layer));
@@ -811,13 +816,28 @@ function inspect(enabled) {
     $("#restore").focus({ preventScroll: true });
   } else $("#inspect").focus({ preventScroll: true });
 }
-function beginTour() {
+const sunlight = [
+  ["sun","The Sun emits light in every direction. Its rotating disk here is an illustration."],
+  ["mercury","Mercury orbits close to the Sun. More sunlight reaches each square metre here than at Earth."],
+  ["earth","Light spreads over a larger area as it travels. Twice as far from the Sun, the same area receives a quarter as much."],
+  ["moon","Moonlight is reflected sunlight. The changing angle between the Sun, Earth and Moon gives us lunar phases."],
+  ["saturn","At Saturn, sunlight is much weaker. The rings scatter it back to us. Their brightness changes with viewing angle."],
+];
+function beginSunlight(trigger) {
+  if (tour || scene.inspecting || document.querySelector("dialog[open]")) return;
+  const pose = Object.fromEntries(["yaw","lat","roll","zoom","goalZoom","panX","panY","goalX","goalY"]
+    .map(key=>[key,scene[key]]));
+  beginTour({id:current.id, hash:location.hash, trigger, pose, rotating:scene.autoOrbit,
+    scale:$("#sky-scale").open, views:new Map(scene.returnViews), origins:new Map(origins)});
+}
+window.addEventListener("atlas:sunlight",event=>beginSunlight(event.detail));
+function beginTour(restore) {
   info.close(true);
-  const route = ["stars", "worlds", "solar-neighborhood"].includes(current.id)
+  const route = restore ? sunlight.map(([id])=>id) : ["stars", "worlds", "solar-neighborhood"].includes(current.id)
     ? [...scene.points.keys()]
     : routes[current.id];
   if (!route?.length) return;
-  tour = { route, i: 0, paused: false };
+  tour = { route, restore, i: 0, paused: scene.reduced.matches };
   app.classList.add("touring");
   scene.touring = true;
   tourStep(0);
@@ -832,9 +852,13 @@ function tourStep(delta) {
   }
   tour.i = Math.max(tour.i, 0);
   const id = tour.route[tour.i];
-  if (delta === 0) history.pushState({ tour: true }, "", "#" + id);
+  if (delta === 0 && !tour.restore) history.pushState({ tour: true }, "", "#" + id);
   else history.replaceState({ tour: true }, "", "#" + id);
   paintRoute(objects.get(id));
+  if (tour.restore) {
+    $("#sky-desc").textContent = sunlight[tour.i][1];
+    $("#sky-status").textContent = current.name + ". " + sunlight[tour.i][1];
+  }
   $("#tour-controls").hidden = false;
   $("#tour-progress").textContent = tour.i + 1 + " / " + tour.route.length;
   $("#tour-prev").disabled = tour.i === 0;
@@ -853,7 +877,7 @@ function updateTourButton() {
 }
 function updateTour(t) {
   if (!tour) return;
-  if (!tour.paused && !document.hidden)
+  if (!tour.paused && !document.hidden && !document.querySelector("dialog[open]"))
     tour.elapsed += Math.max(0, Math.min(120, t - tour.last));
   tour.last = t;
   const progress = tour.elapsed / tour.duration;
@@ -861,17 +885,30 @@ function updateTour(t) {
   if (progress >= 1) tourStep(1);
   if (tour) tourFrame = requestAnimationFrame(updateTour);
 }
-function endTour() {
+function endTour(returnToOrigin=true) {
   if (!tour) return;
+  const start = tour.restore;
   cancelAnimationFrame(tourFrame);
   tour = null;
   scene.touring = false;
   app.classList.remove("touring");
   $("#tour-controls").hidden = true;
   $("#sky-desc").hidden = !!chartFor(current.id);
+  if (start && returnToOrigin) {
+    history.replaceState(null,"",start.hash);
+    paintRoute(objects.get(start.id));
+    Object.assign(scene,start.pose);
+    scene.returnViews = start.views;
+    origins.clear();
+    for (const [id,origin] of start.origins) origins.set(id,origin);
+    if (!start.rotating) scene.stopAuto();
+    $("#sky-scale").open = start.scale;
+    scene.zoomState(scene.goalZoom,scene.zoomLimit);
+    (start.trigger?.isConnected ? start.trigger : stage).focus({preventScroll:true});
+  }
 }
-$("#tour-start").onclick = beginTour;
-$("#tour-stop").onclick = endTour;
+$("#tour-start").onclick = () => beginTour();
+$("#tour-stop").onclick = () => endTour();
 $("#tour-next").onclick = () => tourStep(1);
 $("#tour-prev").onclick = () => tourStep(-1);
 $("#tour-toggle").onclick = () => {
@@ -936,7 +973,7 @@ function title(text) {
 }
 function showPanel(kind) {
   info.close(true);
-  if (tour) endTour();
+  if (tour) endTour(false);
   returnFocus = document.activeElement;
   panel = kind;
   renderPanel();

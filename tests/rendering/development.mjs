@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import {launch,configure} from "./browsers.mjs";
+import {serve} from "./server.mjs";
+import {mkdir} from "node:fs/promises";
+const {url,close}=await serve();
+const out=process.env.RESULTS || "test-results";
+await mkdir(out,{recursive:true});
+const engines=process.argv.slice(2);
+const tasks = {
+  async sunlight(page,shot) {
+    await page.goto(url+"/cosmos.html#mars");
+    const trigger=page.locator('.sky-mast [data-atlas-open="contents"]');
+    await page.locator("#closer").tap();
+    await page.waitForTimeout(500);
+    const size=await page.locator("#focus-object").boundingBox();
+    await trigger.tap();
+    await page.getByText("Follow sunlight",{exact:false}).first().tap();
+    await page.locator("#tour-controls").waitFor();
+    await page.locator("#tour-toggle").tap();
+    await page.locator("#tour-toggle").tap();
+    await page.locator("#tour-next").tap();
+    await page.locator("#tour-prev").tap();
+    assert.match(page.url(),/#sun$/);
+    for(const id of ["mercury","earth","moon","saturn"]) {
+      await page.locator("#tour-next").tap();
+      await page.waitForURL("**#"+id);
+      if(id==="moon") await shot(id);
+    }
+    await page.locator("#tour-stop").tap();
+    await page.waitForURL("**#mars");
+    await page.locator("#tour-controls").waitFor({state:"hidden"});
+    await page.waitForTimeout(450);
+    const restored=await page.locator("#focus-object").boundingBox();
+    assert.ok(Math.abs(size.width-restored.width)<2,"restore original zoom");
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    await page.goto(url+"/cosmos.html#sun?journey=light");
+    await page.locator("#tour-controls").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#tour-controls").waitFor({state:"hidden"});
+    assert.match(page.url(),/#sun$/);
+  },
+};
+try {
+  for(const engine of engines.length?engines:["chrome","webkit","firefox"]) {
+    const browser=await launch(engine);
+    try {
+      for(const [name,task] of Object.entries(tasks)) {
+        if(process.env.CASE && !new RegExp(process.env.CASE).test(name)) continue;
+        const page=await browser.newPage({viewport:{width:360,height:740},hasTouch:true,reducedMotion:"reduce"});
+        const errors=await configure(page,engine,false,url);
+        page.setDefaultTimeout(12000);
+        const shot=tag=>page.screenshot({path:out+"/"+engine+"-"+name+"-"+tag+".png"});
+        try {
+          await task(page,shot);
+          assert.deepEqual(errors,[]);
+          console.log(engine,name,"passed");
+        } catch(e) {console.log(errors,page.url());await shot("failure");throw e;}
+        finally {await page.close();}
+      }
+    } finally {await browser.close();}
+  }
+} finally {close();}

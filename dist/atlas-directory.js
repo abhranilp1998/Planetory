@@ -113,6 +113,16 @@ function showLookup(mode, trigger) {
     search.prepend(glyph("search"));
     shortcuts.append(search);
     body.append(shortcuts);
+    const sunlight = link("Follow sunlight · 5 stops","./cosmos.html#sun?journey=light","atlas-button");
+    if (document.querySelector("#sky-stage") && !document.querySelector("dialog[open]:not(.atlas-dialog)")) {
+      sunlight.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        dialog.close();
+        window.dispatchEvent(new CustomEvent("atlas:sunlight",{detail:trigger}));
+      };
+    }
+    body.append(sunlight);
     chapters.forEach(({ title, icon, entries }, index) => {
       const fold = element("details", "atlas-fold");
       const label = element("summary", "", title);
