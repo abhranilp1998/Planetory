@@ -31,6 +31,41 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async descent(page,shot) {
+    await page.goto(url+"/cosmos.html#moon");
+    await page.locator("#notes-open").tap();
+    const trigger=page.getByRole("button",{name:"Explore Tycho crater"});
+    await trigger.tap();
+    const box=page.locator(".atlas-experiment");
+    await box.locator("output").filter({hasText:"near side"}).waitFor();
+    await shot("globe");
+    const canvas=box.locator("canvas");
+    if(page.context().browser().browserType().name()==="chromium") {
+      const cdp=await page.context().newCDPSession(page);
+      const r=await canvas.boundingBox();
+      const touch=(type,span)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:span?[-1,1].map((d,id)=>({id,x:r.x+r.width/2+d*span,y:r.y+80})):[]});
+      await touch("touchStart",12);
+      await touch("touchMove",106);
+      await touch("touchEnd");
+      await box.locator("output").filter({hasText:"115 km"}).waitFor();
+      await cdp.detach();
+      await box.getByRole("button",{name:"Globe"}).tap();
+    }
+    await box.getByRole("button",{name:"Crater"}).tap();
+    await box.locator("output").filter({hasText:"115 km"}).waitFor();
+    await box.getByRole("button",{name:"Globe"}).tap();
+    await box.locator("output").filter({hasText:"near side"}).waitFor();
+    await box.getByRole("button",{name:"Close"}).tap();
+    await box.waitFor({state:"detached"});
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await trigger.tap();
+    await box.getByRole("button",{name:"Crater"}).tap();
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Approach"]').valueAsNumber>10);
+    assert.ok(Number(await box.getByLabel("Approach",{exact:true}).inputValue())<95);
+    await box.getByText("Relief",{exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+  },
   async tycho(page,shot) {
     const {box,canvas,first,pixels,finish}=await experiment(page,"tycho");
     await shot("relief");

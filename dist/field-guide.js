@@ -55,7 +55,7 @@ async function openExperiment(id, trigger) {
   try {
     const module = await load();
     if (!dialog.open) return;
-    const study = await module.create();
+    const study = await module.create(trigger.dataset.start);
     if (!dialog.open) return;
     mount(body, study, lifetime.signal);
   } catch (error) {
@@ -79,10 +79,11 @@ function mount(body, study, signal) {
   const ranges = study.controls;
   const values = ranges.map(range => range.value);
   const inputs = [], labels = [];
-  let frame, last, playing = false;
+  let frame, last, transition, playing = false;
   const play = action("Play",()=>setPlaying(!playing));
   if (study.advance) actions.append(play);
   function setPlaying(on) {
+    transition = null;
     playing = on;
     play.textContent = on ? "Pause" : "Play";
     readout.setAttribute("aria-live", on ? "off" : "polite");
@@ -98,6 +99,14 @@ function mount(body, study, signal) {
     if (playing && last !== undefined) {
       const more = study.advance(values, Math.min(0.06, (time-last)/1000));
       if (!more) setPlaying(false);
+    }
+    if (transition) {
+      const {from,targets,start} = transition;
+      const t = Math.min(1,Math.max(0,(time-start)/1100));
+      for (const [i,end] of Object.entries(targets))
+        values[i] = from[i]+(end-from[i])*t*t*(3-2*t);
+      if (t===1) transition = null;
+      else request();
     }
     last = time;
     ranges.forEach(({format}, i) => {
@@ -133,7 +142,12 @@ function mount(body, study, signal) {
     labels.push(label);
   });
   for (const [label,valuesByIndex] of study.presets || [])
-    actions.append(action(label,()=>Object.entries(valuesByIndex).forEach(([i,v])=>set(i,v))));
+    actions.append(action(label,()=>{
+      if (study.smooth && !motion.matches) {
+        setPlaying(false);
+        transition = {from:values.slice(),targets:valuesByIndex,start:performance.now()};
+      } else Object.entries(valuesByIndex).forEach(([i,v])=>set(i,v));
+    }));
   actions.append(action("Reset",()=>ranges.forEach(({value},i)=>set(i,value))));
   const ref = make("a",study.source[0]);
   Object.assign(ref,{href:study.source[1],target:"_blank",rel:"noopener noreferrer"});

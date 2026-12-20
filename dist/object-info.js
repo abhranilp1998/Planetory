@@ -1,3 +1,4 @@
+import { experimentButton } from "./field-guide.js";
 import { exoplanetView } from "./materials.js";
 import { bindPreview } from "./model-preview.js";
 import { figure } from "./orientation.js";
@@ -385,6 +386,11 @@ export class ObjectInfo {
   }
   overview(n) {
     this.content.append(node("p", "oi-description", n.description));
+    if (n.id === "moon") {
+      const descent = experimentButton("tycho","Explore Tycho crater");
+      descent.dataset.start = "moon";
+      this.content.append(descent);
+    }
     const model = representation(n);
     if (model) {
       const disclosure = node("details", "oi-evidence");

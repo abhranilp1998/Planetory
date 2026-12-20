@@ -55,19 +55,75 @@ function relief() {
     target.drawImage(layer,0,0,720,440);
   };
 }
-export function create() {
+// Orthographic projection centered on Tycho. The packaged lunar albedo
+// texture has the prime meridian in the middle, with north at the top.
+async function globe() {
+  const map = new Image();
+  map.src = new URL("./assets/textures/moon.webp",import.meta.url);
+  await map.decode();
+  const layer = document.createElement("canvas");
+  layer.width = map.width;
+  layer.height = map.height;
+  const ctx = layer.getContext("2d");
+  ctx.drawImage(map,0,0);
+  const texture = ctx.getImageData(0,0,map.width,map.height).data;
+  layer.width = layer.height = 960;
+  const disk = ctx.createImageData(960,960);
+  const c = Math.cos(-43.3*rad), s = Math.sin(-43.3*rad);
+  for(let i=0;i<960*960;i++) {
+    const x = (i%960-479.5)/480, y = (479.5-(i/960|0))/480;
+    const z2 = 1-x*x-y*y;
+    if (z2<0) continue;
+    const z = Math.sqrt(z2);
+    const lon = -11.22*rad+Math.atan2(x,z*c-y*s);
+    const lat = Math.asin(z*s+y*c);
+    const u = Math.floor((lon/(2*Math.PI)+1.5)%1*map.width);
+    const v = Math.floor((0.5-lat/Math.PI)*map.height);
+    const light = 0.25+Math.max(0,z*0.9-x*0.36+y*0.37);
+    for(let j=0;j<3;j++) disk.data[i*4+j]=texture[(v*map.width+u)*4+j]*light;
+    disk.data[4*i+3]=255;
+  }
+  ctx.putImageData(disk,0,0);
+  return layer;
+}
+
+export async function create(start) {
   const draw = relief();
+  const moon = await globe().catch(()=>null);
   return {
-    description:"Drag to rotate the 115 km tile. NASA’s LOLA grid is sampled about every 900 m near 43.30° S, 11.22° W. Heights use a 1,737.4 km lunar radius. Lighting, color and vertical exaggeration are illustrative.",
+    description:(moon ? "Pinch to travel between the Moon and Tycho, or use Approach. " : "Globe texture unavailable. ") +
+      "Drag to rotate. NASA’s LOLA grid is sampled about every 900 m near 43.30° S, 11.22° W. Lighting and vertical exaggeration are illustrative.",
     source:["NASA LRO · LOLA elevation grid","https://imbrium.mit.edu/DATA/LOLA_GDR/CYLINDRICAL/IMG/LDEM_64.LBL"],
     controls:[
-      {name:"Rotation",min:-180,max:180,value:-25,format:v=>v+"°"},
-      {name:"Vertical scale",min:1,max:6,value:3,format:v=>v+"×"}
+      {name:"Rotation",min:-180,max:180,value:start==="moon"?0:-25,format:v=>Math.round(v)+"°"},
+      {name:"Vertical scale",min:1,max:6,value:3,format:v=>Math.round(v)+"×"},
+      ...(moon ? [{name:"Approach",min:0,max:100,value:start==="moon"?0:100,
+        format:v=>v===0?"Globe":v===100?"Relief":Math.round(v)+"%"}] : [])
     ],
-    presets:[["True scale",{1:1}]],
-    draw(ctx,angle,factor) {
-      draw(ctx,angle,factor);
-      return "Tycho crater · "+low+" to +"+high+" m relative to the lunar reference sphere.";
+    pinch:moon?2:null, smooth:true,
+    presets:[...(moon?[["Globe",{2:0}],["Crater",{2:100}]]:[]),["True scale",{1:1}]],
+    draw(ctx,angle,factor,progress=100) {
+      const t = Math.max(0,(progress-76)/24);
+      if (progress<100) {
+        const r = 198*Math.pow(34,Math.min(1,progress/80));
+        ctx.save();
+        ctx.translate(360,220);
+        ctx.rotate(angle*rad);
+        ctx.globalAlpha = 1-t;
+        ctx.drawImage(moon,-r,-r,r*2,r*2);
+        ctx.strokeStyle = "#ffda9d";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0,0,Math.max(13,r*42.65/1737.4),0,Math.PI*2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (t>0) {
+        ctx.globalAlpha = t;
+        draw(ctx,angle,factor,1-0.47*t);
+      }
+      return progress<76 ? "Tycho · 43.30° S, 11.22° W. The ring marks the crater on the lunar near side." :
+        "Tycho · 115 km across this view. "+low+" to +"+high+" m relative to a 1,737.4 km sphere.";
     }
   };
 }
