@@ -80,10 +80,19 @@ Fail the first request for each file separately. The [recovery tests](../../test
 
 A new entry URL can still resolve to a failed child module in WebKit. After an unsuccessful retry, **Reload page** starts a new document at the same public address. Reopen search and retype the query. For manual or device locations, reloading restores the Kolkata sample. A separate test uses synthetic coordinates and two consecutive failures to verify that the URL never contains the private target.
 
+## Two additional failures from the full suite
+
+Both reproduced separately on the original `796512c` checkout. The six P1 fixes are in `11d51c8`. The follow-up changes are separate.
+
+- [Feedback and location](../../tests/rendering/location.mjs) found that **Edit this entry** linked Kepler-90 to `astronomy.js`. The orbit calculation creates a copy of the source record. Matching the system ID now locates the measured catalog for Kepler-32 and Kepler-90. Only the source-file column changed in the [register](register.csv), covering 17 system, star and planet entries. The original browser test passed in Chrome, WebKit and Firefox. It inspects the link without opening the editor.
+- [Explorer wheel navigation](../../tests/rendering/scroll-explorer.mjs) stalled on the return from the solar map to Earth. A delayed Sun preview opened over Earth's label. The wheel event reached the preview button. Changing levels now clears the old preview timer. The test checks that the card stays closed before zooming back into Earth. The full journey passed with both rendering modes in each browser.
+
 ## Verification scope
 
 The focused command passed 58 P1 cases plus three Quick jump journeys with Node 26.0.0 and Playwright 1.66.0. Chrome 159 ran 22 P1 cases, including real touch events through the browser protocol. WebKit 27.2 and Firefox 162 each ran 18 P1 cases. The generated screenshots include the street search, paused Mars after Skip, the return to Earth, the interrupted and recovered models, the touch flight and WebKit's reload prompts.
 
 All 271 Node tests passed. The Explorer sweep covered 326 routes and the Deep Sky sweep covered 292 destinations at each of five viewport sizes in three engines with two rendering modes. The sweeps reported zero layout problems in 18,540 observations. An additional rendering pass checked 13 relevant subjects in all six engine and rendering combinations.
+
+All 37 tasks listed in the [standard runner](../../tests/rendering/isolated.mjs) passed across staged local runs. The initial broad run continued after the two failures described above. Both affected scripts passed on rerun, then the complete focused command passed again. The separate `fine-motion.mjs`, `preview-motion.mjs`, `volume-motion.mjs` and `world-detail.mjs` checks also passed in all three engines. The last check compared 74 exoplanet maps per browser.
 
 These checks use headless desktop browsers and simulated mobile viewports. They do not measure a physical phone, OS keyboard, real touch hardware, live satellite availability or the frequency of network failures. No production failure was injected. This work is separate from the published Pages build.

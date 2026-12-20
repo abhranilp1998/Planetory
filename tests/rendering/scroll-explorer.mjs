@@ -127,6 +127,8 @@ async function run(engine, cpu) {
     await page.mouse.wheel(0,120);
     await page.waitForURL("**/#/system/sol");
     await wait(1450);
+    assert.equal(await page.locator("#preview.shown").count(), 0,
+      "The previous view's wheel preview should not reopen over the map");
     const tag = page.locator('.body-tag[data-planet="earth"]:visible');
     const target = await tag.count() ? tag.first() : earth;
     const rect = await target.boundingBox();

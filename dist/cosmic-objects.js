@@ -223,7 +223,10 @@ export function sourceFileFor(record) {
   if (record.remnant) return "supernovae.js";
   if (record.category === "black-holes") return "discoveries.js";
   const host = record.system || at(record.parent)?.system;
-  if (moreSystems.includes(host)) return "measured-systems.js";
+  // Reconciling orbital distances creates a new system object. The
+  // originating catalog is identified by its stable ID.
+  if (host && moreSystems.some(system => system.id === host.id))
+    return "measured-systems.js";
   if (Object.hasOwn(COSMIC_CATALOG, record.id)) return "cosmic-catalog.js";
   if (
     (record.body && !record.satellite) ||

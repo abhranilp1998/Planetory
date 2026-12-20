@@ -204,6 +204,9 @@ function route() {
   return { kind: "local", system: localSystem, body: PLANETS[2] };
 }
 function onZoom(amount, id) {
+  // replaceState does not fire hashchange. Cancel the previous view's
+  // delayed wheel preview before a new object moves under the pointer.
+  scene.clearPreview?.();
   if (amount === 2) return visitSky(id || "solar-neighborhood");
   if (id) {
     const next = localView(id);
