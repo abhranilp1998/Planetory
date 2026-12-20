@@ -31,10 +31,11 @@ try {
   cpSync(join(source, "node_modules"), join(cwd, "node_modules"), {
     recursive: true,
   });
-  const standard = checks ? ["p1", "quick-jump", "cache-upgrade", "auto-rotate", "orbit-focus",
+  const standard = checks ? ["p1", "accessibility", "quick-jump", "cache-upgrade", "auto-rotate", "orbit-focus",
     ...(engines.includes("chrome") ? ["orbit-touch"] : [])] : focused ? ["p1", "quick-jump"] : [
     "p1",
     "auto-rotate",
+    "accessibility",
     "cache-upgrade",
     "run",
     "compare",

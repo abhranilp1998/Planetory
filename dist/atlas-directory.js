@@ -45,6 +45,10 @@ function rows(entries, group = "atlas-links") {
   return list;
 }
 
+document.querySelector(".atlas-skip")?.addEventListener("click",event => {
+  document.getElementById(event.currentTarget.dataset.skip)?.focus({preventScroll:true});
+});
+
 let overlay;
 let searchModule;
 function requestSearch(retry = false) {
@@ -95,7 +99,12 @@ function showLookup(mode, trigger) {
   };
   dialog.addEventListener("close", () => {
     dialog.remove();
-    if (overlay === dialog) overlay = null;
+    if (overlay === dialog) {
+      overlay = null;
+      if (trigger?.isConnected && !document.querySelector("dialog[open]") &&
+          document.activeElement === document.body)
+        trigger.focus({preventScroll:true});
+    }
   }, { once: true });
   if (mode === "contents") {
     const shortcuts = element("nav", "atlas-shortcuts");
@@ -130,6 +139,23 @@ function buildSearch(body) {
   const status = element("p", "atlas-result-state");
   status.setAttribute("aria-live", "polite");
   const area = element("div");
+  area.id = "atlas-search-results";
+  area.setAttribute("role","region");
+  area.setAttribute("aria-label","Matching destinations");
+  input.setAttribute("aria-controls",area.id);
+  status.id = "atlas-count";
+  status.setAttribute("aria-atomic","true");
+  input.setAttribute("aria-describedby",status.id);
+  area.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.isComposing) return;
+    const links = [...area.querySelectorAll("a")];
+    const i = links.indexOf(event.target);
+    if (i < 0 || !["ArrowDown","ArrowUp","Home","End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? 0 : event.key === "End" ? links.length-1 :
+      event.key === "ArrowUp" ? i-1 : Math.min(i+1,links.length-1);
+    (links[next] || input).focus();
+  });
   const next = button("Show more", () => {
     const firstNew = limit;
     render(limit + 36);
@@ -186,7 +212,7 @@ function buildSearch(body) {
       event.preventDefault();
       if (!area.hidden) area.querySelector("a")?.click();
     }
-    if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" && !event.isComposing) {
       event.preventDefault();
       if (!area.hidden) area.querySelector("a")?.focus();
     }

@@ -357,3 +357,25 @@
   #signal .signal-stamp {display:none}
 }
 .solar-levels button {transition:none}
+
+.atlas-skip {
+  position: fixed; z-index: 500; left: 12px; top: 12px;
+  transform: translateY(calc(-100% - 24px));
+  padding: 12px 16px; background: #ffcf94; color: #121722;
+  border-radius: 8px; font: 600 1rem/1.4 system-ui, sans-serif;
+}
+.atlas-skip:focus { transform: none; outline: 2px solid white; outline-offset: 2px }
+.atlas-quick .atlas-search-field :is(input,select) {
+  box-sizing: border-box; min-width: 0; max-width: 100%;
+  min-height: 44px; font-size: max(16px, 1rem);
+}
+.atlas-dialog .atlas-links a { min-height: 44px; overflow-wrap: anywhere }
+.atlas-dialog .atlas-dialog-head { flex-wrap: wrap }
+.atlas-dialog .atlas-links a:focus-visible { outline-offset: -2px }
+@media (forced-colors: active) {
+  :is(button,a,input,summary,select):focus-visible { outline: 3px solid Highlight }
+  [aria-pressed=true] { border: 2px solid Highlight }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-look, .atlas-dialog, .atlas-dialog * { transition: none; animation: none }
+}
