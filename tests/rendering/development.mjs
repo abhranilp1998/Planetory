@@ -31,6 +31,48 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async resilience(page,shot) {
+    await page.addInitScript(()=>{
+      for(const key of ["sessionStorage","localStorage"])
+        Object.defineProperty(window,key,{configurable:true,get(){throw new DOMException("Blocked","SecurityError")}});
+    });
+    await page.setViewportSize({width:320,height:568});
+    await page.goto(url+"/#/planet/earth");
+    await page.locator('[data-atlas-open="contents"]:visible').first().tap();
+    await page.locator(".atlas-places summary").tap();
+    await page.getByRole("button",{name:"Save Earth"}).tap();
+    await page.locator(".atlas-places [role=status]").filter({hasText:"page only"}).waitFor();
+    await page.locator(".atlas-experiments summary").tap();
+    await page.route("**/moon.webp",route=>route.abort());
+    await page.locator('[data-experiment="tycho"]').tap();
+    const box=page.locator(".atlas-experiment");
+    await box.locator("p").filter({hasText:"Globe texture unavailable"}).waitFor();
+    assert.equal(await box.getByRole("slider").count(),2);
+    await page.keyboard.press("Escape");
+    await page.goto(url+"/contents.html");
+    await page.locator(".atlas-experiments summary").tap();
+    await page.setViewportSize({width:844,height:390});
+    await page.evaluate(()=>document.documentElement.style.fontSize="150%");
+    for(const id of ["tycho","scattering","evolution","encounter","shadow"]) {
+      const open=page.locator('[data-experiment="'+id+'"]');
+      await open.tap();
+      await box.locator("output").filter({hasText:/./}).waitFor();
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1),id);
+      if(id==="evolution") await shot("landscape");
+      await box.getByRole("button",{name:"Close",exact:true}).tap();
+      await box.waitFor({state:"detached"});
+      assert.ok(await open.evaluate(el=>el===document.activeElement));
+    }
+    await page.goto(url+"/atmosphere.html#mesosphere");
+    await page.locator('[data-atlas-open="contents"]:visible').first().tap();
+    await page.locator(".atlas-experiments summary").tap();
+    await page.locator('[data-experiment="scattering"]').tap();
+    await box.locator("output").filter({hasText:"Direct sunlight"}).waitFor();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.locator(".atlas-drawer").waitFor({state:"hidden"});
+    assert.match(page.url(),/#mesosphere$/);
+  },
   async shadow(page,shot) {
     const {box,first,pixels,finish}=await experiment(page,"shadow");
     await box.getByRole("button",{name:"Zero spin"}).tap();
@@ -107,7 +149,7 @@ const tasks = {
     await box.locator("output").filter({hasText:"115 km"}).waitFor();
     await box.getByRole("button",{name:"Globe"}).tap();
     await box.locator("output").filter({hasText:"near side"}).waitFor();
-    await box.getByRole("button",{name:"Close"}).tap();
+    await box.getByRole("button",{name:"Close",exact:true}).tap();
     await box.waitFor({state:"detached"});
     assert.ok(await trigger.evaluate(el=>el===document.activeElement));
     await page.emulateMedia({reducedMotion:"no-preference"});

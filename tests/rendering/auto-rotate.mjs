@@ -54,11 +54,34 @@ try {
       await turning("earth",true);
       await page.goto(url+"/cosmos.html#saturn");
       await turning("saturn",true);
+      for(const id of ["sun","moon","bennu","saturn"]) {
+        await page.goto(url+"/cosmos.html#"+id);
+        await turning(id,true);
+      }
       await page.emulateMedia({reducedMotion:"reduce"});
       await turning("saturn",false);
       await page.goto(url+"/#/planet/earth");
       await observe(false);
       await turning("earth",false);
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      await turning("earth",true);
+      await page.goto(url+"/cosmos.html#sol?belt=358");
+      const preview=page.locator("dialog[open] .enc-model");
+      const pixels=()=>preview.locator("canvas").first().evaluate(el=>el.toDataURL());
+      const pause=preview.getByRole("button",{name:"Pause motion"});
+      await pause.waitFor();
+      await preview.locator('canvas[aria-busy="false"]').first().waitFor();
+      const start=await pixels();
+      await page.waitForTimeout(500);
+      assert.ok(start!==await pixels(),"belt model spins by default");
+      await pause.tap();
+      await page.waitForTimeout(250);
+      const still=await pixels();
+      await page.waitForTimeout(500);
+      assert.ok(still===await pixels(),"belt model pause");
+      await preview.getByRole("button",{name:"Play motion"}).tap();
+      await page.waitForTimeout(500);
+      assert.ok(still!==await pixels(),"belt model resumes");
       assert.deepEqual(errors,[]);
       console.log(engine,"auto-rotate, touch zoom, pause across viewers and reduced motion passed");
     } catch(error) {
