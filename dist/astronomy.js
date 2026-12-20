@@ -440,10 +440,26 @@ export const METEOR_SHOWERS = [
   ),
 ];
 
+// Activity windows and UTC peak days from IMO 2027, Table 5, p.25.
+// Keep the annual AMS finder coordinates and speeds independent of dates.
+// https://www.imo.net/files/data/calendar/cal2027.pdf#page=25
+const dates2027 = {
+  QUA: [[12,28],[1,12],4], LYR: [[4,14],[4,30],23], ETA: [[4,19],[5,28],6],
+  SDA: [[7,12],[8,23],31], PER: [[7,17],[8,24],13], ORI: [[10,2],[11,7],22],
+  LEO: [[11,6],[11,30],18], GEM: [[12,4],[12,20],14], URS: [[12,17],[12,26],23],
+};
+const calendar2027 = METEOR_SHOWERS.map(s => {
+  const [start,end,day] = dates2027[s.code];
+  return {...s,start,end,day};
+});
+export function showerCalendar(date) {
+  return new Date(date).getUTCFullYear() === 2027 ? calendar2027 : METEOR_SHOWERS;
+}
+
 export function activeShowers(date = Date.now()) {
   const utc = new Date(date);
   const monthDay = (utc.getUTCMonth() + 1) * 100 + utc.getUTCDate();
-  return METEOR_SHOWERS.filter(({ start, end }) => {
+  return showerCalendar(utc).filter(({ start, end }) => {
     const first = start[0] * 100 + start[1],
       last = end[0] * 100 + end[1];
     return first <= last

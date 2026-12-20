@@ -100,3 +100,17 @@ test("faster illustrated flows light more of the far wake with identical seed an
   const slow = lit(33.8), fast = lit(69.7);
   assert.ok(slow > 1000 && fast > 1.5 * slow, [slow, fast]);
 });
+
+test("IMO 2027 peak days, inclusive windows, rollover and annual fallback", async () => {
+  const {showerCalendar} = await import("../dist/astronomy.js");
+  const year = showerCalendar(Date.UTC(2027,0,1));
+  assert.deepEqual(year.map(s=>s.day),[4,23,6,31,13,22,18,14,23]);
+  assert.equal(showerCalendar(Date.UTC(2028,0,1)),METEOR_SHOWERS);
+  for (const s of year) {
+    const stamp = ([m,d])=>Date.UTC(2027,m-1,d);
+    const active = t=>activeShowers(t).includes(s);
+    assert.ok(active(stamp([s.month,s.day])));
+    assert.ok(active(stamp(s.start)) && active(stamp(s.end)+86399999));
+    assert.ok(!active(stamp(s.start)-1) && !active(stamp(s.end)+86400000));
+  }
+});

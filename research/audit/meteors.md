@@ -46,3 +46,9 @@ The phone viewports were emulated. Prefix the browser command with `PAGES=1` aft
 ### MET-02 and MET-03 · Calendar and short screens
 
 The [short phone captures](evidence/p1-showers.png) pair the Geminids and Leonids above their respective inspectors. [Calendar tests](../../tests/rendering/shower-journey.mjs) fixed UTC to 14 December 2026. They entered Phenomena through its tab, selected the in-season Geminids, opened a trail with I and checked the associated body. With the clock paused, they returned through the calendar, selected the off-season Perseids and exercised label visibility, magnification, recenter, return to Earth and restoration of the current clock. All three engines recovered after one intentionally aborted constellation request in the local test. The finder and shower examples are simulations whether or not a stream is in season.
+
+## Development update for 2027
+
+The [IMO 2027 calendar, table 5, page 25](https://www.imo.net/files/data/calendar/cal2027.pdf#page=25) supplies the nine UTC peak days and activity windows for the 2027 calendar view. Apply these dates only when the atlas clock is in 2027. The annual fallback explicitly labels AMS 2026 dates as typical. The radiant, model velocity and rate retain the AMS values described above. Neither the date window nor its ideal rate predicts local visibility.
+
+The UTC boundary test covers every window and the December rollover. The browser journey opens the April 23 Lyrids in 2027 and checks both in-season and off-season choices in 2026.

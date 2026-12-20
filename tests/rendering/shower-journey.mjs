@@ -82,6 +82,15 @@ try {
         await tap("#time-toggle");
         await tap("#return-now");
         assert.equal(await page.innerText("#time-badge"), "LIVE");
+        if (!live) {
+          await page.clock.setFixedTime(new Date("2027-04-23T05:00:00Z"));
+          await page.goto(url + "/#/phenomena");
+          await page.getByText("IMO 2027 calendar").waitFor();
+          await enter("lyr");
+          assert.match(await page.innerText("#hero-facts"),/Apr 23/);
+          assert.match(await page.innerText("#hero-kicker"),/in season/i);
+          await shot("2027-lyr");
+        }
         assert.deepEqual(errors, []);
         console.log(engine,"calendar, simulated season states, keyboard log, clock, zoom and return", {attempts});
       } catch (err) {

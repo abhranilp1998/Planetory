@@ -6,7 +6,7 @@ import { paintScale, scaleFor } from "./object-scale.js";
 import {
   PLANETS,
   EXOPLANET_SYSTEMS,
-  METEOR_SHOWERS,
+  showerCalendar,
   activeShowers,
 } from "./astronomy.js";
 import { polarNote } from "./polar-surface.js";
@@ -199,7 +199,7 @@ function route() {
   if (group === "phenomena")
     return { kind: group, system: localSystem, body: PLANETS[2] };
   if (group === "shower") {
-    const shower = METEOR_SHOWERS.find((s) => s.id === id);
+    const shower = showerCalendar(simulation.now()).find((s) => s.id === id);
     if (shower)
       return { kind: "shower", system: localSystem, body: PLANETS[2], shower };
   }
@@ -451,18 +451,20 @@ function renderUI(v) {
     $("#hero-sub").textContent = systemTag(system) + " · Compressed distances";
   } else if (kind === "shower") {
     const s = v.shower;
+    const imo = new Date(simulation.now()).getUTCFullYear() === 2027;
     setHero({
       name: s.name,
       kicker: "Meteor shower",
       sub: "Radiant near " + s.radiant,
       copy:
-        "Trace the simulated streaks back to their radiant. Typical activity runs " +
+        "Trace simulated streaks to their radiant. " +
+        (imo ? "IMO 2027 activity window " : "Typical activity window ") +
         moonDay(s.start) +
         " – " +
         moonDay(s.end) +
         ".",
       facts: [
-        fact("Typical peak", dateLabel(s.month, s.day)),
+        fact(imo ? "2027 peak · UTC" : "Typical peak", dateLabel(s.month, s.day)),
         fact("Entry speed", s.speedKmS + " km/s"),
       ],
       action: "Shower calendar",
@@ -654,7 +656,8 @@ function showLibrary(kind) {
       next = (s) =>
         (Date.UTC(2000, s.month - 1, s.day) - d + 366 * 86400000) %
         (366 * 86400000);
-    const list = [...METEOR_SHOWERS].sort(
+    const imo = day.getUTCFullYear() === 2027;
+    const list = [...showerCalendar(day)].sort(
       (a, b) =>
         Number(active.has(b.id)) - Number(active.has(a.id)) ||
         next(a) - next(b),
@@ -664,7 +667,10 @@ function showLibrary(kind) {
       explorerPath +
       '">' +
       icon("radar") +
-      ' Return to explorer</a></div><h1>Phenomena</h1><p class="intro">Choose a shower to explore its radiant and simulated trails. Dates follow the 2026 AMS calendar and vary by year.</p><div class="library-grid">' +
+      ' Return to explorer</a></div><h1>Phenomena</h1><p class="intro">Choose a shower to explore its radiant and simulated trails. ' +
+      (imo ? 'Dates follow the <a href="https://www.imo.net/files/data/calendar/cal2027.pdf#page=25" target="_blank" rel="noopener noreferrer">IMO 2027 calendar</a> in UTC.' :
+        'Typical dates use AMS 2026. Actual peaks vary by year.') +
+      '</p><div class="library-grid">' +
       list
         .map(
           (s) =>
@@ -673,7 +679,7 @@ function showLibrary(kind) {
             '"><span class="data-label">' +
             (active.has(s.id)
               ? '<span class="active-shower"><b></b> In season</span>'
-              : "Typical peak " + dateLabel(s.month, s.day)) +
+              : (imo ? "2027 peak " : "Typical peak ") + dateLabel(s.month, s.day)) +
             "</span><h2>" +
             s.name +
             "</h2><p>" +
@@ -874,6 +880,11 @@ function clock() {
       : "LIVE";
   badge.classList.toggle("time-shifted", shower || !simulation.live);
   if (shower) {
+    const calendar = showerCalendar(d);
+    if (!calendar.includes(view.shower)) {
+      view.shower = scene.shower = calendar.find(item => item.id === view.shower.id);
+      renderUI(view);
+    }
     const inSeason = activeShowers(d).includes(view.shower);
     const seasonLabel = inSeason
       ? "Meteor simulation · In season"
@@ -900,16 +911,22 @@ function clock() {
     );
   });
   if (view.kind === "phenomena" && calendarDay !== isoDay(d)) {
+    if (calendarDay?.slice(0,4) !== isoDay(d).slice(0,4)) {
+      const focused = document.activeElement.closest?.(".shower-card")?.hash;
+      showLibrary("phenomena");
+      if (focused) document.querySelector('.shower-card[href="' + focused + '"]')?.focus();
+      return;
+    }
     calendarDay = isoDay(d);
     const active = new Set(activeShowers(d).map((s) => s.id));
-    for (const shower of METEOR_SHOWERS) {
+    for (const shower of showerCalendar(d)) {
       const badge = $(
         "#library a[href='#/shower/" + shower.id + "'] .data-label",
       );
       if (badge)
         badge.innerHTML = active.has(shower.id)
           ? '<span class="active-shower"><b></b> In season</span>'
-          : "Typical peak " + dateLabel(shower.month, shower.day);
+          : (d.getUTCFullYear() === 2027 ? "2027 peak " : "Typical peak ") + dateLabel(shower.month, shower.day);
     }
   }
 }
