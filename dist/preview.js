@@ -70,7 +70,7 @@ export function installPreviews(openInfo, contextFacts, scene) {
     if (scene) scene.previewIds = null;
     over = pressed = active = key = null;
     held = false;
-    popup.classList.remove("shown", "pinned");
+    popup.classList.remove("shown", "pinned", "compact");
     popup.setAttribute("aria-hidden", "true");
   };
   hide();
@@ -105,6 +105,26 @@ export function installPreviews(openInfo, contextFacts, scene) {
     }
     return position;
   }
+  // Place a pinned card once, away from the current subject and finger.
+  // On narrow screens keep the name and actions in a single strip.
+  function pinPosition(x, y, w, h, left, top) {
+    const avoid = [...document.querySelectorAll(
+      ".hero-actions > *,#hero-title,#hero-copy,#sky-title,#sky-desc,.object-actions > *,.view-tools,.pin-label,.body-tag",
+    )].map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+    const anchor = {left:x-24, right:x+24, top:y-24, bottom:y+24};
+    let best = Infinity, point;
+    const clamp = v => Math.max(10, Math.min(innerHeight - h - 10, v));
+    for (const ty of [clamp(top),clamp(y + 32),clamp(y - h - 32),clamp(innerHeight - h),10]) {
+      for (const tx of [left,10,innerWidth - w - 10]) {
+        const intersects = r => tx < r.right + 4 && tx+w > r.left - 4 &&
+          ty < r.bottom + 4 && ty+h > r.top - 4;
+        const score = (intersects(anchor) ? 100 : 0) + avoid.filter(intersects).length;
+        if (score < best) { point = [tx,ty]; best = score; }
+        if (!score) return point;
+      }
+    }
+    return point;
+  }
   function place(x, y, orbit) {
     const w = popup.offsetWidth,
       h = popup.offsetHeight;
@@ -121,6 +141,7 @@ export function installPreviews(openInfo, contextFacts, scene) {
     // navigation available and avoid covering the held target.
     if (innerWidth <= 540 && innerHeight - y > h + 42)
       top = held ? Math.max(y + 32, innerHeight * .49) : y + 22;
+    if (held) [left, top] = pinPosition(x, y, w, h, left, top);
     if (orbit && !held && innerWidth > 540)
       [left, top] = placeOrbit(x, y, w, h, left, top);
     popup.style.transform =
@@ -174,6 +195,7 @@ export function installPreviews(openInfo, contextFacts, scene) {
       }
     }
     popup.classList.toggle("pinned", pin);
+    popup.classList.toggle("compact", pin && !multiple && (!action.hidden || !follow.hidden));
     popup.setAttribute("aria-hidden", "false");
     place(x, y, orbit);
     popup.classList.add("shown");

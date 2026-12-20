@@ -1587,3 +1587,24 @@
   background: #0a101bd9;
   pointer-events: none;
 }
+
+@media (max-width: 620px), (max-height: 520px) {
+  .quick-look.pinned.compact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(380px, calc(100vw - 20px));
+    padding: 4px 5px 4px 13px;
+  }
+  .quick-look.compact :is(.peek-type,.peek-data,.peek-actions svg) { display: none }
+  .quick-look.compact strong {
+    flex: 1;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.18;
+  }
+  .quick-look.compact .peek-actions { gap: 6px }
+  .quick-look.compact .peek-actions button { justify-content: center; padding: 0 4px }
+  .quick-look.compact .peek-close { position: static; flex: 0 0 44px }
+  .quick-look.compact button { min-height: 44px }
+}

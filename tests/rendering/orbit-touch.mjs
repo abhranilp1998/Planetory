@@ -10,7 +10,7 @@ const out=resolve(process.env.RESULTS || "test-results");
 await mkdir(out,{recursive:true});
 const browser=await launch("chrome");
 try{
-  for(const [width,height] of [[360,740],[820,1180],[1024,768]]){
+  for(const [width,height] of [[360,740],[390,844],[844,390],[820,1180],[1024,768]]){
     const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:2});
     const errors=await configure(page,"chrome",false,url);
     const cdp=await page.context().newCDPSession(page);
@@ -63,6 +63,14 @@ try{
         const moon=page.locator(deep?".map-pin[data-id=moon] .pin-label":".body-tag[data-planet=moon]");
         await inspect(moon,"Moon");
         await shot(kind+"-moon");
+        const collisions = await card.evaluate(el => {
+          const c = el.getBoundingClientRect();
+          return [...document.querySelectorAll(".hero-actions > *,#hero-copy,#sky-desc,.object-actions > *,[data-planet=moon].body-tag,.map-pin[data-id=moon] .pin-label")].filter(node => {
+            const r = node.getBoundingClientRect();
+            return r.width && r.height && r.left<c.right && r.right>c.left && r.top<c.bottom && r.bottom>c.top;
+          }).map(node=>node.id || node.textContent);
+        });
+        assert.deepEqual(collisions,[],width+" "+kind+" clear pinned preview");
         await card.locator(".peek-close").tap();
         await card.waitFor({state:"hidden"});
         await inspect(moon,"Moon");
