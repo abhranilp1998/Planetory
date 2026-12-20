@@ -46,3 +46,24 @@ Run `python3 -B scripts/asteroid-provenance.py /path/to/new-empty-cache` to repe
 The Overview disclosure and Compare labels share one representation lookup. All three desktop engines opened the twelve outer moons in both viewers and compared the source text, including a deliberately interrupted Titan map. Chrome tested the Miranda and Triton masks with and without WebGL. Neither mask changed the pixels below the detected boundary. That boundary approximates a gap in a packaged map. It cannot certify the spacecraft footprint.
 
 All 74 exoplanet profiles use the same illustration or thermal-model description in their disclosure and source notes. Eighteen orbits have both a catalog axis and a common-mass estimate. In Sources, **Trace this orbit** links the inputs to the studies and allows varying the input bounds. Kepler-32 c gives 0.069314 AU for 8.7522 days and 0.58 solar masses. Reset restores the inputs. The atlas keeps the original 0.09 AU catalog value visible.
+
+## Physical Android run
+
+Android 13, Chrome 160, 491 × 914 CSS px. A separate Chrome tab used browser-protocol touches, a screen wake lock and loopback forwarding. The 1,200-second development run completed 94 visits. Screen-off and both forwarding removals were verified separately. No personal location or external provider was needed.
+
+| View | Visits | Median ms to visible control | Median callbacks per 8 s | Longest frame gap in ms |
+| --- | ---: | ---: | ---: | ---: |
+| Explorer Earth | 16 | 699 | 684 | 167 |
+| Saturn | 16 | 701 | 536 | 89 |
+| Deep Sky Earth and Moon | 16 | 636 | 716 | 82 |
+| Moon close-up | 15 | 691 | 721 | 33 |
+| Andromeda | 16 | 900 | 214 | 198 |
+| Thermosphere | 15 | 432 | 530 | 67 |
+
+The checkout changed during this run, including the addition of default motion and adaptation of the moving volume raster. These are diagnostic samples across builds. Andromeda improved initially but remained the slowest scene, with occasional long gaps. Chrome process PSS ranged from 257,132 to 289,551 KiB. Battery temperature ranged from 30 to 36 °C. The device was charging. Arrival time includes the local test connection and ends when the first control is visible. Callback counts do not measure completed GPU draws. The harness subsequently gained explicit zoom assertions, a timeout, and an optional display check.
+
+The [phone test](../../tests/rendering/phone.mjs) is opt-in. Further checks include a fixed build on a second Android and an iPhone, physical gestures, VoiceOver, TalkBack, trackpad use and manual background and resume. Confirm real provider behavior separately. Never enter personal data during a recorded run.
+
+## Automated checks
+
+The local branch command exercised startup and recovery, Quick jump, a simulated older catalog map, orbit paths and touch navigation. The new accessibility and rotation checks also passed individually in Chrome, Firefox and WebKit. The motion suite passed in Chrome. Eight representative subjects ran in both Chrome rendering modes and 74 exoplanet maps were compared. The local YAML check verifies parsing. No hosted checks have run for these local commits.

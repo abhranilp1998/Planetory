@@ -8,7 +8,7 @@ Explore Earth and the Solar System, fly to nearby stars and galaxies, and compar
 
 [Changes since v1.2.0](research/audit/release-changes.md) · [Science, motion and model checks](research/audit/release-verification.md)
 
-**Development branch** · The [six P1 fixes and verification checklist](research/audit/development-p1.md) apply to `development/ideas`. Use the local server below to try them. The GitHub Pages links above open the published version.
+**Development branch** · See the [P1 checklist](research/audit/development-p1.md) and [interface, science and device review](research/audit/development-p2.md) for changes on `development/ideas`. Use the local server below to try them. The GitHub Pages links above open the published version.
 
 Open **Feedback** in either view to email Abhranil Paul, suggest a change or edit a catalog entry. The [contribution guide](CONTRIBUTING.md) covers issues, data corrections, pull requests and private security reports.
 
@@ -72,11 +72,21 @@ Run the test suite with Node.js 24 or newer from the repository root. It covers 
 node --test tests/*.test.mjs
 ```
 
+### On the development branch
+
+- Hold the Moon on a phone to open a compact preview. Tap **View details**, **Fly closer** or the close button. The card keeps Earth's controls clear. On a desktop, hover an orbital path and zoom to see the magnification beside the toolbar.
+- Close-ups start with a slow camera orbit. **Pause** stops it for this tab across both viewers. **Auto-rotate** resumes. Drag to take control of one view. The orbit takes about one minute and is independent of the physical rotation and simulation clock. Reduced motion starts with the camera still. Survey and system maps retain their reference view.
+- Open **Time rate**, choose a date between 1800 and 2050 and press **Show orbits**. The solar map pauses at midnight UTC. Choose **Return to now** to resume. Meteor activity in 2027 uses the [IMO calendar](https://www.imo.net/files/data/calendar/cal2027.pdf#page=25).
+- Open **Info → Overview** for the model explanation, including gaps in moon maps. In **Sources** on Kepler-32 c, expand **Trace this orbit** and move the input slider. In the main belt, search for Apollonia and open **Compare rotation periods**.
+- Tab to skip navigation in each viewer. In Quick jump, ↓ enters results, ↑ from the first result returns to the search box and Home or End selects the first or last visible result. Escape returns focus to the opener.
+
 ### Checking performance on a phone
 
 In Explorer open **Data & credits**. In Deep Sky use the **Credits** link. Choose **Run 8-second frame check**, then drag, zoom or hold the scene still. Keep the same orientation and tab for the full check. The overlay reports atlas draws per second, gaps longer than 50 ms, the longest gap and canvas size. Results stay on the device.
 
 Repeat on the same scene with and without movement. The atlas intentionally draws less often when idle or when reduced motion is active. This measures the app’s render loop. Display refresh, GPU presentation and battery use require separate measurements.
+
+For an optional Android test, connect one authorized test device with Chrome open. From the repository root run `node tests/rendering/phone.mjs 1200 --sleep`. Install the browser dependencies below first. The script opens a separate tab, uses temporary ADB forwarding, requests a screen wake lock for the visible test and closes the tab afterward. The optional `--sleep` sends Android's Sleep key and checks display state. Ambient display can remain on under the phone's own settings. The run reports browser animation callbacks, transferred bytes, battery temperature and Chrome process memory. Charging invalidates a battery-drain comparison. Use a stable checkout for comparable measurements.
 
 ### Browser rendering checks
 
@@ -93,6 +103,8 @@ npm test
 ```
 
 `npm test -- --p1` runs only the [P1 browser checks](tests/rendering/p1.mjs) and [Quick jump journey](tests/rendering/quick-jump.mjs). Add an engine name to narrow the run, for example `npm test -- --p1 webkit`. Include Chrome for the two-finger tests. These checks use local files and simulated failures. The full `npm test` includes both checks. Look in `test-results/p1/` for recovery screenshots and any failed cases.
+
+Use `npm test -- --checks` for the development workflow, `npm test -- --motion` for sequential timing and gesture tests, or `npm test -- --quality` for close-up and renderer comparisons. Each accepts engine names. The [read-only branch checks](.github/workflows/checks.yml) run on development pushes and pull requests. The [weekly rendering workflow](.github/workflows/rendering.yml) requires the workflow to be present on the default branch for GitHub to schedule it. It runs each suite on separate runners and saves results for seven days. Neither workflow publishes the site. The [Pages workflow](.github/workflows/pages.yml) remains restricted to main.
 
 Use `npm test -- chrome` for a single engine. Use `npm test -- swiftshader` for Chromium’s software WebGL implementation. Tests record the actual renderer, compare premultiplied color, opacity, motion, brightness and screen captures, and check the final composite at Earth’s limb. The model capture includes both renderers and multiple camera positions. A separate route pass checks layout, loading, the asteroid inspectors, offline map behavior, all four local Kolkata scenes and failed downloads. The normal suite blocks external requests.
 
