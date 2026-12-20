@@ -104,6 +104,15 @@ async function check(engine) {
       assert.ok(zoom>6);
       assert.equal(await card.locator("strong").innerText(),name,"anchored path after sustained zoom");
       await shot(view+"-detail");
+      if (!deep) {
+        const overlap = await card.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const zoom = document.querySelector("#camera-value").getBoundingClientRect();
+          return zoom.width && zoom.height && box.left < zoom.right && box.right > zoom.left &&
+            box.top < zoom.bottom && box.bottom > zoom.top;
+        });
+        assert.equal(overlap,false,"orbit preview clips the magnification");
+      }
       // Move the pointer off the arc to the toolbar. Both button directions
       // must preserve its focus and leave the system selected.
       await page.locator(deep?"#closer":"#zoom-in").click();
@@ -118,6 +127,7 @@ async function check(engine) {
       assert.equal(await card.locator("strong").innerText(),name);
       for(let i=0;i<10;i++)await page.mouse.wheel(0,120);
       await wait(450);
+      if (!deep) await page.locator("#camera-value").waitFor({state:"hidden"});
       assert.equal(page.url(),start);
       if(deep)assert.ok(Math.abs(await diameter()-width)<2);
       await page.mouse.move(x,y);

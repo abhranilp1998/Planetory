@@ -83,6 +83,15 @@ export function installPreviews(openInfo, contextFacts, scene) {
       // The background sky is behind the selected planetary system.
       ".map-pin,.hit:not(.star-hit),.body-tag,.pin-label,.view-tools,.hero-frame,#subject,#siblings,.scene-footer",
     )].map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+    // The label is absolutely positioned outside the toolbar. Protect its
+    // future space too, so the card stays put as magnification appears.
+    const zoom = stage.querySelector("#camera-value");
+    if (zoom) {
+      const r = zoom.parentElement.getBoundingClientRect();
+      const mid = r.top + r.height / 2;
+      bounds.push(zoom.hidden ? new DOMRect(r.left - 84, mid - 14, 76, 28)
+        : zoom.getBoundingClientRect());
+    }
     let best = Infinity, position = [left, top];
     for (const tx of [left, left > x ? x - w - 17 : x + 17, x - w / 2]) {
       for (const ty of [top, y + 22, y - h / 2]) {
