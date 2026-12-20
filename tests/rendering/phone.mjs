@@ -4,9 +4,12 @@ import { chromium } from "playwright";
 import { serve } from "./server.mjs";
 import { configure } from "./browsers.mjs";
 import assert from "node:assert/strict";
+import {sleepDisplay} from "./phone-display.mjs";
 
 const sleepAfter = process.argv.includes("--sleep");
-const seconds = Number(process.argv.slice(2).find(arg=>arg !== "--sleep") ?? 1200);
+const restHours = Number(process.argv.find(arg=>arg.startsWith("--rest-hours="))?.slice(13) ?? 0);
+assert.ok(Number.isInteger(restHours) && restHours>=0 && restHours<=24 && (!restHours || sleepAfter));
+const seconds = Number(process.argv.slice(2).find(arg=>!arg.startsWith("--")) ?? 1200);
 assert.ok(seconds >= 0 && seconds <= 1800);
 const adb = (...args) => execFileSync("adb", args, {encoding:"utf8",timeout:12000}).trim();
 function device() {
@@ -107,13 +110,8 @@ try {
     try {
       if(forwarded) adb("forward","--remove","tcp:"+forwarded);
     } finally {
-      if (page && sleepAfter) {
-        adb("shell","input","keyevent","KEYCODE_SLEEP");
-        await new Promise(resolve=>setTimeout(resolve,4000));
-        const state=adb("shell","dumpsys","display").match(/mScreenState=(\w+)/)?.[1];
-        console.log("Display",state);
-        assert.equal(state,"OFF","Check Always-on Display on the test device");
-      }
+      if (page && sleepAfter)
+        console.log("Display",await sleepDisplay(adb,restHours));
     }
   }
 }
