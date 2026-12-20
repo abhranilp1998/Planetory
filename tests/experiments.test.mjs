@@ -46,3 +46,19 @@ test("encounter leaves barycentre fixed, traces tidal tails and converges with m
   }
   assert.ok(Math.max(...frames.at(-1))>9);
 });
+
+import {silhouette} from "../dist/shadow.js";
+test("Kerr critical curve recovers Schwarzschild and the equatorial limiting height",()=>{
+  for(const [x,y] of silhouette(0,10)) assert.ok(Math.abs(x*x+y*y-27)<1e-10);
+  for(const spin of [0.001,0.5,0.998]) {
+    for(const tilt of [1,45,90]) {
+      const curve=silhouette(spin,tilt);
+      assert.ok(curve.every(([x,y],i)=>Number.isFinite(x+y) && (!i || x>curve[i-1][0])));
+      assert.equal(curve[0][1]+curve.at(-1)[1],0);
+      if(tilt===90) assert.ok(Math.abs(Math.max(...curve.map(p=>p[1]))-Math.sqrt(27))<0.001);
+    }
+  }
+  const edge=silhouette(0.998,90);
+  assert.ok(edge[0][0]>-2.2 && edge.at(-1)[0]>6.9);
+  assert.throws(()=>silhouette(1,40),RangeError);
+});

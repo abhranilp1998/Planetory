@@ -31,6 +31,20 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async shadow(page,shot) {
+    const {box,first,pixels,finish}=await experiment(page,"shadow");
+    await box.getByRole("button",{name:"Zero spin"}).tap();
+    await box.locator("output").filter({hasText:"10.39 GM"}).waitFor();
+    assert.ok(first!==await pixels());
+    await box.getByRole("button",{name:"Edge-on"}).tap();
+    await box.getByText("0.998",{exact:true}).waitFor();
+    await shot("edge");
+    const edge=await pixels();
+    await box.getByRole("button",{name:"Near pole"}).tap();
+    await box.getByText("1°",{exact:true}).waitFor();
+    assert.ok(edge!==await pixels());
+    await finish();
+  },
   async encounter(page,shot) {
     const {box,first,pixels,finish}=await experiment(page,"encounter");
     await shot("closest");

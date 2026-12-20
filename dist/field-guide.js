@@ -1,5 +1,6 @@
 // Keep the larger datasets and renderers out of ordinary navigation.
 const experiments = {
+  shadow: ["Kerr shadow", () => import("./shadow.js")],
   encounter: ["Galaxy encounter", () => import("./encounter.js")],
   evolution: ["Life of the Sun", () => import("./evolution.js")],
   scattering: ["Color of sunlight", () => import("./scattering.js")],
