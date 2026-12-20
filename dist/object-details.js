@@ -390,6 +390,25 @@ export function referencesFor(n) {
     refs.push(["NASA · Galaxy types", objects.get("galaxies").source]);
   return [...new Map(refs.map((pair) => [pair[1], pair])).values()];
 }
+export function representation(n) {
+  if (n.body?.letter) {
+    const view = exoplanetView(n.body);
+    return [view.label,view.note];
+  }
+  if (n.satellite) {
+    if (n.id === "moon") return ["Mapped Moon",
+      "The globe shows image detail. Brightness alone cannot give surface height. Shading, lighting and orbital size are display choices."];
+    return [n.id === "titan" ? "Visible haze" :
+      ["miranda","triton"].includes(n.id) ? "Partial coverage" : "Spacecraft model",smallNote(n)];
+  }
+  if (n.starType) return ["Stellar illustration",n.evidence];
+  if (n.asteroid) return ["Shape model",smallNote(n)];
+  if (n.body) return ["Planetary globe",n.evidence];
+  if (n.system) return ["Orbit model","Symbols are enlarged and spacing is compressed. Positions and orbital timing use different assumptions for each system."];
+  if (volumeNote(n)) return [n.remnant ? "Reconstructed volume" : "Modelled depth",volumeNote(n)];
+  return null;
+}
+
 export function notesFor(n) {
   const method = smallNote(n) || volumeNote(n);
   const notes = [...(method ? [method] : []), n.evidence + "."];

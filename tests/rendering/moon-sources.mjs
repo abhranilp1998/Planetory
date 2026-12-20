@@ -68,6 +68,10 @@ try {
           await page.locator(deep ? "#notes-open" : "#hero-secondary").tap();
           const info = page.locator(".oi-dialog[open]");
           assert.equal(await info.locator("#oi-name").textContent(),body.name);
+          await info.locator(".oi-evidence summary").tap();
+          assert.ok((await info.locator(".oi-evidence").textContent()).includes(moonNote(id)),id);
+          await info.getByRole("button",{name:"Compare",exact:true}).tap();
+          assert.ok(await info.locator(".oi-source-type").count()===2);
           await info.getByRole("button",{name:"Sources",exact:true}).tap();
           const refs = await info.locator(".oi-ref").evaluateAll(nodes => nodes.map(n => n.href));
           for (const [,href] of moonSources(id)) assert.ok(refs.includes(href), id + " " + href);

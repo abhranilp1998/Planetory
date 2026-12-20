@@ -13,6 +13,7 @@ import {
   displayName,
   factsFor,
   notesFor,
+  representation,
   referencesFor,
   relatedObjects,
   defaultPeer,
@@ -382,6 +383,13 @@ export class ObjectInfo {
   }
   overview(n) {
     this.content.append(node("p", "oi-description", n.description));
+    const model = representation(n);
+    if (model) {
+      const disclosure = node("details", "oi-evidence");
+      disclosure.append(node("summary", "", model[0] + " · What can I infer?"),
+        node("p", "oi-caption", model[1]));
+      this.content.append(disclosure);
+    }
     if (n.skyPair) this.content.append(stellarComparison(n.skyPair));
     if (n.body?.letter)
       this.content.append(makeTransit(n.body, byId(n.parent).system));
@@ -497,6 +505,8 @@ export class ObjectInfo {
         }
         holder.append(disc);
         figure.append(holder, node("b", "", displayName(item)));
+        const evidence = representation(item);
+        if (evidence) figure.append(node("small","oi-source-type",evidence[0]));
         pair.append(figure);
       }
       result.replaceChildren(pair);

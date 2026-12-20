@@ -379,3 +379,8 @@
 @media (prefers-reduced-motion: reduce) {
   .quick-look, .atlas-dialog, .atlas-dialog * { transition: none; animation: none }
 }
+.oi-evidence { margin-block: 12px; border-block: 1px solid #ffffff20 }
+.oi-evidence summary { cursor: pointer; font-size: 14px; color: #ffcf94; padding: 13px 0 }
+.oi-evidence summary:focus-visible { outline: 2px solid #ffcf94; outline-offset: -2px }
+.oi-evidence .oi-caption { margin: 0 0 14px; line-height: 1.55 }
+.oi-source-type { display: block; color: #c0c7d2; font-size: 12px; overflow-wrap: anywhere }

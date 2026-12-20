@@ -38,6 +38,8 @@ try {
         if (["trappist-1-b", "kepler-32-c", "kepler-90-h", "kepler-186-f"].includes(id))
           await page.screenshot({ path: resolve(out, engine + "-" + id + ".png") });
         await page.locator("#notes-open").tap();
+        await dialog.locator(".oi-evidence summary").tap();
+        assert.ok((await dialog.locator(".oi-evidence").textContent()).includes(view.note),id);
         const overview = await dialog.innerText();
         const row = measurements[id];
         assert.ok(overview.includes(String(row[8])) && overview.includes(String(-row[9])), id);
