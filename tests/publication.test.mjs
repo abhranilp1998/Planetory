@@ -111,8 +111,8 @@ test("Each page enforces local code and styling, exact import maps and limited c
   }
 });
 
-test("all four entry pages resolve the same versioned redshift modules", () => {
-  const modules = ["./redshift-counts.js", "./redshift-field.js", "./redshift-data.js"];
+test("all four entry pages resolve identical versioned catalogs and shared modules", () => {
+  const modules = ["./belt-data.js", "./atlas-search.js", "./redshift-counts.js", "./redshift-field.js", "./redshift-data.js"];
   let expected;
   for (const page of ["index", "cosmos", "contents", "atmosphere"]) {
     const html = readFileSync(join(root, page + ".html"), "utf8");
@@ -122,8 +122,8 @@ test("all four entry pages resolve the same versioned redshift modules", () => {
       assert.equal(path?.split("?")[0], modules[i]);
       assert.match(path, /\?v=[a-f0-9]{10}$/);
     }
-    expected ??= paths;
-    assert.deepEqual(paths, expected, page);
+    expected ??= imports;
+    assert.deepEqual(imports, expected, page);
   }
 });
 
