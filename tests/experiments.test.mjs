@@ -9,3 +9,12 @@ test("Tycho grid preserves half-metre samples and relief referenced to lunar rad
   assert.equal(Math.max(...heights),1802);
   assert.ok(heights.every(h=>Number.isInteger(h*2)));
 });
+
+import {transmission} from "../dist/scattering.js";
+test("Rayleigh column conserves a vacuum beam and removes more blue at low sun",()=>{
+  assert.deepEqual(transmission(0,0),[1,1,1]);
+  assert.ok(Math.abs(transmission(90,1)[1]-Math.exp(-0.1))<1e-9);
+  const [r,g,b]=transmission(0,1);
+  assert.ok(r>g && g>b && r<transmission(90,1)[0]);
+  assert.ok(Math.abs(Math.log(r)/Math.log(b)-(450/650)**4)<1e-8);
+});

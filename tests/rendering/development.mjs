@@ -31,6 +31,16 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async scattering(page,shot) {
+    const {box,first,pixels,finish}=await experiment(page,"scattering");
+    await shot("sky");
+    await box.getByRole("button",{name:"Overhead"}).tap();
+    await box.getByText("90°",{exact:true}).waitFor();
+    assert.ok(first!==await pixels());
+    await box.getByRole("button",{name:"Vacuum"}).tap();
+    await box.locator("output").filter({hasText:"100% red, 100% green, 100% blue"}).waitFor();
+    await finish();
+  },
   async descent(page,shot) {
     await page.goto(url+"/cosmos.html#moon");
     await page.locator("#notes-open").tap();
