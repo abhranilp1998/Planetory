@@ -14,6 +14,7 @@ import {
   factsFor,
   notesFor,
   representation,
+  axisTrace,
   referencesFor,
   relatedObjects,
   defaultPeer,
@@ -362,6 +363,7 @@ export class ObjectInfo {
       this.list(relatedObjects(n).map(byId));
     }
     if (section === "Sources") {
+      if (axisTrace(n)) this.content.append(orbitExperiment(n));
       this.content.append(node("p", "", notesFor(n)));
       for (const [title, href] of referencesFor(n)) {
         const a = node("a", "oi-ref", title);
@@ -533,4 +535,33 @@ export class ObjectInfo {
     select.onchange = change;
     change();
   }
+}
+
+function orbitExperiment(n) {
+  const card = node("details","oi-evidence");
+  const source = axisTrace(n);
+  const reading = node("output","oi-caption");
+  const input = node("input");
+  Object.assign(input,{type:"range",min:-100,max:100,value:0});
+  input.setAttribute("aria-label","Vary mass and period across quoted limits");
+  input.hidden = !source.supported;
+  const reset = node("button","atlas-button","Original inputs");
+  reset.hidden = input.hidden;
+  const render = () => {
+    const {mass,days,axis} = axisTrace(n,Number(input.value)/100);
+    reading.textContent = Number(mass.toPrecision(7)) + " solar masses · " +
+      Number(days.toPrecision(8)) + " days → " + axis.toFixed(6) + " AU";
+    input.setAttribute("aria-valuetext",reading.textContent);
+  };
+  input.oninput = render;
+  reset.onclick = () => { input.value = 0; render(); };
+  render();
+  card.append(node("summary","","Trace this orbit"),
+    node("p","oi-caption","Period from " + source.source + ". Stellar mass from " + source.massSource +
+      ". The catalog lists " + source.archived + " AU. The map uses a common mass for this system."),
+    node("p","oi-caption","Convert days to seconds. Multiply 1.3271244 × 10²⁰ by the stellar mass in solar units and by (seconds ÷ 2π)². Take the cube root and divide by 149,597,870,700 to get AU."),
+    reading,input,reset,node("p","oi-caption",source.supported ?
+      "Move both inputs together within their quoted limits. This exercise leaves the map unchanged." :
+      "Input uncertainties are incomplete. Only the central estimate is shown."));
+  return card;
 }

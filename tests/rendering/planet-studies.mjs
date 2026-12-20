@@ -62,6 +62,18 @@ try {
           assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), id);
         }
         await dialog.locator(".oi-tabs button").filter({hasText:"Sources"}).tap();
+        if (id === "kepler-32-c") {
+          await dialog.getByText("Trace this orbit",{exact:true}).tap();
+          const out = dialog.locator(".oi-evidence output");
+          const original = await out.innerText();
+          assert.match(original,/0\.069314 AU/);
+          const slider=dialog.locator(".oi-evidence input");
+          await slider.focus();
+          await slider.press("End");
+          assert.notEqual(await out.innerText(),original);
+          await dialog.getByText("Original inputs",{exact:true}).tap();
+          assert.equal(await out.innerText(),original);
+        }
         const refs = await dialog.locator("a.oi-ref").evaluateAll(nodes =>
           nodes.map(a => [a.textContent, decodeURIComponent(a.href)]));
         for (const index of [...row.slice(4,8), ...hosts[system.id].slice(3,6)]) {

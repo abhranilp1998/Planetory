@@ -292,6 +292,20 @@ export function orbitCaveat(n) {
     ? " Light time and starlight estimates use the listed semimajor axis."
     : " Circular orbits illustrate the timing. Transit times are approximate.");
 }
+// Apply the same signed published offsets as the sensitivity paragraph.
+// The slider spans input bounds together and does not imply a probability.
+export function axisTrace(n, fraction=0) {
+  if (n.body?.catalogDistanceAU == null) return;
+  const row = measurements[n.id], host = hosts[n.parent];
+  const sign = fraction < 0 ? 1 : 0;
+  const errors = [host[6+sign], row[12+sign]];
+  const supported = [host[6],host[7],row[12],row[13]].every(Number.isFinite);
+  const offset = supported ? Math.min(1,Math.abs(fraction)) : 0;
+  const mass = host[2] + offset * (errors[0] || 0);
+  const days = row[1] + offset * (errors[1] || 0);
+  return {mass,days,axis:twoBodyAxisAU(mass,days),archived:row[2],supported,
+    source:papers[row[5]][0], massSource:papers[host[5]][0]};
+}
 function orbitSensitivity(n) {
   const [, , mass, , , , massHigh, massLow] = hosts[n.parent];
   const row = measurements[n.id];

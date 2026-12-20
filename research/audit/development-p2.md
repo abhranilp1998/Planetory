@@ -40,3 +40,9 @@ A fresh read-only [archive comparison](../../scripts/asteroid-provenance.py) ver
 Apollonia, Vienna and Hamburga have period ratios near 1:2 or 2:1. We use a two-percent tolerance around a factor of two for the explanatory note. This does not establish which solution is correct. The Gaia query returned spin estimates for Vienna (30.910463 h), Lotis (8.952947 h) and Gryphia (1045.1856 h). The other eight entries had no value in the queried field. Gaia and DAMIT playback choices, model IDs, archive flags and the JPL comparison remain separate. The inspector now shows the ratio and how each model period is compressed for playback.
 
 Run `python3 -B scripts/asteroid-provenance.py /path/to/new-empty-cache` to repeat the [JPL](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html), [DAMIT](https://damit.cuni.cz/projects/damit/pages/documentation) and [Gaia](https://gea.esac.esa.int/archive/) checks. The read-only mode fails on changed associations. Review any changes before accepting a new catalog.
+
+## Model evidence
+
+The Overview disclosure and Compare labels share one representation lookup. All three desktop engines opened the twelve outer moons in both viewers and compared the source text, including a deliberately interrupted Titan map. Chrome tested the Miranda and Triton masks with and without WebGL. Neither mask changed the pixels below the detected boundary. That boundary approximates a gap in a packaged map. It cannot certify the spacecraft footprint.
+
+All 74 exoplanet profiles use the same illustration or thermal-model description in their disclosure and source notes. Eighteen orbits have both a catalog axis and a common-mass estimate. In Sources, **Trace this orbit** links the inputs to the studies and allows varying the input bounds. Kepler-32 c gives 0.069314 AU for 8.7522 days and 0.58 solar masses. Reset restores the inputs. The atlas keeps the original 0.09 AU catalog value visible.

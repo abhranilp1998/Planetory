@@ -384,3 +384,6 @@
 .oi-evidence summary:focus-visible { outline: 2px solid #ffcf94; outline-offset: -2px }
 .oi-evidence .oi-caption { margin: 0 0 14px; line-height: 1.55 }
 .oi-source-type { display: block; color: #c0c7d2; font-size: 12px; overflow-wrap: anywhere }
+.oi-evidence output { display: block; color: #ffda99; font-variant-numeric: tabular-nums }
+.oi-evidence input[type=range] { width: 100%; min-height: 44px; accent-color: #ffcf94 }
+.oi-evidence button { margin-bottom: 10px }
