@@ -406,3 +406,10 @@
   border-radius: 6px; color-scheme: dark; font-size: 14px;
 }
 #seek-date button { min-height: 42px; color: var(--gold); padding: 6px }
+
+.atlas-places > div, .atlas-places > p { margin: 0 14px 14px; color: #bfc9d7; font-size: 14px }
+.atlas-places > div > div { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #ffffff19 }
+.atlas-places h3 { margin: 16px 0 6px; color: #f4f1ed; font-size: 15px }
+.atlas-places a { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; color: #fad095; overflow-wrap: anywhere }
+.atlas-places a small { color: #c3ccda }
+.atlas-places button { white-space: normal; margin: 6px 0 }

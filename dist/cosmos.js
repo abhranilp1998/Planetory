@@ -1,3 +1,4 @@
+import {rememberVisit} from "./saved-places.js";
 import { rotationControls } from "./auto-rotate.js";
 import "./atlas-directory.js";
 import { finishStartup } from "./navigation.js";
@@ -471,6 +472,7 @@ function paintRoute(n) {
   scene.sequence.configure(n);
   const previous = current;
   current = n;
+  if (!tour) rememberVisit("./cosmos.html#" + n.id,n.name);
   paintScale($("#sky-scale"), scaleFor(n), n.id);
   openAirGuide = setAirGuide($("#sky-atmosphere"), n);
   info.syncScene(previous?.id);

@@ -7,6 +7,30 @@ const out=process.env.RESULTS || "test-results";
 await mkdir(out,{recursive:true});
 const engines=process.argv.slice(2);
 const tasks = {
+  async saved(page,shot) {
+    await page.goto(url+"/#/planet/saturn");
+    const contents=page.locator('[data-atlas-open="contents"]:visible').first();
+    const open=async()=>{
+      await contents.tap();
+      await page.locator("dialog[open] .atlas-places summary").tap();
+    };
+    await open();
+    await page.getByRole("button",{name:"Save Saturn"}).tap();
+    await page.goto(url+"/cosmos.html#earth");
+    await open();
+    await shot("list");
+    await page.locator('.atlas-places a[href="./#/planet/saturn"]').first().tap();
+    await page.waitForURL("**/#/planet/saturn");
+    await open();
+    await page.getByRole("button",{name:"Remove Saturn"}).tap();
+    await page.getByRole("button",{name:"Clear recent visits"}).tap();
+    assert.equal(await page.locator(".atlas-places a").count(),0);
+    await page.evaluate(()=>localStorage.setItem("atlas.places.saved",JSON.stringify([{label:"wrong",href:"https://example.org/"}])));
+    await page.goto(url+"/atmosphere.html?kolkata=memorial#surface");
+    await open();
+    assert.equal(await page.locator(".atlas-places a").count(),0);
+    assert.equal(await page.locator(".atlas-places button").count(),0);
+  },
   async sunlight(page,shot) {
     await page.goto(url+"/cosmos.html#mars");
     const trigger=page.locator('.sky-mast [data-atlas-open="contents"]');

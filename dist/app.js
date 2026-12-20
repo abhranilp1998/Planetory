@@ -1,3 +1,4 @@
+import {rememberVisit} from "./saved-places.js";
 import { rotationControls } from "./auto-rotate.js";
 import "./atlas-directory.js";
 import { finishStartup } from "./navigation.js";
@@ -557,6 +558,11 @@ function renderUI(v) {
           : kind === "shower"
             ? v.shower.name
             : body.name + (kind === "profile" ? " profile" : ""));
+  const place = kind === "map" ? "system/" + system.id :
+    kind === "shower" ? "shower/" + v.shower.id :
+    (kind === "profile" ? "planet/" : "local/") + body.id;
+  rememberVisit(library ? "" : "./#/" + place,
+    kind === "map" ? system.name : kind === "shower" ? v.shower.name : body.name);
   drawDock(system, kind === "map" || library ? "" : body.id);
   clock();
 }

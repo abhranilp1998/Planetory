@@ -1,3 +1,4 @@
+import {savedPlaces} from "./saved-places.js";
 import "./native-scroll.js";
 import { chapters, collections, scaleStops, contentsPage, collectionsPage } from "./atlas-destinations.js";
 import { icon } from "./icons.js";
@@ -122,7 +123,7 @@ function showLookup(mode, trigger) {
         window.dispatchEvent(new CustomEvent("atlas:sunlight",{detail:trigger}));
       };
     }
-    body.append(sunlight);
+    body.append(sunlight,savedPlaces());
     chapters.forEach(({ title, icon, entries }, index) => {
       const fold = element("details", "atlas-fold");
       const label = element("summary", "", title);
@@ -249,6 +250,7 @@ if (directory) {
   const heading = directory.querySelector("h1");
   const shelf = directory.querySelector("#atlas-shelf");
   const scale = directory.querySelector("#atlas-scale");
+  directory.append(savedPlaces());
   const switches = document.querySelectorAll(".atlas-switch a");
   function renderScale() {
     const stops = element("div", "atlas-scale-stops");
