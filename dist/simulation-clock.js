@@ -16,6 +16,15 @@ export class SimulationClock {
     }
     return epoch;
   }
+  seek(epoch) {
+    if (!Number.isFinite(epoch) || epoch < Date.UTC(1800,0,1) || epoch > lastModelInstant)
+      return false;
+    this.live = this.atLimit = false;
+    this.epoch = epoch;
+    this.anchor = performance.now();
+    this.rate = 0;
+    return true;
+  }
   setRate(rate) {
     if (this.rate === rate || this.atLimit) return;
     this.epoch = this.now();

@@ -823,6 +823,7 @@ $("#credits").addEventListener("click", (e) => {
   }
 });
 window.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("input,select,textarea,[contenteditable]")) return;
   if (
     e.altKey ||
     e.ctrlKey ||
@@ -930,7 +931,18 @@ function clock() {
     }
   }
 }
+$("#seek-date").onsubmit = event => {
+  event.preventDefault();
+  if (!simulation.seek($("#orbit-date").valueAsNumber)) return;
+  scene.centerLens();
+  scene.viewChanged = true;
+  toggleTime(false);
+  clock();
+  navigate("/system/sol");
+  $("#main").focus({preventScroll:true});
+};
 function toggleTime(open) {
+  if (open) $("#orbit-date").value = isoDay(new Date(simulation.now()));
   $("#time-panel").hidden = !open;
   $("#time-toggle").setAttribute("aria-expanded", String(open));
 }

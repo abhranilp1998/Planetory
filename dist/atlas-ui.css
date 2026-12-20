@@ -387,3 +387,22 @@
 .oi-evidence output { display: block; color: #ffda99; font-variant-numeric: tabular-nums }
 .oi-evidence input[type=range] { width: 100%; min-height: 44px; accent-color: #ffcf94 }
 .oi-evidence button { margin-bottom: 10px }
+
+#time-panel {
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#seek-date {
+  display: grid; gap: 8px; grid-template-columns: minmax(0,1fr) auto;
+  padding-top: 13px; font-size: 13px; margin-top: 12px;
+  border-top: 1px solid #ffffff20; white-space: normal;
+}
+#seek-date label, #seek-date small { grid-column: 1/-1; line-height: 1.5 }
+#seek-date small { color: #c4cad2; font-size: 12px }
+#seek-date input {
+  min-width: 0; box-sizing: border-box; width: 100%; min-height: 42px;
+  background: #080e16; color: #fff; border: 1px solid #ffffff38;
+  border-radius: 6px; color-scheme: dark; font-size: 14px;
+}
+#seek-date button { min-height: 42px; color: var(--gold); padding: 6px }
