@@ -1,5 +1,6 @@
 // Keep the larger datasets and renderers out of ordinary navigation.
 const experiments = {
+  encounter: ["Galaxy encounter", () => import("./encounter.js")],
   evolution: ["Life of the Sun", () => import("./evolution.js")],
   scattering: ["Color of sunlight", () => import("./scattering.js")],
   tycho: ["Tycho relief", () => import("./tycho.js")],
@@ -57,10 +58,11 @@ async function openExperiment(id, trigger) {
   try {
     const module = await load();
     if (!dialog.open) return;
-    const study = await module.create(trigger.dataset.start);
+    const study = await module.create(trigger.dataset.start,lifetime.signal);
     if (!dialog.open) return;
     mount(body, study, lifetime.signal);
   } catch (error) {
+    if (!dialog.open) return;
     lifetime.abort();
     body.replaceChildren(make("p","This experiment couldn’t load. Close and reopen to retry."));
     console.warn(title,error);

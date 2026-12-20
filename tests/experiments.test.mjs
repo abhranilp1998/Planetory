@@ -29,3 +29,20 @@ test("solar stages retain distinct giant and helium epochs and satisfy radiative
     assert.ok(!i || age>=track[i-1][1] && m<=track[i-1][5]);
   }
 });
+
+import {encounter} from "../dist/encounter.js";
+test("encounter leaves barycentre fixed, traces tidal tails and converges with more tracers",async()=>{
+  const {frames,closest}=await encounter(100);
+  const high=await encounter(600);
+  assert.equal(closest,157);
+  const distance=f=>Math.hypot(f[0]-f[2],f[1]-f[3]);
+  assert.ok(Math.abs(distance(frames[0])-6)<1e-6);
+  assert.ok(Math.abs(distance(frames[closest])-1.408)<0.001);
+  assert.ok(distance(frames.at(-1))>7);
+  for(const [i,f] of frames.entries()) {
+    assert.ok(f.every(Number.isFinite));
+    assert.ok(Math.hypot(f[0]+f[2],f[1]+f[3])<1e-6);
+    assert.equal(distance(f),distance(high.frames[i]));
+  }
+  assert.ok(Math.max(...frames.at(-1))>9);
+});

@@ -31,6 +31,21 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async encounter(page,shot) {
+    const {box,first,pixels,finish}=await experiment(page,"encounter");
+    await shot("closest");
+    await box.getByRole("button",{name:"After"}).tap();
+    await box.locator("output").filter({hasText:"Departure"}).waitFor();
+    await shot("tails");
+    assert.ok(first!==await pixels());
+    await box.getByRole("button",{name:"Start"}).tap();
+    await box.getByRole("button",{name:"Play"}).tap();
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Encounter"]').valueAsNumber>4);
+    await box.getByRole("button",{name:"Pause"}).tap();
+    await box.getByRole("slider",{name:"Inclination"}).press("End");
+    await box.getByText("80°",{exact:true}).waitFor();
+    await finish();
+  },
   async evolution(page,shot) {
     const {box,first,pixels,finish}=await experiment(page,"evolution");
     await box.getByRole("button",{name:"Red giant"}).tap();
