@@ -31,6 +31,23 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  async rapidInfo(page) {
+    await page.goto(url+"/cosmos.html#earth");
+    await page.locator("#neighbors").waitFor();
+    // A second input can arrive between assigning location.hash and hashchange.
+    await page.evaluate(()=>{
+      document.querySelector("#neighbors").click();
+      document.querySelector("#notes-open").focus();
+      document.querySelector("#notes-open").click();
+    });
+    await page.locator("#sky-title").filter({hasText:"Moon"}).waitFor();
+    await page.locator('dialog[open] [data-experiment="tycho"]').waitFor({timeout:2500});
+    await page.keyboard.press("Escape");
+    await page.locator("#notes-open:focus").waitFor();
+    await page.goBack();
+    await page.locator("#sky-title").filter({hasText:"Earth"}).waitFor();
+    assert.equal(await page.locator("dialog[open]").count(),0);
+  },
   async resilience(page,shot) {
     await page.addInitScript(()=>{
       for(const key of ["sessionStorage","localStorage"])

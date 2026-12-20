@@ -72,6 +72,16 @@ const info = new ObjectInfo({
   viewImage: () => inspect(true),
 });
 function showObject(id = current.id) {
+  // The URL changes before the browser dispatches hashchange. Keep an
+  // immediate Info action attached to the destination, never the old scene.
+  const destination = location.hash.slice(1).split("?")[0];
+  if (!tour && id === current.id && destination !== id && objects.has(destination)) {
+    window.addEventListener("hashchange", () => {
+      if (current.id === destination && !info.opened && !document.querySelector("dialog:modal"))
+        showObject(destination);
+    }, {once:true});
+    return;
+  }
   endTour();
   if (groupOf(objects.get(id))) info.open(id);
   else if (id === current.id) showPanel("notes");
