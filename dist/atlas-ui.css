@@ -417,3 +417,22 @@
 .atlas-events > div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 14px; padding: 10px 0; border-top: 1px solid #ffffff19 }
 .atlas-events time { font-variant-numeric: tabular-nums; color: #ffcf94 }
 .atlas-events small { grid-column: 2; color: #c3ccda }
+
+.atlas-experiments > button { margin: 0 0 12px 12px; white-space: normal; min-height: 44px }
+.atlas-experiment { max-height: calc(100dvh - 24px); inset: 0; margin: auto; color: #f4efe6 }
+.atlas-experiment .atlas-dialog-head h2 { font-size: clamp(25px,5vw,36px); flex: 1 1 120px }
+.atlas-experiment canvas { width: 100%; display: block; margin: 10px auto; touch-action: none; border-radius: 9px; cursor: ew-resize }
+.atlas-experiment output { display: block; min-height: 3em; line-height: 1.45; font-size: 15px }
+.experiment-controls label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; font-size: 14px; margin-top: 8px }
+.experiment-controls strong { color: #ffcf94; font-variant-numeric: tabular-nums; font-weight: 500 }
+.experiment-controls input[type=range] { display: block; width: 100%; min-width: 0; margin: 0; height: 44px; accent-color: #ffcf94; cursor: pointer }
+.experiment-actions { display: flex; gap: 8px; flex-wrap: wrap }
+.atlas-experiment button { min-height: 44px; white-space: normal }
+.atlas-experiment p { font: 14px/1.5 Atlas Sans, sans-serif; color: #c3ccda; margin-block: 14px 6px }
+.atlas-experiment a { color: #ffcf94; font-size: 14px; display: inline-block; padding: 12px 0; text-decoration: underline; text-underline-offset: 3px }
+@media (max-height: 500px) and (min-width: 640px) {
+  .atlas-experiment { width: min(960px, calc(100% - 24px)) }
+  .atlas-experiment canvas { width: 49%; float: left; margin-right: 3% }
+  .atlas-experiment p { clear: both; padding-top: 12px }
+  .experiment-controls, .experiment-actions { overflow: hidden }
+}

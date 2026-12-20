@@ -6,7 +6,45 @@ const {url,close}=await serve();
 const out=process.env.RESULTS || "test-results";
 await mkdir(out,{recursive:true});
 const engines=process.argv.slice(2);
+async function experiment(page,id) {
+  await page.goto(url+"/cosmos.html#moon");
+  await page.locator('.sky-mast [data-atlas-open="contents"]').tap();
+  await page.locator(".atlas-experiments summary").tap();
+  const trigger = page.locator('.atlas-experiments [data-experiment="'+id+'"]');
+  await trigger.tap();
+  const box=page.locator(".atlas-experiment");
+  await box.locator("output").filter({hasText:/./}).waitFor();
+  const canvas=box.locator("canvas");
+  const pixels=()=>canvas.evaluate(c=>c.toDataURL());
+  const first=await pixels();
+  assert.ok(first.length>14000,"render contains detail");
+  assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const finish=async()=>{
+    await box.getByRole("button",{name:"Reset"}).tap();
+    await page.waitForFunction(data=>document.querySelector(".atlas-experiment canvas").toDataURL()===data,first);
+    await page.keyboard.press("Escape");
+    await box.waitFor({state:"detached"});
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    await page.keyboard.press("Escape");
+    await page.locator(".atlas-drawer").waitFor({state:"hidden"});
+  };
+  return {box,canvas,pixels,first,finish};
+}
 const tasks = {
+  async tycho(page,shot) {
+    const {box,canvas,first,pixels,finish}=await experiment(page,"tycho");
+    await shot("relief");
+    await box.getByRole("button",{name:"True scale"}).tap();
+    await box.getByText("1×",{exact:true}).waitFor();
+    assert.ok(first!==await pixels());
+    const r=await canvas.boundingBox();
+    await page.mouse.move(r.x+40,r.y+60);
+    await page.mouse.down();
+    await page.mouse.move(r.x+190,r.y+60,{steps:5});
+    await page.mouse.up();
+    await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Rotation"]').value)>40);
+    await finish();
+  },
   async tonight(page,shot) {
     await page.clock.setFixedTime(new Date("2027-06-21T00:00Z"));
     await page.goto(url+"/cosmos.html#night-sky");

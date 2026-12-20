@@ -1,3 +1,4 @@
+import {fieldGuide} from "./field-guide.js";
 import {savedPlaces} from "./saved-places.js";
 import "./native-scroll.js";
 import { chapters, collections, scaleStops, contentsPage, collectionsPage } from "./atlas-destinations.js";
@@ -123,7 +124,7 @@ function showLookup(mode, trigger) {
         window.dispatchEvent(new CustomEvent("atlas:sunlight",{detail:trigger}));
       };
     }
-    body.append(sunlight,savedPlaces());
+    body.append(sunlight,savedPlaces(),fieldGuide());
     chapters.forEach(({ title, icon, entries }, index) => {
       const fold = element("details", "atlas-fold");
       const label = element("summary", "", title);
@@ -240,7 +241,7 @@ document.addEventListener("click", (event) => {
 window.addEventListener("keydown", (event) => {
   if (event.key !== "/" || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
     document.getElementById("atlas-startup") ||
-    event.target.closest?.("input,textarea,select,[contenteditable]") || overlay?.open) return;
+    event.target.closest?.("input,textarea,select,[contenteditable]") || overlay?.open || document.querySelector('.atlas-experiment[open]')) return;
   event.preventDefault();
   showLookup("search", document.activeElement);
 });
@@ -250,7 +251,7 @@ if (directory) {
   const heading = directory.querySelector("h1");
   const shelf = directory.querySelector("#atlas-shelf");
   const scale = directory.querySelector("#atlas-scale");
-  directory.append(savedPlaces());
+  directory.append(savedPlaces(),fieldGuide());
   const switches = document.querySelectorAll(".atlas-switch a");
   function renderScale() {
     const stops = element("div", "atlas-scale-stops");
