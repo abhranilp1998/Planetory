@@ -37,7 +37,7 @@ try {
       !document.querySelector(".model-notice:not([hidden]),#sky-stage.flying"),id,{timeout:25000});
     await page.waitForTimeout(350);
     const spin=page.locator("#auto-orbit");
-    await spin.click({timeout:4000});
+    if (await spin.getAttribute("aria-pressed") !== "true") await spin.click({timeout:4000});
     await page.waitForFunction(()=>window.readings.at(-1)?.spin);
     await page.waitForTimeout(200);
     await page.evaluate(()=>{window.readings=[]});

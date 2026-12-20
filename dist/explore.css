@@ -1608,3 +1608,14 @@
   .quick-look.compact .peek-close { position: static; flex: 0 0 44px }
   .quick-look.compact button { min-height: 44px }
 }
+.switches #auto-orbit { justify-content: center; min-width: 104px }
+.switches #auto-orbit[hidden] { display: none }
+@media (max-width: 970px), (pointer: coarse) {
+  .switches #auto-orbit { min-width: 40px; min-height: 36px; padding: 6px }
+  .switches #auto-orbit span { display: none }
+  .switches #auto-orbit svg { width: 16px; height: 16px }
+}
+@media (max-width: 365px) {
+  .scene-footer .switches { gap: 3px }
+  .scene-footer .switches button { padding-inline: 7px }
+}

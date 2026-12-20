@@ -1,3 +1,4 @@
+import { rotationControls } from "./auto-rotate.js";
 import "./atlas-directory.js";
 import { finishStartup } from "./navigation.js";
 import { solarLayerNames } from "./solar-layers.js";
@@ -464,18 +465,7 @@ function changeSheet(delta) {
 }
 $("#sheet-next").onclick = () => changeSheet(1);
 $("#sheet-back").onclick = () => changeSheet(-1);
-function autoOrbit(enabled) {
-  scene.autoOrbit = enabled;
-  const button = $("#auto-orbit");
-  if (!button) return;
-  button.setAttribute("aria-pressed", String(enabled));
-  button.innerHTML =
-    icon(enabled ? "pause" : "orbit") +
-    "<span>" +
-    (enabled ? "Pause" : "Auto-rotate") +
-    "</span>";
-}
-scene.stopAuto = () => autoOrbit(false);
+const bindRotation = rotationControls(scene);
 let openAirGuide;
 function paintRoute(n) {
   scene.sequence.configure(n);
@@ -669,12 +659,10 @@ function paintRoute(n) {
   if (rotatable) {
     const spin = make("button", "rotate-toggle");
     spin.id = "auto-orbit";
-    spin.setAttribute("aria-label", "Auto-rotate");
-    spin.title = "Orbit the model · Drag to steer · Shift-drag to pan";
-    spin.onclick = () => autoOrbit(!scene.autoOrbit);
     credit.append(spin);
-    autoOrbit(false);
-  }
+    // Projected maps, clusters and surveys start at their reference view.
+    bindRotation(spin, !!(n.body || n.starType || smallModel(n) || (hasVolume(n) && !redshiftCount(n.id))));
+  } else bindRotation(null);
   $("#sky-status").textContent = "Viewing " + n.name;
   $("#subject").classList.remove("entering");
   void $("#subject").offsetWidth;
@@ -894,7 +882,7 @@ $("#epoch").oninput = updateEpoch;
 $("#wider").onclick = () => travel(-1);
 $("#closer").onclick = () => travel(1);
 $("#center").onclick = () => {
-  autoOrbit(false);
+  scene.stopAuto();
   scene.center();
   $("#sky-status").textContent = "View centered";
 };
@@ -913,7 +901,7 @@ $("#photo-fit").onclick = () => {
   setFeature(-1);
 };
 $("#mapped-side").onclick = () => {
-  autoOrbit(false);
+  scene.stopAuto();
   scene.center();
   $("#sky-status").textContent = "Voyager 2 mapped side";
 };
@@ -1331,7 +1319,7 @@ function renderPanel() {
 $("#notes-open").onclick = () => showObject();
 $("#cluster-stars").onclick = () => showPanel("members");
 $("#cluster-earth").onclick = () => {
-  autoOrbit(false);
+  scene.stopAuto();
   scene.center();
   Object.assign(scene, { yaw: 0, lat: 0, roll: 0 });
   $("#sky-status").textContent = "Earth view of " + current.name;
@@ -1400,7 +1388,7 @@ document.addEventListener("keydown", (e) => {
     /^Arrow/.test(e.key)
   ) {
     e.preventDefault();
-    autoOrbit(false);
+    scene.stopAuto();
     const dx = { ArrowLeft: -0.18, ArrowRight: 0.18 }[e.key] || 0;
     const dy = { ArrowUp: -0.18, ArrowDown: 0.18 }[e.key] || 0;
     Object.assign(scene, turn(scene, dx, dy));

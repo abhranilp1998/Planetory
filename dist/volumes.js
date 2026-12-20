@@ -64,6 +64,8 @@ export class Volumes {
     this.id = id;
     this.model = supplied || makeVolume(id);
     this.cache = {};
+    this.motionBudget = 144000;
+    this.slowDraws = 0;
     this.lastPose = this.lastKey = null;
     this.lights = [];
     if (this.model) {
@@ -207,7 +209,7 @@ export class Volumes {
         ? 118000
         : 745000
       : moving
-        ? 144000
+        ? this.motionBudget
         : 1850000;
     const area = rasterWindow(ctx, x, y, width / 2, width / 2, budget);
     if (!area) return true;
@@ -241,6 +243,15 @@ export class Volumes {
       else {
         area.galaxy = node.category === "galaxies";
         volumePixels(this.model, m, n, this.frame.data, this.cache, area);
+      }
+      // Avoid sustained long frames when continuously orbiting dense fields.
+      // Adapt only after repeated slow projections and restore full detail
+      // on pause. Never discard samples or change the model's orientation.
+      if (!animated && moving && pose.autoOrbit && performance.now() - now > 28) {
+        if (++this.slowDraws >= 4) {
+          this.motionBudget = Math.max(65536, Math.floor(this.motionBudget * .65));
+          this.slowDraws = 0;
+        }
       }
       this.paint.putImageData(this.frame, 0, 0);
       this.lastPose = poseKey;

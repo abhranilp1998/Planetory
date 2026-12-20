@@ -40,6 +40,9 @@ try {
       const page = await browser.newPage({viewport:{width:1280,height:800}});
       const errors = await configure(page,engine,cpu,url);
       await page.goto(url+"/cosmos.html#andromeda",{timeout:60000});
+      // This measures restoration at rest. An enabled camera is never at rest.
+      const orbit=page.locator('#auto-orbit[aria-pressed="true"]');
+      if (await orbit.isVisible()) await orbit.click();
       await page.evaluate(observe);
       await page.waitForFunction(()=>window.trace.length>2 && !document.querySelector("#sky-stage.flying"));
       const track = () => page.evaluate(()=>window.trace);

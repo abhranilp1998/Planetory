@@ -1,3 +1,4 @@
+import { orbitStep } from "./auto-rotate.js";
 import { polarMoon } from "./polar-surface.js";
 import { wheelMotion, wheelPixels, fineWheel, approach } from "./wheel.js";
 import { lensRange, orbitHits, orbitSteps, stepZoom } from "./orbit-focus.js";
@@ -824,7 +825,8 @@ export class CosmicScene {
     if (document.hidden) return;
     this.wheel?.advance(t);
     const dt = t - this.tick;
-    const rotating = this.autoOrbit && !this.dragging && !this.inspecting &&
+    this.syncMotion?.();
+    const rotating = this.autoOrbit && !this.previewIds && !this.dragging && !this.inspecting &&
       !this.flight && !document.querySelector("dialog[open]");
     const moving = !!(this.flight || this.dragging || rotating ||
       (this.touring && !this.reduced.matches) ||
@@ -842,8 +844,7 @@ export class CosmicScene {
       this.zoomChanged = false;
       if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, 0.065);
       if (rotating) {
-        const step = Math.min(dt, 65) * 0.00027;
-        Object.assign(this, turn(this, step, 0));
+        Object.assign(this, orbitStep(this, dt));
       }
       const blend = this.reduced.matches
         ? 1

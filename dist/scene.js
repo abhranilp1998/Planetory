@@ -1,3 +1,4 @@
+import { orbitStep } from "./auto-rotate.js";
 import { figure, intersections, turn, homePose, ringTarget } from "./orientation.js";
 import { wheelMotion, wheelPixels, fineWheel, approach } from "./wheel.js";
 import { lensRange, orbitHits, orbitSteps, stepZoom } from "./orbit-focus.js";
@@ -392,6 +393,7 @@ export class Scene {
     for (const k of ["x", "y"]) this.pan[k] = limit(this.pan[k], -max, max);
   }
   rotate(dx, dy) {
+    this.stopAuto?.();
     this.swing = null;
     if (this.target >= 0.53) this.mapPose = turn(this.mapPose, dx, dy);
     else Object.assign(this, turn(this, dx, dy));
@@ -1196,8 +1198,13 @@ export class Scene {
       pose.roll = roll + delta * k;
       if (k === 1) this.swing = null;
     }
+    this.syncMotion?.();
+    const orbiting = this.autoOrbit && !this.inLibrary && !this.target && this.z < .001 &&
+      this.entry === 1 && !this.pointers.size && !this.previewIds && !this.swing &&
+      this.simulation.rate === 1 && !document.querySelector("dialog[open]");
+    if (orbiting) Object.assign(this, orbitStep(this, now - this.prevFrame));
     const moving = !!(
-      wheeled || this.swing ||
+      orbiting || wheeled || this.swing ||
       Math.abs(this.z - this.target) > 0.001 ||
       (this.pointers.size && this.dragged) ||
       Math.abs(this.shift.x - this.pan.x) > .1 ||

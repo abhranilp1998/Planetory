@@ -1,3 +1,4 @@
+import { rotationControls } from "./auto-rotate.js";
 import "./atlas-directory.js";
 import { finishStartup } from "./navigation.js";
 import { setAirGuide } from "./air-guide.js";
@@ -119,6 +120,7 @@ function selectBody(id) {
   else navigate("/planet/" + id);
 }
 const scene = new Scene($("#main"), selectBody, onZoom, simulation);
+const bindRotation = rotationControls(scene);
 $("#credits h2").after(frameCheck(scene, $("#credits")));
 let explorerPath = "/explorer";
 let calendarDay;
@@ -367,6 +369,9 @@ function renderUI(v) {
   $("#main").classList.toggle("library-mode", library);
   $("#profile-extra").hidden = kind !== "profile";
   $("#angle").hidden = !["local", "profile", "map"].includes(kind);
+  const rotate = $("#auto-orbit");
+  rotate.hidden = !["local","profile"].includes(kind);
+  bindRotation(rotate.hidden ? null : rotate);
   $("#orbits").hidden = kind === "shower";
   $("#trails").hidden =
     library || body.id !== "earth" || kind === "map" || kind === "shower";
@@ -741,11 +746,13 @@ function showAngle(index) {
   scene.toolBounds = null;
 }
 $("#angle").onclick = () => {
+  scene.stopAuto();
   scene.viewRings(angles[angleStep][0]);
   showAngle((angleStep + 1) % angles.length);
 };
 $("#recenter").onclick = () => {
   showAngle(0);
+  scene.stopAuto();
   scene.reset(view.kind === "map");
   notify("Camera reset");
 };

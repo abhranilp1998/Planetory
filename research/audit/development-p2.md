@@ -30,3 +30,5 @@ Track measurement provenance, guided journeys, bookmarks and recent destinations
 Record reproduction, disposition and remaining checks here. A passing browser emulation does not establish real phone, assistive technology or hosted workflow behavior.
 
 - The touch unit fixture omitted the new rectangle query. Added a protected row and an assertion for placement away from it. Ten Chrome touch journeys passed at 360, 390, 844 landscape, 820 and 1024 px. Desktop Neptune and Uranus zoom, reset and handoff passed in Chrome, WebKit and Firefox.
+- A live change to reduced motion initially left Deep Sky turning in Chrome. The shared camera controller now also reconciles motion preferences at draw time. The rotation test tracks actual yaw across zoom, navigation and pause.
+- The first Android Andromeda loops with auto-rotation recorded 169–171 animation callbacks per eight seconds and 23–25 gaps over 50 ms. A continuous camera never reaches the static raster pass. Limit the moving pixel budget after repeated slow projections and explicitly pause for the full-detail regression.
