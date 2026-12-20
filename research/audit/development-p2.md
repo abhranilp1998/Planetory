@@ -68,7 +68,19 @@ The [phone test](../../tests/rendering/phone.mjs) is opt-in. Further checks incl
 
 ## Automated checks
 
-The local branch command exercised startup and recovery, Quick jump, a simulated older catalog map, orbit paths and touch navigation. The new accessibility and rotation checks also passed individually in Chrome, Firefox and WebKit. The motion suite passed in Chrome. Eight representative subjects ran in both Chrome rendering modes and 74 exoplanet maps were compared. The local YAML check verifies parsing. No hosted checks have run for these local commits.
+Local verification on development/ideas included the following runs. The motion and rendering passes spanned development snapshots. The combined branch rerun included the rapid Info fix.
+
+| Check | Result |
+| --- | --- |
+| Node tests | 284 passed, including the power mocks |
+| Branch suite | All 10 task groups passed on rerun in Chrome, WebKit and Firefox, with pinch gestures in Chrome |
+| Rendered catalog | 292 distinct subjects in each of six engine and WebGL combinations. All 1,752 result records matched catalog IDs with no reported errors |
+| Exoplanet surfaces | 74 maps compared per engine |
+| Navigation | All three engines completed Universe → Moon → Universe and the flight stops. Six planetary systems were dragged in all six rendering combinations |
+| Motion | Fine wheel deltas, preview exit, adaptive resolution and nine-scene cadence checks passed in each engine. Main-belt rotation was also checked by comparing canvas pixels before and after Pause |
+| Publication | Syntax, regenerated import maps and whitespace checks passed. Workflow YAML parsed locally. The Pages workflow is unchanged. No hosted checks have run for these commits |
+
+Desktop Andromeda draws averaged 60 per second in the earlier Chrome sample, 47.6 in WebKit and 37.4 in Firefox. The WebKit timing overlapped other checks. These are diagnostic samples on this host. The timing tests check continued motion and response to input, without enforcing a fixed frame rate. The full historical standard suite was not rerun as one unit after the new features.
 
 ## P3 implementation and limits
 
