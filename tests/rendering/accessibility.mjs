@@ -38,6 +38,26 @@ try {
         await page.keyboard.press("Escape");
         await page.locator('[data-atlas-open="search"]:focus').waitFor();
       }
+      await page.goto(url+"/atmosphere.html#mesosphere");
+      const ascend=page.locator("#ascend"), descend=page.locator("#descend");
+      await page.locator('[data-layer="mesosphere"][aria-current="step"]').waitFor();
+      assert.match(await ascend.getAttribute("aria-description"),/Thermosphere/);
+      assert.match(await descend.getAttribute("aria-description"),/Stratosphere/);
+      await ascend.press("Enter");
+      await page.waitForURL("**#thermosphere");
+      assert.match(await descend.getAttribute("aria-description"),/Mesosphere/);
+      await ascend.press("Space");
+      await page.waitForURL("**#exosphere");
+      assert.ok(await ascend.isDisabled());
+      assert.equal(await ascend.getAttribute("aria-description"),null);
+      await page.goto(url+"/cosmos.html#earth");
+      await page.evaluate(()=>document.documentElement.style.fontSize="150%");
+      const spin=page.getByRole("button",{name:"Auto-rotate camera",exact:true});
+      await spin.press("Space");
+      assert.equal(await spin.getAttribute("aria-pressed"),"true");
+      await spin.press("Enter");
+      assert.equal(await spin.getAttribute("aria-pressed"),"false");
+      assert.ok(await spin.evaluate(el=>el===document.activeElement));
       const enter=async id=>{
         await page.locator(id).focus();
         await page.keyboard.press("Enter");

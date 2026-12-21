@@ -54,6 +54,8 @@ try {
     async function turning(id,active) {
       await page.waitForFunction(id=>window.pose?.id===id,id);
       await page.locator('#auto-orbit[aria-pressed="'+active+'"]').waitFor();
+      assert.equal(await toggle.getAttribute("aria-label"),"Auto-rotate camera");
+      assert.match(await toggle.getAttribute("aria-description"),active ? /^Pause/ : /^Start/);
       await page.waitForTimeout(1100);
       const first=await page.evaluate(()=>window.pose.yaw);
       await page.waitForTimeout(520);

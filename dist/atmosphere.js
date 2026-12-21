@@ -353,6 +353,13 @@ function showReading(animate) {
   }
   $("ascend").disabled = index === 0;
   $("descend").disabled = index === flight.length - 1;
+  // Name the destination in the accessibility tree without expanding the
+  // mobile toolbar. Use the current layer, just like step() on a reversal.
+  for (const [id,next] of [["ascend",index-1],["descend",index+1]]) {
+    const stop = flight[next];
+    if (stop) $(id).setAttribute("aria-description", "Next stop: " + stop.name);
+    else $(id).removeAttribute("aria-description");
+  }
   $("shells").setAttribute("aria-pressed", String(shells));
   $("ionosphere").setAttribute("aria-pressed", String(ions));
   $("ionosphere-note").hidden = !ions;

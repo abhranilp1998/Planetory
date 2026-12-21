@@ -19,7 +19,12 @@ export function rotationControls(scene) {
     if (!button) return;
     const label = scene.autoOrbit ? "Pause" : "Auto-rotate";
     button.setAttribute("aria-pressed", String(scene.autoOrbit));
-    button.setAttribute("aria-label", "Auto-rotate");
+    // Keep a stable toggle name and expose the next action even where
+    // Explorer shows only the icon. The pressed state tracks the camera.
+    button.setAttribute("aria-label", "Auto-rotate camera");
+    button.setAttribute("aria-description", scene.autoOrbit
+      ? "Pause camera rotation. You can also drag to steer."
+      : "Start camera rotation. Drag to steer.");
     button.title = label + " camera orbit · Drag to steer";
     button.innerHTML = icon(scene.autoOrbit ? "pause" : "orbit") + "<span>" + label + "</span>";
   }
