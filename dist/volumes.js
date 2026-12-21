@@ -141,6 +141,8 @@ export class Volumes {
     this.slowDraws = 0;
     this.preparing = false;
     this.motionModel = this.dragModel = null;
+    this.dragFrame = null;
+    this.dragCache = {};
     this.steering = false;
     if (this.accelerated) this.frame = null;
     this.accelerated = false;
@@ -314,12 +316,16 @@ export class Volumes {
       if (this.lens === undefined) this.lens = gpuLens();
       if (this.lens?.draw(ctx, node.id, m, x, y, width, clock)) return true;
     }
+    // Keep one projection and one resident buffer across orbit, rest and
+    // touch. Restarting a drag should not upload the entire sky again.
+    const gpuReady = this.galaxyGPU && this.motionModel &&
+      (node.id === "andromeda" || node.id === "milky-way");
     const budget = animated
       ? moving
         ? 118000
         : 745000
       : moving
-        ? (this.steering ? 32768 : this.motionBudget)
+        ? (gpuReady ? 65536 : this.steering ? 32768 : this.motionBudget)
         : 1850000;
     const area = rasterWindow(ctx, x, y, width / 2, width / 2, budget);
     if (!area) {
@@ -369,9 +375,8 @@ export class Volumes {
       // synchronous pixel readback. The settled frame still uses all data.
       area.galaxy = node.category === "galaxies";
       const preview = this.steering ? this.dragModel : this.motionModel;
-      const useGPU = this.galaxyGPU && preview && moving &&
-        (node.id === "andromeda" || node.id === "milky-way") && 2*n/area.du <= 1600;
-      const hardware = useGPU && this.galaxyGPU.draw(preview, m, area);
+      const useGPU = gpuReady && moving && 2*n/area.du <= 1600;
+      const hardware = useGPU && this.galaxyGPU.draw(this.motionModel, m, area);
       if (useGPU && !hardware) this.galaxyGPU = null;
       if (hardware) {
         this.frame = hardware;
@@ -381,19 +386,27 @@ export class Volumes {
           this.accelerated = false;
           this.layer.width = n;
           this.layer.height = h;
-          this.frame = this.paint.createImageData(n, h);
+          // A completed refinement can replace the displayed frame while
+          // the small CPU drag buffer stays available for the next press.
+          const spare = this.steering && this.dragFrame;
+          this.frame = spare && spare.width === n && spare.height === h
+            ? spare : this.paint.createImageData(n, h);
+          if (this.steering) this.dragFrame = this.frame;
         }
         if (animated)
           lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
         else {
           this.compact = moving && !!preview;
-          volumePixels(this.compact ? preview : this.model, m, n, this.frame.data, this.cache, area);
+          volumePixels(this.compact ? preview : this.model, m, n, this.frame.data,
+            this.steering ? this.dragCache : this.cache, area);
         }
         // Avoid sustained long frames when continuously orbiting dense fields.
         // Lower the pixel budget first. Only dense galaxies that still miss
         // the frame budget at the lowest tier need a compact motion model.
-        if (area.galaxy && moving && !pose.autoOrbit && !this.motionModel &&
-            !this.preparing && this.model.data.length >= 700000 && performance.now() - now > 40) {
+        const dense = node.id === "andromeda" || node.id === "milky-way";
+        if (area.galaxy && moving && !this.motionModel && !this.preparing &&
+            this.model.data.length >= 700000 &&
+            (dense ? performance.now() - now > 24 : !pose.autoOrbit && performance.now() - now > 40)) {
           // Reduced motion may never orbit long enough to sample four frames.
           this.prepareMotion(this.model);
         }

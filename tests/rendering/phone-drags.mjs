@@ -1,22 +1,39 @@
 import assert from "node:assert/strict";
 
+function stats(values) {
+  const sorted=values.slice().sort((a,b)=>a-b);
+  if(!sorted.length)return {n:0,median:null,p95:null,max:null,over50:0};
+  const at=p=>sorted[Math.floor((sorted.length-1)*p)];
+  const median=(at(.5)+sorted[Math.floor(sorted.length/2)])/2;
+  return {n:values.length,median,p95:at(.95),max:at(1),
+    over50:values.filter(t=>t>50).length};
+}
+
 // This probe runs in the dedicated test tab. It records draw durations,
 // independently of panel refresh and the time spent waiting for input.
 export function summarizeDrags(drags) {
-  const stats=values=>{
-    const sorted=values.slice().sort((a,b)=>a-b);
-    if(!sorted.length)return {n:0,median:null,p95:null,max:null,over50:0};
-    const at=p=>sorted[Math.floor((sorted.length-1)*p)];
-    const median=(at(.5)+sorted[Math.floor(sorted.length/2)])/2;
-    return {n:values.length,median,p95:at(.95),max:at(1),
-      over50:values.filter(t=>t>50).length};
-  };
   assert.ok(drags.length && drags.every(d=>d.frames.length>0 && d.released),
     "A drag did not reach the model or lost its release");
   return {
     first:stats(drags.map(d=>d.frames[0])),
     later:stats(drags.flatMap(d=>d.frames.slice(1))),
     wait:stats(drags.map(d=>d.wait)),
+  };
+}
+
+// Every group begins after an additional 650 ms at rest. Otherwise a
+// handful of slow restarts can disappear among the other 35 first frames.
+export function summarizeGroups(groups) {
+  const all=groups.flatMap(group=>group.rows);
+  const first=groups.map(group=>group.rows[0]);
+  const remaining=groups.flatMap(group=>group.rows.slice(1));
+  const summary=summarizeDrags(all);
+  return {
+    ...summary,
+    afterPause:stats(first.map(d=>d.frames[0])),
+    withinGroup:stats(remaining.map(d=>d.frames[0])),
+    pressToDrawEnd:stats(all.map(d=>d.end)),
+    gpuStarts:all.filter(d=>d.gpu).length,
   };
 }
 
@@ -39,7 +56,7 @@ export async function phoneDrags(page,cdp,tap) {
     const rows=[];
     let active;
     addEventListener("pointerdown",e=>{
-      active={wait:performance.now()-e.timeStamp,frames:[],released:false};
+      active={start:e.timeStamp,wait:performance.now()-e.timeStamp,frames:[],released:false};
       rows.push(active);
     },{capture:true,signal:events.signal});
     addEventListener("pointerup",()=>{
@@ -50,8 +67,15 @@ export async function phoneDrags(page,cdp,tap) {
       const prev=this.volumes.lastKey;
       const start=performance.now();
       const result=draw.apply(this,args);
-      if (active && this.dragging && this.volumes.lastKey!==prev)
-        active.frames.push(performance.now()-start);
+      if (active && this.dragging && this.volumes.lastKey!==prev) {
+        const finish=performance.now();
+        if (!active.frames.length) {
+          active.gpu=!!this.volumes.accelerated;
+          active.end=finish-active.start;
+          active.pixels=this.volumes.frame.width*this.volumes.frame.height;
+        }
+        active.frames.push(finish-start);
+      }
       return result;
     };
     window.dragProbe={rows,close(){
@@ -82,7 +106,7 @@ export async function phoneDrags(page,cdp,tap) {
       assert.equal(rows.length,8);
       groups.push({gap,...summarizeDrags(rows),rows});
     }
-    return {groups,...summarizeDrags(groups.flatMap(group=>group.rows))};
+    return {groups,...summarizeGroups(groups)};
   } finally {
     await page.evaluate(()=>window.dragProbe.close());
     await tap("#center");

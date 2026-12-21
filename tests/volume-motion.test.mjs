@@ -359,3 +359,70 @@ test("a lost galaxy context redraws the held pose in software and never reuses a
   assert.equal(v.accelerated,false);
   assert.ok(v.frame.data.some(value=>value>0));
 });
+
+test("resuming from full detail retains one GPU particle set and texture size", async () => {
+  const id="andromeda", node={id,category:"galaxies"};
+  const v=new Volumes(), draws=[];
+  v.load(id);
+  v.layer={};
+  v.paint={
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData() {},
+  };
+  v.glints=()=>{};
+  await v.prepareMotion(v.model);
+  const canvas={};
+  v.galaxyGPU={draw(model,m,{width,height}){
+    draws.push({model,width,height});
+    return Object.assign(canvas,{width,height});
+  }};
+  const render=pose=>v.draw({drawImage(){}},node,220,220,440,pose);
+  const home=homePose(id);
+  render({...home,autoOrbit:true});
+  const a={...turn(home,.1,.2),dragging:true};
+  render(a);
+  a.dragging=false;
+  v.moved=-Infinity;
+  render(a);
+  const end=performance.now()+5000;
+  while(!v.detail.image && performance.now()<end)
+    await new Promise(r=>setTimeout(r,5));
+  render(a);
+  assert.equal(v.accelerated,false);
+  assert.ok(v.frame.data);
+  render({...turn(a,.2,.1),dragging:true});
+  assert.equal(v.accelerated,true);
+  assert.equal(draws.length,3);
+  for(const draw of draws) {
+    assert.equal(draw.model,v.motionModel);
+    assert.equal(draw.width,draws[0].width);
+    assert.equal(draw.height,draws[0].height);
+  }
+});
+
+test("a software drag reuses scratch data after an orbit and releases it on navigation", async () => {
+  const v=new Volumes(), id="andromeda", node={id,category:"galaxies"};
+  v.load(id);
+  await v.prepareMotion(v.model);
+  v.galaxyGPU=null;
+  v.layer={};
+  v.paint={
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData() {},
+  };
+  v.glints=()=>{};
+  const paint=pose=>v.draw({drawImage(){}},node,250,250,500,pose);
+  const home=homePose(id);
+  paint({...home,dragging:true});
+  const frame=v.frame, grid=v.dragCache.grid;
+  const before=frame.data.slice();
+  paint({...turn(home,.2,.1),autoOrbit:true});
+  assert.notEqual(v.frame,frame);
+  paint({...turn(home,.8,.2),dragging:true});
+  assert.equal(v.frame,frame);
+  assert.equal(v.dragCache.grid,grid);
+  assert.notDeepEqual(frame.data,before);
+  v.load("milky-way");
+  assert.equal(v.dragFrame,null);
+  assert.equal(v.dragCache.grid,undefined);
+});
