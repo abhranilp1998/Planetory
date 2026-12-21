@@ -31,7 +31,8 @@ try {
   cpSync(join(source, "node_modules"), join(cwd, "node_modules"), {
     recursive: true,
   });
-  const development = ["time-travel","shower-journey","development"];
+  const development = ["time-travel","shower-journey","development",
+    ...(engines.includes("chrome") ? ["app-install"] : [])];
   const standard = checks ? ["p1", ...development, "accessibility", "quick-jump", "cache-upgrade", "auto-rotate", "orbit-focus",
     ...(engines.includes("chrome") ? ["orbit-touch"] : [])] : focused ? ["p1", "quick-jump"] : [
     "p1",

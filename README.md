@@ -20,6 +20,14 @@ Scroll over a description to read it, or over the exposed sky to zoom. Over a ro
 
 The [audit and issue register](research/audit/README.md) links the reproducible inventories, evidence and known limits. On browsers that report Data Saver, the Earth view skips night lights and the cloud image. Descent also skips that cloud image. The base map, zoom and controls remain available.
 
+## Install on Android
+
+On a site serving this version, open Orbital Atlas in a regular Chrome tab. In the ⋮ menu choose [**Install and create shortcut → Install**](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid). Some versions use **Add to Home screen → Install**. A shortcut opens a browser tab. The installed atlas opens Explorer in its own window and still needs a network connection.
+
+All four app pages share one [manifest](dist/manifest.webmanifest). Its relative launch URL and scope keep the app inside its hosting directory, including `/Planetory/` on GitHub Pages. Chrome uses the resolved launch URL as its identity. Opening a Night Sky link or changing cities does not create a second app. A temporary USB preview disappears when its server closes, so use the published URL for a permanent installation.
+
+After [browser setup](#browser-rendering-checks), run `node app-install.mjs` from `tests/rendering` to check both hosting paths with a disposable Chrome profile. The test verifies installation eligibility without installing an app. The three launcher icons are compiled from [the existing mark](dist/assets/mark.svg) with `node app-icons.mjs` in the same directory.
+
 ## Run locally
 
 From the repository root, start a local HTTP server.

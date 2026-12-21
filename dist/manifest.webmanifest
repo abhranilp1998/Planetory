@@ -1,0 +1,28 @@
+{
+  "name": "Orbital Atlas",
+  "short_name": "Orbital Atlas",
+  "description": "Explore Earth, the Solar System, deep space and the night sky above your horizon.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#070a0e",
+  "background_color": "#070a0e",
+  "icons": [
+    {
+      "src": "./assets/atlas-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/atlas-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/atlas-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

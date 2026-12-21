@@ -55,6 +55,7 @@ for (const file of [
     "style-src 'self'",
     "img-src 'self'" + (file === "atmosphere.html" ? " https://tiles.maps.eox.at" : ""),
     "font-src 'self'",
+    ...(source.includes('<link rel="manifest"') ? ["manifest-src 'self'"] : []),
     "connect-src " + (file === "cosmos.html" ? SOLAR_WIND_FEED :
       file === "atmosphere.html" ? "'self' https://api.panoramax.xyz/api/search https://panoramax.openstreetmap.fr/derivates/ https://panoramax.ign.fr/derivates/ https://photon.komoot.io/api/ https://tiles.openfreemap.org https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" : "'none'"),
   ];

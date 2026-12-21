@@ -18,10 +18,18 @@ function* files(dir) {
   }
 }
 
+const appIcons = [
+  ["assets/atlas-192.png", 192, "any"],
+  ["assets/atlas-512.png", 512, "any"],
+  ["assets/atlas-maskable.png", 512, "maskable"],
+];
+
 test("Pages receives only site files, with no hidden paths or links", () => {
   const html = [];
   for (const path of files(root)) {
-    if (relative(root, path) === "assets/textures/mars-mola.png") {
+    const name = relative(root, path);
+    if (name === "manifest.webmanifest" || appIcons.some(([file]) => file === name)) continue;
+    if (name === "assets/textures/mars-mola.png") {
       // Permit only the reviewed numeric slope map, never arbitrary PNGs.
       assert.equal(createHash("sha256").update(readFileSync(path)).digest("hex"),
         "7e4f3680a39d3f5c93d97badcfe64884e5b09d1a09c24f687bf51f0c1f476cec");
@@ -57,6 +65,11 @@ test("Each page enforces local code and styling, exact import maps and limited c
     )?.[1];
     assert.ok(policy, file);
     const parts = policy.split("; ");
+    const manifests = [...html.matchAll(/<link rel="manifest" href="([^"]+)" \/>/g)];
+    const app = !file.endsWith("credits.html");
+    assert.deepEqual(manifests.map(m => m[1]), app ? ["./manifest.webmanifest"] : [], file);
+    assert.deepEqual(parts.filter(rule => rule.startsWith("manifest-src")),
+      app ? ["manifest-src 'self'"] : [], file);
     for (const rule of [
       "default-src 'none'",
       "base-uri 'none'",
@@ -108,6 +121,28 @@ test("Each page enforces local code and styling, exact import maps and limited c
       const asset = resolve(root, dirname(file), path.split("?")[0]);
       assert.ok(asset.startsWith(root) && statSync(asset).isFile(), path);
     }
+  }
+});
+
+test("one standalone app starts in its own directory with Android launcher icons", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "manifest.webmanifest"), "utf8"));
+  assert.equal(manifest.name, "Orbital Atlas");
+  assert.equal(manifest.display, "standalone");
+  assert.ok(!manifest.prefer_related_applications);
+  for (const base of ["https://example.org/Planetory/", "http://127.0.0.1:4176/"]) {
+    const url = new URL("manifest.webmanifest", base);
+    assert.equal(new URL(manifest.scope, url).href, base);
+    assert.equal(new URL(manifest.start_url, url).href, base);
+  }
+  for (const [file, size, purpose] of appIcons) {
+    const icon = manifest.icons.find(item => item.src === "./" + file);
+    assert.equal(icon?.type, "image/png", file);
+    assert.equal(icon.sizes, size + "x" + size);
+    assert.equal(icon.purpose ?? "any", purpose);
+    const png = readFileSync(join(root, file));
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
   }
 });
 
