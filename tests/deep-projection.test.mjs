@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Volumes } from "../dist/volumes.js";
 import { CosmicScene } from "../dist/cosmic-scene.js";
 import { objects } from "../dist/cosmic-objects.js";
 import { turn } from "../dist/orientation.js";
@@ -22,6 +23,7 @@ function view(id) {
     w: 390,
     h: 844,
     node: n,
+    volumes: new Volumes(),
     points: new Map(),
     chartPages: new Map(),
     orbitScene: true,

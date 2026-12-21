@@ -838,17 +838,22 @@ export class CosmicScene {
       (this.touring && !this.reduced.matches) ||
       Math.abs(this.goalZoom - this.zoom) > .001 ||
       Math.abs(this.goalX - this.panX) > .1 || Math.abs(this.goalY - this.panY) > .1);
-    // A display callback already limits the active frame rate. Throttle
-    // only passive updates, including when an open panel pauses the camera.
+    // Galaxy glints need only occasional updates while the camera rests.
+    // Keep the refresh callback active for input and completed detail work.
+    const restingGalaxy = this.node?.category === "galaxies" && !moving &&
+      !this.previewing && !this.zoomChanged && !this.inspecting;
+    const interval = restingGalaxy ? (this.reduced.matches ? 200 : 80)
+      : this.reduced.matches ? 90 : 32;
     if (
       this.node &&
       this.w &&
-      (moving || this.previewing || this.zoomChanged || this.blast?.playing || dt >= (this.reduced.matches ? 90 : 32))
+      (moving || this.previewing || this.zoomChanged || this.blast?.playing ||
+        this.volumes.detail?.image || dt >= interval)
     ) {
       this.tick = t;
       this.cameraMoving = moving || (this.zoomChanged && !this.reduced.matches);
       this.zoomChanged = false;
-      if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, 0.065);
+      if (!this.reduced.matches) this.clock += Math.min(dt * 0.001, restingGalaxy ? 0.11 : 0.065);
       if (rotating) {
         Object.assign(this, orbitStep(this, dt));
       }

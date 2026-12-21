@@ -271,3 +271,26 @@ test("recenter paints home on the next callback even before the passive interval
     assert.deepEqual(draws,[[1,0]]);
   }
 });
+
+test("resting galaxies slow passive painting and wake on detail, drag and rotation", t => {
+  const original=globalThis.document;
+  globalThis.document={hidden:false,querySelector:()=>null};
+  t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document});
+  for(const matches of [false,true]){
+    const scene=view("andromeda"), draws=[];
+    Object.assign(scene,{tick:0,clock:0,zoomChanged:false,reduced:{matches},
+      resume(){},showApproach(){},draw(t){draws.push(t)}});
+    for(let i=1;i<=60;i++)scene.frame(i*1000/60);
+    assert.equal(draws.length,matches?5:12);
+    assert.ok(matches?scene.clock===0:scene.clock>.98);
+    scene.volumes.detail={image:{}};
+    scene.frame(1008);
+    scene.volumes.cancelDetail();
+    scene.dragging=true;
+    scene.frame(1016);
+    scene.dragging=false;
+    scene.autoOrbit=true;
+    scene.frame(1024);
+    assert.deepEqual(draws.slice(-3),[1008,1016,1024]);
+  }
+});
