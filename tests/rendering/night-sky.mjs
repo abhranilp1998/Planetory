@@ -138,6 +138,15 @@ async function journey(page) {
   await page.locator(".oi-dialog[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.locator(".oi-dialog[open]").waitFor({state:"hidden"});
+  // Go back as soon as the URL changes, before the view necessarily paints.
+  await tap("#enter-object");
+  await page.waitForURL("**#jupiter");
+  await page.goBack();
+  await page.waitForURL("**#night-sky");
+  await page.waitForTimeout(350);
+  await page.locator('.map-pin.located[data-id="jupiter"]').waitFor();
+  assert.ok(await page.locator("#closer").isDisabled());
+
   await tap("#enter-object");
   await page.waitForURL("**#jupiter");
   await page.waitForSelector("#sky-stage:not(.night)");

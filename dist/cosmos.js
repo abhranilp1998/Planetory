@@ -683,6 +683,9 @@ function paintRoute(n) {
   $("#subject").classList.add("entering");
 }
 function route() {
+  // Visit and an immediate Back can both change the URL before either
+  // hashchange runs. Repainting the still-active chart would erase its pin.
+  if (current?.id === "night-sky" && location.hash === "#night-sky" && night.selected) return;
   if (dialog.open) dialog.close();
   inspect(false);
   endTour(false);
