@@ -1,6 +1,6 @@
 # Development checklist · interface, science and exploration
 
-Baseline [41df0a3](https://github.com/abhranilp1998/Planetory/commit/41df0a312d2697e9947bb77b7e482cb6c33d02a0) on development/ideas. Work and tests stay local. The release workflow remains restricted to main.
+Baseline [41df0a3](https://github.com/abhranilp1998/Planetory/commit/41df0a312d2697e9947bb77b7e482cb6c33d02a0) on development/ideas. GitHub runs read-only checks on development pushes. The release workflow remains restricted to main.
 
 ## Plan and acceptance
 
@@ -78,7 +78,7 @@ Local verification on development/ideas included the following runs. The motion 
 | Exoplanet surfaces | 74 maps compared per engine |
 | Navigation | All three engines completed Universe → Moon → Universe and the flight stops. Six planetary systems were dragged in all six rendering combinations |
 | Motion | Fine wheel deltas, preview exit, adaptive resolution and nine-scene cadence checks passed in each engine. Main-belt rotation was also checked by comparing canvas pixels before and after Pause |
-| Publication | Syntax, regenerated import maps and whitespace checks passed. Workflow YAML parsed locally. The Pages workflow is unchanged. No hosted checks have run for these commits |
+| Publication | Syntax, regenerated import maps and whitespace checks passed. Workflow YAML parsed locally. The Pages workflow is unchanged |
 
 Desktop Andromeda draws averaged 60 per second in the earlier Chrome sample, 47.6 in WebKit and 37.4 in Firefox. The WebKit timing overlapped other checks. These are diagnostic samples on this host. The timing tests check continued motion and response to input, without enforcing a fixed frame rate. The full historical standard suite was not rerun as one unit after the new features.
 
@@ -129,4 +129,4 @@ node --test tests/experiments.test.mjs
 3. **Fixed in the combined run.** Selecting the Moon and immediately pressing Info could open the previous planet’s panel before the hash change was processed. The panel then disappeared. A [regression](../../tests/rendering/development.mjs) issues both actions in one browser task and checks Moon details, focus and Back. It failed before the fix. The action now waits for the requested destination.
 4. **Open device checks.** Repeat on a fixed build with a physical iPhone, Android, assistive technologies and real gestures. Compare Andromeda frame gaps at sustained load. Include the later P3 experiments. Verify energy use while unplugged.
 5. **Open scientific evidence.** Recheck the 11 period differences and 63 missing study associations when new catalog evidence arrives. Preserve the unresolved labels. Check the next annual meteor calendar separately before applying year-specific windows outside 2027.
-6. **Open hosted checks.** Review the first three-engine GitHub run once these commits are pushed. A scheduled run needs the workflow on the default branch. No release or merge is part of this review.
+6. **Hosted touch regression.** In the [first branch run](https://github.com/abhranilp1998/Planetory/actions/runs/50742544076), Firefox and WebKit passed. Chrome stayed at 420 km after a reduced-motion swipe and tap on Descend. Its other nine task groups passed. The failure screenshot showed the selected layer after the timeout, without an input trace. The missed action did not recur in 27 local replays. At 390 × 844, the button started below the viewport. The test now finishes scrolling, verifies a stable, unobstructed target, taps once and checks the pointer and click sequence along with the resulting layer. The original cause remains unconfirmed. Monitor [development runs](https://github.com/abhranilp1998/Planetory/actions/workflows/checks.yml?query=branch%3Adevelopment%2Fideas) for recurrence.

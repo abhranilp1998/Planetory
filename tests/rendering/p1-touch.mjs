@@ -57,8 +57,40 @@ export async function touch(page, url, shot) {
     await layer("mesosphere");
     await swipe(-1);
     await layer("thermosphere");
-    await page.locator("#descend").tap();
-    await layer("mesosphere");
+    // Descend starts below the fold at 390 × 844. Finish the scroll and
+    // check the tap point against the sticky canvas before sending input.
+    const descend = page.locator("#descend");
+    await descend.scrollIntoViewIfNeeded();
+    const target = await descend.evaluate(async button => {
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+      await frame();
+      const first = button.getBoundingClientRect();
+      await frame();
+      const box = button.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return {
+        stable: box.x === first.x && box.y === first.y,
+        visible: box.top >= 0 && box.bottom <= innerHeight,
+        hit: document.elementFromPoint(x, y)?.closest("button")?.id,
+      };
+    });
+    assert.deepEqual(target, { stable: true, visible: true, hit: "descend" });
+    const events = await descend.evaluateHandle(button => {
+      const seen = [];
+      for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
+        button.addEventListener(type, () => seen.push(type), { once: true });
+      return seen;
+    });
+    try {
+      await descend.tap();
+      await layer("mesosphere");
+      assert.deepEqual(await events.jsonValue(), ["pointerdown", "pointerup", "click"]);
+    } catch (error) {
+      console.error("Descend tap events", await events.jsonValue());
+      throw error;
+    } finally {
+      await events.dispose();
+    }
     assert.match(await page.locator("#map-state").innerText(), /Loading satellite/);
     await shot("redirected");
     await swipe(1);
