@@ -140,6 +140,40 @@ async function journey(page) {
   assert.equal(await page.locator("#night-clear").isVisible(),false);
 }
 
+// Exercise both the resting chart and an active selection. The clock and
+// credits occupy different corners in short landscape and tablet layouts.
+async function layout(page) {
+  await page.reload();
+  await page.locator("#night-time small").waitFor();
+  await page.evaluate(() => document.documentElement.style.fontSize="150%");
+  for (const [width,height] of [[320,568],[568,320],[768,1024]]) {
+    await page.setViewportSize({width,height});
+    for (const selected of [false,true]) {
+      if (selected) {
+        await page.locator("#night-list").tap();
+        await page.locator('.night-plan [data-locate="jupiter"]').tap();
+      }
+      await page.waitForTimeout(150);
+      const problems=await page.evaluate(()=>{
+        const rect=s=>document.querySelector(s).getBoundingClientRect();
+        const t=rect("#night-time"), h=rect("#sky-title");
+        const errors=[];
+        if(t.bottom>=h.top && t.left<h.right && h.left<t.right) errors.push("clock overlaps title");
+        if(t.right>innerWidth || t.left<0 || document.documentElement.scrollWidth>innerWidth)
+          errors.push("horizontal overflow");
+        for(const el of document.querySelectorAll("#night-tools button, .object-actions > *")){
+          const r=el.getBoundingClientRect();
+          if (r.width && !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+            errors.push(el.id+" is covered");
+        }
+        return errors;
+      });
+      assert.deepEqual(problems,[],width+"×"+height+" selected="+selected);
+    }
+    await page.locator("#night-clear").tap();
+  }
+}
+
 try {
   for (const engine of engines.length ? engines : ["chrome","webkit","firefox"]) {
     const browser = await launch(engine);
@@ -157,6 +191,8 @@ try {
       console.log(engine, "all chart targets, notes and row returns passed");
       await journey(page);
       console.log(engine, "maximum zoom, travel, Back and horizon changes passed");
+      await layout(page);
+      console.log(engine, "large-text phone, short landscape and tablet controls passed");
       assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
   }

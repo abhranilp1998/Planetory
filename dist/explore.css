@@ -1777,10 +1777,14 @@
   #sky-stage.night .object-actions { gap: 4px }
   #sky-stage.night .object-actions > * { padding-inline: 7px }
 }
-@media (max-width: 730px) and (max-height: 400px) {
+/* Reserve the right side for credits when enlarged tablet text wraps. */
+@media (min-width: 731px) and (max-width: 1100px) and (min-height: 560px) {
+  #sky-stage.night[data-chart] #subject { max-width: calc(100vw - 280px) }
+}
+@media (min-width: 550px) and (max-width: 730px) and (max-height: 400px) {
   #sky-stage.night #night-time { margin-top: 1px }
-  #sky-stage.night #subject .object-actions { flex-wrap: nowrap }
-  #sky-stage.night #subject .object-actions > * {
+  #sky-stage.night[data-chart] #subject .object-actions { flex-wrap: nowrap }
+  #sky-stage.night[data-chart] #subject .object-actions > * {
     font-size: 11px;
     padding-inline: 6px;
     white-space: normal;
