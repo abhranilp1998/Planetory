@@ -6,6 +6,7 @@ import { objects, sourceFileFor, galaxyIds } from "../dist/cosmic-objects.js";
 import { factsFor, referencesFor, relatedObjects } from "../dist/object-details.js";
 import { scaleFor } from "../dist/object-scale.js";
 import { SOURCES, PLANETS, METEOR_SHOWERS, orbitalPosition, exoplanetPosition } from "../dist/astronomy.js";
+import { cities } from "../dist/night-guide.js";
 import { lensRange } from "../dist/orbit-focus.js";
 import { zoomLimit } from "../dist/close-view.js";
 import { figure, homePose, turn } from "../dist/orientation.js";
@@ -498,9 +499,10 @@ export async function buildAudit() {
       sample(id, "focus-" + i, name, "image guide");
     });
   }
-  // These short lists are private to UI modules. Read names only, no DOM/eval.
+  // Keep the published sample IDs stable when moving the shared city data.
+  cities.forEach(([name], i) => sample("night-sky", "night-controls.js-" + i, name, "preset"));
+  // The solar layers are private to the UI. Read names only, no DOM/eval.
   for (const [parent, file, pattern] of [
-    ["night-sky", "night-controls.js", /^  \["([^"]+)", [-\d]/gm],
     ["sun", "solar-layers.js", /^    "([^"]+)",\n    "[^"]+",\n    "[^"]+",/gm],
   ]) {
     const matches = [...readFileSync(asset(file), "utf8").matchAll(pattern)];
