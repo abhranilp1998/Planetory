@@ -2,7 +2,7 @@ import { remnantAsset } from "./remnant-view.js";
 import { remnantIds } from "./supernovae.js";
 import { redshiftAsset, redshiftCount } from "./redshift-field.js";
 import { makeVolume, volumeIds } from "./volume-models.js";
-import { volumeCamera, volumePixels, volumePoint } from "./volume-raster.js";
+import { volumeCamera, volumePixels, volumePoint, volumeSteps } from "./volume-raster.js";
 import { rasterWindow } from "./raster-window.js";
 import { gpuLens } from "./lens-gl.js";
 import { lensPixels } from "./volume-lensing.js";
@@ -61,6 +61,7 @@ export class Volumes {
   }
   load(id, supplied) {
     if (id === this.id) return;
+    this.cancelDetail();
     this.id = id;
     this.model = supplied || makeVolume(id);
     this.cache = {};
@@ -181,6 +182,26 @@ export class Volumes {
     }
     ctx.restore();
   }
+  cancelDetail() {
+    this.detail = null;
+  }
+  // Keep the last complete frame visible. A new pose invalidates the job
+  // before its next slice and only draw() can commit completed pixels.
+  async refine(job, m, area) {
+    const image = this.paint.createImageData(area.width, area.height);
+    const steps = volumeSteps(this.model, m, area.width, image.data, this.detailCache ??= {}, area);
+    while (this.detail === job) {
+      const until = performance.now() + 4;
+      do {
+        if (steps.next().done) {
+          job.image = image;
+          return;
+        }
+      } while (performance.now() < until);
+      if (globalThis.scheduler?.yield) await scheduler.yield();
+      else await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  }
   draw(ctx, node, x, y, width, pose, clock = 0) {
     if (!hasVolume(node) || !(width > 0) || !Number.isFinite(width))
       return false;
@@ -212,7 +233,10 @@ export class Volumes {
         ? this.motionBudget
         : 1850000;
     const area = rasterWindow(ctx, x, y, width / 2, width / 2, budget);
-    if (!area) return true;
+    if (!area) {
+      this.cancelDetail();
+      return true;
+    }
     if (!this.layer) {
       this.layer = document.createElement("canvas");
       this.paint = this.layer.getContext("2d");
@@ -232,7 +256,23 @@ export class Volumes {
       !this.frame || this.layer.width !== n || this.layer.height !== h;
     const key = [poseKey, area.u, area.v, area.du, area.dv].join(",");
     const tick = animated ? Math.floor(clock * (moving ? 26 : 18)) : 0;
-    if (resized || this.lastKey !== key || this.tick !== tick) {
+    const refine = !animated && !moving && resized && this.lastKey === key;
+    if (this.detail && (!refine || this.detail.width !== n || this.detail.height !== h))
+      this.cancelDetail();
+    if (refine) {
+      if (!this.detail) {
+        this.detail = {width:n, height:h};
+        area.galaxy = node.category === "galaxies";
+        this.refine(this.detail, m, area);
+      }
+      if (this.detail.image) {
+        this.layer.width = n;
+        this.layer.height = h;
+        this.frame = this.detail.image;
+        this.paint.putImageData(this.frame, 0, 0);
+        this.cancelDetail();
+      }
+    } else if (resized || this.lastKey !== key || this.tick !== tick) {
       if (resized) {
         this.layer.width = n;
         this.layer.height = h;

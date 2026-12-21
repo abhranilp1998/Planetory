@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { makeVolume } from "../dist/volume-models.js";
 import { galaxyIds } from "../dist/cosmic-objects.js";
+import { Volumes } from "../dist/volumes.js";
 import { volumeCamera, volumePixels } from "../dist/volume-raster.js";
 import { homePose, turn } from "../dist/orientation.js";
 
@@ -69,4 +70,48 @@ test("Close galaxy views increase local contrast without washing out the field",
       assert.ok(Math.abs(after.mean-before.mean)<1,id+" brightness");
     }
   }
+});
+
+test("a new drag cancels fine detail before it can replace the moving image", async () => {
+  const v = new Volumes();
+  const node = {id:"andromeda",category:"galaxies"};
+  const ctx = {drawImage(){}};
+  const frames = [];
+  v.layer = {};
+  v.paint = {
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData:image=>frames.push(image),
+  };
+  v.glints = () => {};
+  let pose = homePose(node.id);
+  const draw = () => v.draw(ctx,node,420,420,840,pose);
+  draw();
+  const opening = v.frame;
+  v.moved = -Infinity;
+  draw();
+  const interrupted = v.detail;
+  assert.ok(interrupted);
+  assert.equal(v.frame,opening);
+  pose = turn(pose,0.3,0.12);
+  draw();
+  assert.equal(v.detail,null);
+  v.moved = -Infinity;
+  draw();
+  const next = v.detail;
+  assert.notEqual(next,interrupted);
+  const until=performance.now()+5000;
+  while(!next.image && performance.now()<until)
+    await new Promise(resolve=>setTimeout(resolve,5));
+  assert.ok(next.image);
+  assert.equal(interrupted.image,undefined);
+  assert.equal(frames.length,2);
+  draw();
+  assert.equal(frames.length,3);
+  assert.equal(v.frame,next.image);
+  assert.ok(v.frame.width>opening.width);
+  const w=v.frame.width;
+  assert.deepEqual(v.frame.data,volumePixels(v.model,volumeCamera(node.id,pose),w,
+    new Uint8ClampedArray(w*w*4),{},{galaxy:true,w:840}));
+  draw();
+  assert.equal(frames.length,3);
 });

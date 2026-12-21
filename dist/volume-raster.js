@@ -90,7 +90,7 @@ function glint(cores, p, n, du, dv, energy) {
     }
   }
 }
-function project(model, m, n, cache, area) {
+function* project(model, m, n, cache, area) {
   const { height = n, u: left = -1, v: top = 1, du = 2, dv = 2 } = area;
   const { gridWidth, softWidth, grid, halo, cores } = cache;
   const stride = gridWidth * 4, step = softWidth * 4;
@@ -116,8 +116,10 @@ function project(model, m, n, cache, area) {
   // Calling the hot loop repeatedly within a frame reduces WebKit's
   // first-view stalls without dropping samples or changing accumulation.
   const batch = 256 * 7;
-  for (let i = 0; i < data.length; i += batch)
+  for (let i = 0; i < data.length; i += batch) {
     projectRange(i, Math.min(data.length, i + batch));
+    if ((i + batch) % (batch * 24) === 0) yield;
+  }
 
   function projectRange(start, end) {
     for (let i = start; i < end; i += 7) {
@@ -186,7 +188,15 @@ function project(model, m, n, cache, area) {
 // sources. Bilinear splats avoid flickering when a star moves across a pixel.
 // Each particle retains its depth. Extinction is weighted toward the near
 // side of the scene, an approximation rather than full radiative transfer.
-export function volumePixels(model, m, n, out, cache = {}, area = {}) {
+export function volumePixels(model, m, n, out, cache, area) {
+  // Motion and thumbnails need their pixels in the current draw.
+  for (const _ of volumeSteps(model, m, n, out, cache, area)) { /* drain */ }
+  return out;
+}
+
+// A still image uses exactly the same particles and accumulation order.
+// The caller may abandon a partial result at any checkpoint.
+export function* volumeSteps(model, m, n, out, cache = {}, area = {}) {
   // Keep optical depth tied to projected density. The fine cores and output
   // are sampled only in the visible rectangle, even at the maximum zoom.
   const { height = n, u: left = -1, v: top = 1, du = 2, dv = 2 } = area;
@@ -210,7 +220,7 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
   const resolution = gridWidth - 2,
     h = softWidth - 2;
   const intensity = resolution * resolution * 0.00000174 * model.density;
-  project(model, m, n, cache, area);
+  yield* project(model, m, n, cache, area);
   soften(halo, softWidth, 3);
   if (model.remnant && resolution > 350)
     soften(grid, gridWidth, resolution > 560 ? 2 : 1);
@@ -222,71 +232,78 @@ export function volumePixels(model, m, n, out, cache = {}, area = {}) {
   if (blend && cache.line?.length !== stride) cache.line = new Float32Array(stride);
   const line = cache.line;
   const broad = h * h * 0.000000746 * model.density;
-  let p = 0;
-  for (let y = 0; y < height; y++) {
-    const v = (1 - top + ((y + 0.5) * dv) / height) / 2,
-      gy = v * resolution + 0.5,
-      b = v * h + 0.5,
-      ty = gy - (gy | 0),
-      dy = b - (b | 0);
-    const row = (gy | 0) * stride,
-      low = (b | 0) * step;
-    const smooth = blend && row >= stride && row + 2 * stride < grid.length;
-    if (smooth) {
-      for (let k = first; k < end; k++)
-        line[k] = cubic(grid, row + k, stride, ty, blend);
-    }
-    for (let x = 0; x < n; x++, p++) {
-      const u = (1 + left + ((x + 0.5) * du) / n) / 2,
-        gx = u * resolution + 0.5,
-        a = u * h + 0.5,
-        tx = gx - (gx | 0),
-        dx = a - (a | 0);
-      const i = row + (gx | 0) * 4,
-        j = i + stride,
-        l = low + (a | 0) * 4,
-        q = l + step;
-      const index = i - row;
-      const rounded = smooth && index >= 4 && index + 8 < stride;
-      const dust = (rounded ? cubic(line, index + 3, 4, tx, blend)
-        : sample(grid, i + 3, j + 3, tx, ty)) * intensity;
-      const transmission = 1 / (1 + dust);
-      const star = model.remnant ? Math.min(0.62, cores[p] * 0.35) : cores[p];
-      const haze = broad * (1 + 0.24 * star);
-      let r =
-        (rounded ? cubic(line, index, 4, tx, blend)
-          : sample(grid, i, j, tx, ty)) * intensity +
-        sample(halo, l, q, dx, dy) * haze;
-      let g =
-        (rounded ? cubic(line, index + 1, 4, tx, blend)
-          : sample(grid, i + 1, j + 1, tx, ty)) * intensity +
-        sample(halo, l + 1, q + 1, dx, dy) * haze;
-      let b =
-        (rounded ? cubic(line, index + 2, 4, tx, blend)
-          : sample(grid, i + 2, j + 2, tx, ty)) * intensity +
-        sample(halo, l + 2, q + 2, dx, dy) * haze;
-      const power = Math.max(r, g, b);
-      const dim = transmission / (0.058 + power);
-      const high = star * dim * 0.34;
-      r = r * (transmission + high) + star * 0.036;
-      g =
-        g * (transmission * (0.66 + 0.34 * transmission) + high) + star * 0.047;
-      b =
-        b * (transmission * (0.39 + 0.61 * transmission) + high) + star * 0.067;
-      r = r / (0.81 + r);
-      g = g / (0.81 + g);
-      b = b / (0.81 + b);
-      const fade = Math.min(
-        1,
-        (0.5 - Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5))) * 24,
-      );
-      const alpha = Math.max(r, g, b, 0.32 * (1 - transmission));
-      const k = 4 * p,
-        exposure = 255 / (alpha + 0.00001);
-      out[k] = r * exposure;
-      out[k + 1] = g * exposure;
-      out[k + 2] = b * exposure;
-      out[k + 3] = alpha * 255 * fade;
+  for (let y = 0; y < height; y += 8) {
+    paintRows(y, Math.min(height, y + 8));
+    yield;
+  }
+
+  function paintRows(start, stop) {
+    let p = start * n;
+    for (let y = start; y < stop; y++) {
+      const v = (1 - top + ((y + 0.5) * dv) / height) / 2,
+        gy = v * resolution + 0.5,
+        b = v * h + 0.5,
+        ty = gy - (gy | 0),
+        dy = b - (b | 0);
+      const row = (gy | 0) * stride,
+        low = (b | 0) * step;
+      const smooth = blend && row >= stride && row + 2 * stride < grid.length;
+      if (smooth) {
+        for (let k = first; k < end; k++)
+          line[k] = cubic(grid, row + k, stride, ty, blend);
+      }
+      for (let x = 0; x < n; x++, p++) {
+        const u = (1 + left + ((x + 0.5) * du) / n) / 2,
+          gx = u * resolution + 0.5,
+          a = u * h + 0.5,
+          tx = gx - (gx | 0),
+          dx = a - (a | 0);
+        const i = row + (gx | 0) * 4,
+          j = i + stride,
+          l = low + (a | 0) * 4,
+          q = l + step;
+        const index = i - row;
+        const rounded = smooth && index >= 4 && index + 8 < stride;
+        const dust = (rounded ? cubic(line, index + 3, 4, tx, blend)
+          : sample(grid, i + 3, j + 3, tx, ty)) * intensity;
+        const transmission = 1 / (1 + dust);
+        const star = model.remnant ? Math.min(0.62, cores[p] * 0.35) : cores[p];
+        const haze = broad * (1 + 0.24 * star);
+        let r =
+          (rounded ? cubic(line, index, 4, tx, blend)
+            : sample(grid, i, j, tx, ty)) * intensity +
+          sample(halo, l, q, dx, dy) * haze;
+        let g =
+          (rounded ? cubic(line, index + 1, 4, tx, blend)
+            : sample(grid, i + 1, j + 1, tx, ty)) * intensity +
+          sample(halo, l + 1, q + 1, dx, dy) * haze;
+        let b =
+          (rounded ? cubic(line, index + 2, 4, tx, blend)
+            : sample(grid, i + 2, j + 2, tx, ty)) * intensity +
+          sample(halo, l + 2, q + 2, dx, dy) * haze;
+        const power = Math.max(r, g, b);
+        const dim = transmission / (0.058 + power);
+        const high = star * dim * 0.34;
+        r = r * (transmission + high) + star * 0.036;
+        g =
+          g * (transmission * (0.66 + 0.34 * transmission) + high) + star * 0.047;
+        b =
+          b * (transmission * (0.39 + 0.61 * transmission) + high) + star * 0.067;
+        r = r / (0.81 + r);
+        g = g / (0.81 + g);
+        b = b / (0.81 + b);
+        const fade = Math.min(
+          1,
+          (0.5 - Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5))) * 24,
+        );
+        const alpha = Math.max(r, g, b, 0.32 * (1 - transmission));
+        const k = 4 * p,
+          exposure = 255 / (alpha + 0.00001);
+        out[k] = r * exposure;
+        out[k + 1] = g * exposure;
+        out[k + 2] = b * exposure;
+        out[k + 3] = alpha * 255 * fade;
+      }
     }
   }
   return out;

@@ -76,6 +76,7 @@ node --test tests/*.test.mjs
 
 - Hold the Moon on a phone to open a compact preview. Tap **View details**, **Fly closer** or the close button. The card keeps Earth's controls clear. On a desktop, hover an orbital path and zoom to see the magnification beside the toolbar.
 - Close-ups start with a slow camera orbit. **Pause** stops it for this tab across both viewers. **Auto-rotate** resumes. Drag to take control of one view. On touchscreens you can tap **Auto-rotate** immediately after a drag, even when the browser omits the click after a swipe. The orbit takes about one minute and is independent of the physical rotation and simulation clock. Reduced motion starts with the camera still. Survey and system maps retain their reference view.
+- When you stop steering a 3D galaxy, the view stays visible as it sharpens. Moving again cancels the previous detail pass.
 - In Atmosphere, swipe the globe to change layers or drag sideways to turn it. Tap **Ascend** or **Descend** straight after either gesture to move one layer.
 - Open **Time rate**, choose a date between 1800 and 2050 and press **Show orbits**. The solar map pauses at midnight UTC. Choose **Return to now** to resume. Meteor activity in 2027 uses the [IMO calendar](https://www.imo.net/files/data/calendar/cal2027.pdf#page=25).
 - Open **Info → Overview** for the model explanation, including gaps in moon maps. In **Sources** on Kepler-32 c, expand **Trace this orbit** and move the input slider. In the main belt, search for Apollonia and open **Compare rotation periods**.

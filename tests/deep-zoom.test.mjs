@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { objects } from "../dist/cosmic-objects.js";
+import { Volumes } from "../dist/volumes.js";
 import { CosmicScene } from "../dist/cosmic-scene.js";
 import { turn } from "../dist/orientation.js";
 import { viewVector } from "../dist/orbit-camera.js";
@@ -14,6 +15,7 @@ function view(id, w = 390, h = 844) {
     canvas: {},
     glCanvas: {},
     clusters: {},
+    volumes: new Volumes(),
     front: { canvas: {}, setTransform() {} },
     subjectTarget: { setAttribute() {} },
     points: new Map(),

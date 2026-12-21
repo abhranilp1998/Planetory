@@ -210,6 +210,7 @@ export class CosmicScene {
       this.frameId = requestAnimationFrame(this.frame);
   }
   stop() {
+    this.volumes.cancelDetail();
     this.cancelWheel();
     cancelAnimationFrame(this.frameId);
     this.frameId = 0;
@@ -360,6 +361,7 @@ export class CosmicScene {
     this.hovered = null;
     this.stage.style.cursor = "";
     if (old?.id === "moons" && n !== old) finishMoonGallery(false);
+    this.volumes.cancelDetail();
     this.node = n;
     this.pairSummary?.remove();
     this.stage.querySelector("#subject")?.classList.toggle("stellar-pair-view", !!(n.skyPair || n.radiusPair));
