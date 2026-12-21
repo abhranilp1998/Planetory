@@ -16,6 +16,13 @@ async function experiment(page,id) {
   const box=page.locator(".atlas-experiment");
   await box.locator("output").filter({hasText:/./}).waitFor();
   const canvas=box.locator("canvas");
+  const caption=box.locator(".experiment-evidence");
+  assert.match(await caption.innerText(),{
+    shadow:/Calculated outline/,encounter:/Gravity simulation/,
+    evolution:/Solar evolution model/,scattering:/Single scattering model/,tycho:/Measured elevation/,
+  }[id]);
+  assert.equal(await canvas.getAttribute("aria-describedby"),await caption.getAttribute("id"));
+  assert.ok(await box.locator("a").last().getAttribute("href"));
   const pixels=()=>canvas.evaluate(c=>c.toDataURL());
   const first=await pixels();
   assert.ok(first.length>14000,"render contains detail");

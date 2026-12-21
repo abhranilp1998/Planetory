@@ -6,6 +6,13 @@ const experiments = {
   scattering: ["Color of sunlight", () => import("./scattering.js")],
   tycho: ["Tycho relief", () => import("./tycho.js")],
 };
+const evidence = {
+  shadow: "Calculated outline · Illustrative glow",
+  encounter: "Gravity simulation · Illustrative starting positions",
+  evolution: "Solar evolution model · Compressed disk sizes",
+  scattering: "Single scattering model · Illustrative colors",
+  tycho: "Measured elevation · Simulated lighting and relief scale",
+};
 function make(tag, text = "", cls = "") {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -61,7 +68,7 @@ async function openExperiment(id, trigger) {
     if (!dialog.open) return;
     const study = await module.create(trigger.dataset.start,lifetime.signal);
     if (!dialog.open) return;
-    mount(body, study, lifetime.signal);
+    mount(body, study, lifetime.signal, evidence[id]);
   } catch (error) {
     if (!dialog.open) return;
     lifetime.abort();
@@ -70,11 +77,14 @@ async function openExperiment(id, trigger) {
   }
 }
 
-function mount(body, study, signal) {
+function mount(body, study, signal, evidenceLabel) {
+  const caption = make("p",evidenceLabel,"experiment-evidence");
+  caption.id = "experiment-evidence";
   const canvas = make("canvas");
   canvas.width = 720;
   canvas.height = 440;
   canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-describedby",caption.id);
   canvas.setAttribute("aria-label",study.description);
   const ctx = canvas.getContext("2d");
   const readout = make("output");
@@ -156,7 +166,7 @@ function mount(body, study, signal) {
   actions.append(action("Reset",()=>ranges.forEach(({value},i)=>set(i,value))));
   const ref = make("a",study.source[0]);
   Object.assign(ref,{href:study.source[1],target:"_blank",rel:"noopener noreferrer"});
-  body.replaceChildren(canvas,readout,controls,actions,make("p",study.description),ref);
+  body.replaceChildren(caption,canvas,readout,controls,actions,make("p",study.description),ref);
   // One finger scrubs. A second finger can adjust scale on the lunar view.
   const fingers = new Map();
   const distance = () => {
