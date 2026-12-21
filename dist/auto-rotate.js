@@ -1,3 +1,4 @@
+import { bindTouchButton } from "./touch-button.js";
 import { icon } from "./icons.js";
 import { turn } from "./orientation.js";
 
@@ -45,6 +46,7 @@ export function rotationControls(scene) {
     eligible = !!control;
     automatic = start;
     manual = false;
+    if (button) bindTouchButton(button);
     if (button) button.onclick = () => {
       paused = !!scene.autoOrbit;
       manual = false;
