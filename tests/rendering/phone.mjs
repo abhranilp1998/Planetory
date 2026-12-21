@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { serve } from "./server.mjs";
 import { configure } from "./browsers.mjs";
 import assert from "node:assert/strict";
+import {phoneDrags} from "./phone-drags.mjs";
 import {sleepDisplay} from "./phone-display.mjs";
 
 const sleepAfter = process.argv.includes("--sleep");
@@ -16,6 +17,7 @@ function device() {
   const battery = adb("shell","dumpsys","battery");
   const ram = adb("shell","dumpsys","meminfo","com.android.chrome");
   console.log(JSON.stringify({
+    charging: /powered: true/.test(battery),
     level: battery.match(/level: (\d+)/)?.[1],
     temperatureTenthsC: battery.match(/temperature: (\d+)/)?.[1],
     chromePssKiB: ram.match(/TOTAL PSS:\s+(\d+)/)?.[1]
@@ -71,6 +73,10 @@ try {
       window.testLock=await navigator.wakeLock.request("screen");
     });
     await page.waitForTimeout(1700);
+    if (i<routes.length && path.endsWith("#andromeda") && process.argv.includes("--drags")) {
+      const report=await phoneDrags(page,cdp,tap);
+      console.log(JSON.stringify({path,gesture:"drag",...report}));
+    }
     await tap(action);
     if(action==="#zoom-in") await page.locator("#camera-value").waitFor();
     if(action==="#neighbors") await page.waitForURL("**#moon");
