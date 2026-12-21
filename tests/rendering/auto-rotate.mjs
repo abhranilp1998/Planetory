@@ -13,6 +13,32 @@ try {
     const errors=await configure(page,engine,false,url);
     page.setDefaultTimeout(15000);
     const toggle=page.locator("#auto-orbit");
+    async function touchTargets() {
+      const measurements = () => toggle.evaluate(button => {
+        const r=button.getBoundingClientRect();
+        const hit=[.08,.5,.92].every(x=>[.08,.5,.92].every(y=>
+          button.contains(document.elementFromPoint(r.x+x*r.width,r.y+y*r.height))));
+        const overlap=[...document.querySelectorAll(".object-actions > *, .hero-actions > *, #credits button, .switches button")]
+          .filter(el=>el!==button).some(el=>{
+            const b=el.getBoundingClientRect();
+            return b.width && b.height && b.left<r.right-1 && b.right>r.left+1 &&
+              b.top<r.bottom-1 && b.bottom>r.top+1;
+          });
+        return {hit,overlap,w:Math.round(r.width),h:Math.round(r.height),
+          x:Math.round(r.x),y:Math.round(r.y)};
+      });
+      for (const [width,height] of [[320,568],[360,640],[568,320],[844,390],[768,1024],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await page.evaluate(()=>document.fonts.ready);
+        await page.waitForTimeout(180);
+        const before=await measurements();
+        assert.ok(before.hit&&!before.overlap&&before.w>=44&&before.h>=44,
+          engine+" "+page.url()+" "+width+" "+JSON.stringify(before));
+        await toggle.tap();
+        assert.deepEqual(await measurements(),before,engine+" button moved at "+width);
+        await toggle.tap();
+      }
+    }
     async function observe(deep) {
       await toggle.waitFor();
       await page.evaluate(async deep=>{
@@ -38,6 +64,7 @@ try {
       await page.goto(url+"/#/local/earth");
       await observe(false);
       await turning("earth",true);
+      await touchTargets();
       await page.locator("#zoom-in").tap();
       await turning("earth",true);
       await page.locator('#planet-list [data-planet="saturn"]').first().tap();
@@ -58,6 +85,10 @@ try {
         await page.goto(url+"/cosmos.html#"+id);
         await turning(id,true);
       }
+      await page.goto(url+"/cosmos.html#andromeda");
+      await turning("andromeda",true);
+      await touchTargets();
+      await page.goto(url+"/cosmos.html#saturn");
       await page.emulateMedia({reducedMotion:"reduce"});
       await turning("saturn",false);
       await page.goto(url+"/#/planet/earth");
