@@ -133,20 +133,55 @@ void main(){
 
 function program(gl, vs, fs, names) {
   const p = gl.createProgram();
+  if (!p) return null;
   for (const [kind, source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
     const shader = gl.createShader(kind);
+    if (!shader) return null;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
     gl.attachShader(p, shader);
     gl.deleteShader(shader);
   }
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
-  gl.useProgram(p);
-  return {p, ...Object.fromEntries(names.split(" ").map(k=>[k,gl.getUniformLocation(p,k)]))};
+  return {p, names};
 }
 
-export function gpuGalaxy() {
+// Issue all four links before querying any status. On mobile drivers without
+// parallel compile support, poll a fence without blocking the next input.
+// Keep showing software frames while the GPU commands are in flight.
+async function ready(gl, programs, current, parallel) {
+  if (programs.some(item=>!item)) return false;
+  const fence = parallel ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!parallel && !fence) return false;
+  gl.flush();
+  try {
+    const started = performance.now();
+    while (current() && !gl.isContextLost()) {
+      // An unresponsive driver must not leave the scene preparing forever.
+      if (performance.now() - started > 4000) return false;
+      if (parallel) {
+        if (programs.every(({p})=>gl.getProgramParameter(p,parallel.COMPLETION_STATUS_KHR)))
+          break;
+      } else {
+        const state = gl.clientWaitSync(fence,0,0);
+        if (state === gl.WAIT_FAILED) return false;
+        if (state !== gl.TIMEOUT_EXPIRED) break;
+      }
+      await new Promise(resolve=>setTimeout(resolve,16));
+    }
+    if (!current() || gl.isContextLost()) return false;
+    for (const item of programs) {
+      if (!gl.getProgramParameter(item.p,gl.LINK_STATUS)) return false;
+      for (const name of item.names.split(" "))
+        item[name] = gl.getUniformLocation(item.p,name);
+    }
+    return true;
+  } finally {
+    if (fence) gl.deleteSync(fence);
+  }
+}
+
+export async function gpuGalaxy(current = () => true) {
   if (typeof document === "undefined" || typeof WeakRef === "undefined") return null;
   const canvas = document.createElement("canvas");
   // A held drag can reuse the last complete image for multiple paints.
@@ -158,15 +193,17 @@ export function gpuGalaxy() {
                gl.getExtension("EXT_color_buffer_half_float"))) return null;
   let lost = false;
   canvas.addEventListener("webglcontextlost", () => { lost = true; });
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const points = program(gl, project, splat, "camera crop size pass detail");
   const sum = program(gl, screen, combine, "source");
-  if (!sum) return null;
-  gl.uniform1i(sum.source,1);
   const blur = program(gl, screen, soften, "source");
-  if (!points || !blur) return null;
-  gl.uniform1i(blur.source, 4);
   const final = program(gl, screen, shade, "crop grid stars halo density blend");
-  if (!final) return null;
+  if (!await ready(gl,[points,sum,blur,final],current,parallel)) return null;
+  gl.useProgram(sum.p);
+  gl.uniform1i(sum.source, 1);
+  gl.useProgram(blur.p);
+  gl.uniform1i(blur.source, 4);
+  gl.useProgram(final.p);
   gl.uniform1i(final.grid, 0);
   gl.uniform1i(final.stars, 2);
   gl.uniform1i(final.halo, 3);

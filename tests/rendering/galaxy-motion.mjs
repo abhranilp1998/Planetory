@@ -9,7 +9,23 @@ async function compare() {
   const { gpuGalaxy } = await import("./galaxy-gl.js");
   const { volumeCamera, volumePixels } = await import("./volume-raster.js");
   const { homePose, turn } = await import("./orientation.js");
-  const gpu = gpuGalaxy();
+  // Android can lack parallel shader compilation. Force that path and
+  // abandon it before the fence signals, then allow another attempt.
+  let cancelled = false, fenceReady = false;
+  if (typeof WebGL2RenderingContext !== "undefined") {
+    const prototype = WebGL2RenderingContext.prototype;
+    const extension = prototype.getExtension;
+    try {
+      prototype.getExtension = function (name) {
+        return name === "KHR_parallel_shader_compile" ? null : extension.call(this,name);
+      };
+      cancelled = (await gpuGalaxy(()=>false)) === null;
+      fenceReady = !!await gpuGalaxy();
+    } finally {
+      prototype.getExtension = extension;
+    }
+  }
+  const gpu = await gpuGalaxy();
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", {willReadFrequently:true});
   const samples = [];
@@ -68,7 +84,7 @@ async function compare() {
     }
   }
   if (!used && !v.frame.data) throw Error("Missing fallback image");
-  return {used, count:samples.length, worst:Math.max(0,...samples)};
+  return {used, cancelled, fenceReady, count:samples.length, worst:Math.max(0,...samples)};
 }
 
 const { url, close } = await serve();
@@ -85,6 +101,10 @@ try {
         console.log(engine, {fallback,...result});
         assert.deepEqual(errors,[]);
         if (fallback) assert.equal(result.used,false);
+        if (result.used) {
+          assert.ok(result.cancelled);
+          assert.ok(result.fenceReady);
+        }
         assert.equal(result.count,result.used ? 48 : 0);
         assert.ok(result.worst < .035);
       } finally { await browser.close(); }

@@ -8,6 +8,7 @@ import { gpuGalaxy } from "./galaxy-gl.js";
 import { gpuLens } from "./lens-gl.js";
 import { lensPixels } from "./volume-lensing.js";
 
+const nearbySpiral = id => id === "andromeda" || id === "milky-way";
 const hole = (id) => id === "m87-star" || id === "sgr-a";
 const galaxyNotes = {
   "milky-way": "This illustration follows Spitzer’s artist concept. Two bright stellar arms flank the bar. Fainter segments and the Sun’s local spur are schematic.",
@@ -281,8 +282,11 @@ export class Volumes {
     const drag = await runSlices(motionGalaxy(model, true), current);
     if (!current()) return;
     this.dragModel = drag;
-    if (this.galaxyGPU === undefined && (this.id === "andromeda" || this.id === "milky-way"))
-      this.galaxyGPU = gpuGalaxy();
+    if (this.galaxyGPU === undefined && nearbySpiral(this.id)) {
+      const gpu = await gpuGalaxy(current);
+      if (!current()) return;
+      this.galaxyGPU = gpu;
+    }
     this.preparing = false;
   }
   draw(ctx, node, x, y, width, pose, clock = 0) {
@@ -316,10 +320,9 @@ export class Volumes {
       if (this.lens === undefined) this.lens = gpuLens();
       if (this.lens?.draw(ctx, node.id, m, x, y, width, clock)) return true;
     }
-    // Keep one projection and one resident buffer across orbit, rest and
+    // Keep one model and one resident buffer across orbit, rest and
     // touch. Restarting a drag should not upload the entire sky again.
-    const gpuReady = this.galaxyGPU && this.motionModel &&
-      (node.id === "andromeda" || node.id === "milky-way");
+    const gpuReady = this.galaxyGPU && this.motionModel && nearbySpiral(node.id);
     const budget = animated
       ? moving
         ? 118000
@@ -400,18 +403,16 @@ export class Volumes {
           volumePixels(this.compact ? preview : this.model, m, n, this.frame.data,
             this.steering ? this.dragCache : this.cache, area);
         }
-        // Avoid sustained long frames when continuously orbiting dense fields.
-        // Lower the pixel budget first. Only dense galaxies that still miss
-        // the frame budget at the lowest tier need a compact motion model.
-        const dense = node.id === "andromeda" || node.id === "milky-way";
+        // Start preparing nearby spirals on a costly first draw, even with
+        // rotation paused. Other dense fields retain the adaptive thresholds.
+        const elapsed = performance.now() - now;
+        const nearby = nearbySpiral(node.id);
         if (area.galaxy && moving && !this.motionModel && !this.preparing &&
             this.model.data.length >= 700000 &&
-            (dense ? performance.now() - now > 24 : !pose.autoOrbit && performance.now() - now > 40)) {
-          // Reduced motion may never orbit long enough to sample four frames.
+            (nearby ? elapsed > 24 : !pose.autoOrbit && elapsed > 40))
           this.prepareMotion(this.model);
-        }
         if (!animated && moving && (pose.autoOrbit || pose.dragging)) {
-          const slow = performance.now() - now > (area.galaxy ? 20 : 28);
+          const slow = elapsed > (area.galaxy ? 20 : 28);
           this.slowDraws = slow ? this.slowDraws + 1 : 0;
           if (this.slowDraws >= 4) {
             if (area.galaxy && this.motionBudget === 65536 &&
