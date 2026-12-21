@@ -37,6 +37,7 @@ test("touch buttons leave invalid gestures and other input alone", () => {
   for (const interrupt of [
     ({send})=>send("touchmove",[finger(32)]),
     ({send})=>send("touchcancel"),
+    ({doc})=>doc.dispatchEvent(new Event("visibilitychange")),
     ({send})=>send("contextmenu"),
     ({send})=>send("touchstart",[finger(),finger(31,2)],{outside:true}),
     ({button})=>button.disabled=true,

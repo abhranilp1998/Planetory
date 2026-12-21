@@ -3,6 +3,16 @@
 // Keep one activation path (the button's click), including for keyboard/AT.
 const bound = new WeakSet();
 
+// A browser can hide a tab without delivering pointercancel. Each viewer
+// binds once for its lifetime. Never synthesize the missing release.
+export function onGestureInterruption(cancel) {
+  window.addEventListener("blur",cancel);
+  window.addEventListener("pagehide",cancel);
+  document.addEventListener("visibilitychange",()=>{
+    if (document.hidden) cancel();
+  });
+}
+
 export function bindTouchButton(button) {
   if (bound.has(button)) return;
   bound.add(button);
@@ -11,6 +21,9 @@ export function bindTouchButton(button) {
   function clear() {
     start = null;
     doc.removeEventListener("touchstart", clear, true);
+    doc.removeEventListener("visibilitychange",clear);
+    doc.defaultView?.removeEventListener("blur",clear);
+    doc.defaultView?.removeEventListener("pagehide",clear);
   }
   function within(touch) {
     return start && touch && touch.identifier === start.identifier &&
@@ -19,6 +32,9 @@ export function bindTouchButton(button) {
   button.addEventListener("touchstart", e => {
     if (e.touches.length !== 1 || button.disabled || e.defaultPrevented) return;
     start = e.touches[0];
+    doc.addEventListener("visibilitychange",clear);
+    doc.defaultView?.addEventListener("blur",clear);
+    doc.defaultView?.addEventListener("pagehide",clear);
     // A second finger may land outside this button.
     doc.addEventListener("touchstart", clear, {capture:true, passive:true});
   }, {passive:true});

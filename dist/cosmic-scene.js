@@ -1,3 +1,4 @@
+import { onGestureInterruption } from "./touch-button.js";
 import { orbitStep } from "./auto-rotate.js";
 import { polarMoon } from "./polar-surface.js";
 import { wheelMotion, wheelPixels, fineWheel, approach } from "./wheel.js";
@@ -2082,7 +2083,12 @@ export class CosmicScene {
     };
     document.addEventListener("pointerdown", interruptWheel, true);
     document.addEventListener("keydown", interruptWheel, true);
-    window.addEventListener("blur", interruptWheel);
+    onGestureInterruption(() => {
+      interruptWheel();
+      if (fingers.size) dragged = true;
+      fingers.clear();
+      this.dragging = false;
+    });
     stage.addEventListener(
       "wheel",
       (e) => {

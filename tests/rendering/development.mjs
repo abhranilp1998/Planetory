@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {launch,configure} from "./browsers.mjs";
+import {interruptions} from "./interruptions.mjs";
 import {serve} from "./server.mjs";
 import {mkdir} from "node:fs/promises";
 const {url,close}=await serve();
@@ -31,6 +32,7 @@ async function experiment(page,id) {
   return {box,canvas,pixels,first,finish};
 }
 const tasks = {
+  interruptions: page=>interruptions(page,url),
   async rapidInfo(page) {
     await page.goto(url+"/cosmos.html#earth");
     await page.locator("#neighbors").waitFor();

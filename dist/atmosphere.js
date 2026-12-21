@@ -1,4 +1,4 @@
-import { bindTouchButton } from "./touch-button.js";
+import { bindTouchButton, onGestureInterruption } from "./touch-button.js";
 import { requestLocation } from "./device-location.js";
 import { modelAsset } from "./model-loading.js";
 import { kolkata, presetAt } from "./kolkata.js";
@@ -496,6 +496,11 @@ canvas.addEventListener("wheel", (event) => {
 }, { passive: false });
 let swipe, pinchDistance, pinchUsed = false;
 const fingers = new Map();
+onGestureInterruption(() => {
+  fingers.clear();
+  swipe = wheelRun = null;
+  pinchUsed = false;
+});
 function separation() {
   const [p, q] = fingers.values();
   return Math.hypot(q.x-p.x, q.y-p.y);

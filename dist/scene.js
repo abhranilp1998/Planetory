@@ -1,3 +1,4 @@
+import { onGestureInterruption } from "./touch-button.js";
 import { orbitStep } from "./auto-rotate.js";
 import { figure, intersections, turn, homePose, ringTarget } from "./orientation.js";
 import { wheelMotion, wheelPixels, fineWheel, approach } from "./wheel.js";
@@ -462,8 +463,12 @@ export class Scene {
     const interruptWheel = () => this.wheel.cancel();
     document.addEventListener("pointerdown", interruptWheel, true);
     document.addEventListener("keydown", interruptWheel, true);
-    window.addEventListener("blur", interruptWheel);
-    document.addEventListener("visibilitychange", interruptWheel);
+    onGestureInterruption(() => {
+      interruptWheel();
+      this.pointers.clear();
+      this.dragged = false;
+      this.pinch = 0;
+    });
     el.addEventListener(
       "wheel",
       (e) => {
