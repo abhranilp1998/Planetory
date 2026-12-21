@@ -480,6 +480,19 @@ kbd {
 #subject.entering .object-actions {
   animation-delay: 0.31s;
 }
+/* Keep the main route and Info on the bottom row when the extra Earth
+   actions wrap. A tap can already be in flight as the Moon takes over. */
+#sky-stage #subject .object-actions:has(#enter-object[href="./#/planet/earth"]) {
+  flex-wrap: wrap-reverse;
+}
+#subject.entering .object-actions:has(#enter-object:is([href="./#/planet/earth"], [href="#earth"])) {
+  animation: none;
+}
+@media (max-width: 760px) and (min-height: 560px) {
+  #enter-object[href="./#/planet/earth"] {
+    min-width: min(140px, 48%);
+  }
+}
 @keyframes subject-in {
   from {
     opacity: 0;

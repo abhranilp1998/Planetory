@@ -49,6 +49,22 @@ export async function rapidTouch(page, url) {
     }
   });
   try {
+    // Aim both taps on Earth. If the toolbar jumps when the Moon opens,
+    // the second tap can hit empty sky even when keyboard navigation works.
+    await page.goto(url+"/cosmos.html#earth");
+    await page.locator("#neighbors").waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    const moon = await point("#neighbors"), info = await point("#notes-open");
+    for (const p of [moon, info]) {
+      await send("touchStart",[p]);
+      await send("touchEnd");
+    }
+    await page.locator('dialog[open] [data-experiment="tycho"]').waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#notes-open:focus").waitFor();
+    await page.goBack();
+    await page.locator("#sky-title").filter({hasText:"Earth"}).waitFor();
+    assert.equal(await page.locator("dialog[open]").count(),0);
     await page.goto(url+"/cosmos.html#andromeda");
     const spin=page.locator("#auto-orbit");
     await spin.waitFor();
