@@ -54,6 +54,19 @@ async function clocks(page) {
   await page.reload();
   await page.locator("#night-time small").waitFor();
   assert.match(await place.innerText(),/Kolkata/);
+
+  // Rapid presses must stop at one day, even with an update still pending.
+  for (const [step, date] of [["prev", "20 Dec"], ["next", "22 Dec"]]) {
+    const button = page.locator("#night-" + step);
+    await button.evaluate(el => {
+      for (let i = 0; i < 30; i++) el.click();
+    });
+    await time.locator("small").filter({hasText: date + ", 19:16 UTC"}).waitFor();
+    assert.ok(await button.isDisabled());
+    await page.locator("#night-now").tap();
+    await time.locator("small").filter({hasText: "21 Dec, 19:16 UTC"}).waitFor();
+    assert.ok(await button.isEnabled());
+  }
 }
 
 // Follow every distinct entry through its real precomputed chart and notes.
@@ -79,7 +92,8 @@ async function destinations(page) {
         const require = (ok,step) => { if (!ok) throw Error(id+" failed "+step); };
         $("#night-list").click();
         const find = $('.night-all [data-locate="'+id+'"]');
-        require(find && find.getBoundingClientRect().height>=44,"locate control");
+        // At 2.2 device pixels per CSS pixel, a 44px row measures 43.9986.
+        require(find && find.getBoundingClientRect().height >= 44 - 0.01, "locate control");
         find.click();
         require(await settled(()=>{
           const pin = $('.map-pin.located[data-id="'+id+'"]');
@@ -102,7 +116,7 @@ async function destinations(page) {
         await frame();
       }
       return ids;
-    },{ids,...horizonDisk(390,844)});
+    },{ids,...horizonDisk(...await page.evaluate(() => [innerWidth, innerHeight]))});
     for (const id of passed) seen.add(id);
   }
   assert.deepEqual(seen, new Set(objects.get("night-sky").children));
@@ -199,7 +213,8 @@ async function interruptions(page) {
   await page.keyboard.press("-");
   await page.waitForTimeout(660);
   const rect = await page.locator(".map-pin.located").boundingBox();
-  assert.ok(Math.abs(rect.x+rect.width/2-195)<1.5,"interrupted zoom should keep Jupiter in focus");
+  const {cx} = horizonDisk(...await page.evaluate(() => [innerWidth, innerHeight]));
+  assert.ok(Math.abs(rect.x+rect.width/2-cx)<1.5,"interrupted zoom should keep Jupiter in focus");
   await page.keyboard.press("i");
   await page.locator("#oi-name").filter({hasText:"Jupiter"}).waitFor();
   await page.keyboard.press("Escape");
@@ -230,7 +245,7 @@ try {
       await page.goto(url+"/cosmos.html#night-sky");
       await page.locator("#night-time small").waitFor();
       await clocks(page);
-      console.log(engine,"six city clocks, events, suggestions, full lists, hourly steps, custom UTC and reload passed");
+      console.log(engine,"six city clocks, events, suggestions, full lists, hourly limits, custom UTC and reload passed");
       await destinations(page);
       console.log(engine, "all chart targets, notes and row returns passed");
       await journey(page);
