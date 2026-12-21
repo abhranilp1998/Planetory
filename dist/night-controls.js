@@ -1,14 +1,7 @@
 import { validCoordinates, requestLocation } from "./device-location.js";
 export { validCoordinates, requestLocation };
 
-const cities = [
-  ["Kolkata", 22.57, 88.36],
-  ["London", 51.51, -0.13],
-  ["New York", 40.71, -74.01],
-  ["Tokyo", 35.68, 139.69],
-  ["Cape Town", -33.92, 18.42],
-  ["Sydney", -33.87, 151.21],
-];
+import { cities, skyClock } from "./night-guide.js";
 
 export function nightControls({ scene, showPanel, dialog, title, make }) {
   const $ = (s) => document.querySelector(s);
@@ -19,6 +12,13 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
   const time = $("#night-time"),
     list = $("#night-list"),
     controls = $("#night-tools");
+  function displayTime(el, date, light = "") {
+    const { local, utc } = clock(date);
+    el.replaceChildren(make("span", "", (local || utc) + (light ? " · " + light : "")));
+    if (local) el.append(make("small", "", utc));
+    el.dateTime = date.toISOString();
+  }
+  let clock = skyClock(place[3]);
   const update = async (animate = false) => {
     clearTimeout(timer);
     const ticket = ++request;
@@ -33,15 +33,7 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
       if (ticket !== request || !scene.night) return;
       const date = new Date(Date.now() + offset * 3600000);
       const sky = observe(date, place[1], place[2]);
-      const stamp = date.toLocaleString("en-GB", {
-        timeZone: "UTC",
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      });
-      time.textContent = stamp + " UTC · " + sky.light;
+      displayTime(time, date, sky.light);
       $("#sky-kind").textContent =
         sky.targets.length +
         " above horizon · " +
@@ -99,6 +91,7 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
   });
   function setPlace(coords) {
     place = coords;
+    clock = skyClock(place[3]);
     dialog.close();
     update(true);
   }
@@ -198,16 +191,14 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
       try {
         const {nightEvents} = await import("./observer.js");
         const rows = nightEvents(start,lat,lon);
-        const format = new Intl.DateTimeFormat("en-GB",{
-          timeZone:"UTC",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false
-        });
-        status.textContent = "Approximate UTC times from the selected sky. Sea-level horizon, assuming typical refraction. Terrain and weather can change visibility.";
+        status.textContent = (clock(start).local ? place[0] + " local time with UTC below. " : "Times in UTC. ") +
+          "Approximate crossings at sea level. Terrain and weather affect visibility.";
         if (!rows.some(row=>row.name==="Sun"))
           box.append(make("p","","No sunrise or sunset during this interval."));
         for (const {date,name,rising,light} of rows) {
           const row = make("div","");
-          const when = make("time","",format.format(date));
-          when.dateTime = date.toISOString();
+          const when = make("time", "");
+          displayTime(when, date);
           row.append(when,make("span","",name+(rising?" rises":" sets")));
           if(name!=="Sun") row.append(make("small","",light));
           box.append(row);
@@ -222,6 +213,6 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
     events,
     route,
     locationSheet,
-    stamp: () => place[0] + " · " + time.textContent,
+    stamp: () => [place[0], ...Array.from(time.children, child => child.textContent)].join(" · "),
   };
 }

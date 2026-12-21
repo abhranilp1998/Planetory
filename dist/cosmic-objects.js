@@ -652,7 +652,7 @@ add({
     ],
     ["Altitude rings", "30° and 60°"],
     ["Compass bearings", "0° north · 90° east"],
-    ["Refresh", "Every minute · UTC"],
+    ["Refresh", "Every minute · City time and UTC"],
   ],
   source: "https://github.com/cosinekitty/astronomy",
   sourceLabel: "Astronomy Engine 2.1.19 · Don Cross · MIT",

@@ -829,6 +829,20 @@
   margin-top: 9px;
   text-shadow: 0 1px 4px #000;
 }
+#night-time small,
+.atlas-events time small {
+  display: block;
+  font-size: 0.93em;
+  line-height: 1.45;
+  color: #aabed4;
+}
+#night-time {
+  line-height: 1.35;
+  letter-spacing: 0;
+  background: #02060cbd;
+  border-radius: 6px;
+  padding-inline: 4px;
+}
 #sky-stage.polar .scene-matte {
   opacity: 0.14;
 }
