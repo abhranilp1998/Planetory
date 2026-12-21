@@ -253,3 +253,21 @@ test("manual drag, flight, auto-rotation and replay draw every refresh, with idl
     }
   }
 });
+
+test("recenter paints home on the next callback even before the passive interval", t => {
+  const original=globalThis.document;
+  globalThis.document={hidden:false};
+  t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document});
+  for(const matches of [false,true]) {
+    const scene=view("andromeda"), draws=[];
+    Object.assign(scene,{tick:100,clock:0,zoom:3.44,goalZoom:3.44,panX:20,
+      zoomChanged:false,reduced:{matches},resume(){},showApproach(){},
+      draw(){draws.push([this.zoom,this.panX])}});
+    scene.volumes.detail={};
+    scene.center();
+    assert.equal(scene.volumes.detail,null);
+    scene.frame(108);
+    scene.frame(116);
+    assert.deepEqual(draws,[[1,0]]);
+  }
+});

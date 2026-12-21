@@ -217,6 +217,10 @@ export class CosmicScene {
   }
   center() {
     this.cancelWheel();
+    this.volumes.cancelDetail();
+    // Centering sets the current and target camera together. There is no
+    // easing delta to wake the next frame, especially under reduced motion.
+    this.zoomChanged = true;
     this.panX = this.panY = this.goalX = this.goalY = 0;
     this.zoom = this.goalZoom = 1;
     this.imageRoll = 0;

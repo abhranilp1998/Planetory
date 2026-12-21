@@ -1,4 +1,5 @@
 import {rememberVisit} from "./saved-places.js";
+import { bindTouchButton } from "./touch-button.js";
 import { rotationControls } from "./auto-rotate.js";
 import "./atlas-directory.js";
 import { finishStartup } from "./navigation.js";
@@ -930,6 +931,7 @@ $("#tour-toggle").onclick = () => {
 $("#epoch").oninput = updateEpoch;
 $("#wider").onclick = () => travel(-1);
 $("#closer").onclick = () => travel(1);
+bindTouchButton($("#center"));
 $("#center").onclick = () => {
   scene.stopAuto();
   scene.center();
