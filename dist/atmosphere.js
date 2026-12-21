@@ -1,3 +1,4 @@
+import { bindTouchButton } from "./touch-button.js";
 import { requestLocation } from "./device-location.js";
 import { modelAsset } from "./model-loading.js";
 import { kolkata, presetAt } from "./kolkata.js";
@@ -441,6 +442,7 @@ function select(next, stamp = true, fromWheel = false) {
   advance();
 }
 function step(delta) { select(index + Math.sign(delta)); }
+for (const id of ["ascend", "descend"]) bindTouchButton($(id));
 $("ascend").onclick = () => step(-1);
 $("descend").onclick = () => step(1);
 $("shells").onclick = () => {
