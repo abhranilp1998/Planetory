@@ -38,7 +38,7 @@ export async function rapidTouch(page, url) {
     window.eventsSeen = [];
     for (const type of ["pointerdown","pointerup","pointercancel","click"]) {
       window.addEventListener(type,e => {
-        if (!e.target.closest?.("#auto-orbit,#descend")) return;
+        if (!e.target.closest?.("#auto-orbit,#descend,#ascend")) return;
         if (window.blockTap && type==="click" && e.isTrusted) {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -70,15 +70,49 @@ export async function rapidTouch(page, url) {
     }
     await page.goto(url+"/atmosphere.html#mesosphere");
     await page.locator("#descend").scrollIntoViewIfNeeded();
+    const home = page.locator('[data-layer="mesosphere"][aria-current="step"]');
+    const up = await point("#ascend"), down = await point("#descend");
     for (const block of [false,true]) {
-      for (const horizontal of [false,true]) {
-        await page.locator('[data-layer="mesosphere"][aria-current="step"]').waitFor();
-        const target=await point("#descend"), origin=await point("#descent-canvas");
-        await activate(target,origin,horizontal?76:0,horizontal?0:76,block,
-          horizontal?"#stratosphere":"#mesosphere");
+      for (const [target,back,layer,dy] of [
+        [down,"#ascend","stratosphere",76],
+        [up,"#descend","thermosphere",-76],
+      ]) {
+        await home.waitFor();
+        const origin = await point("#descent-canvas");
+        // Reverse a vertical swipe, then follow a horizontal turn with a step.
+        await activate(target,origin,0,dy,block,"#mesosphere");
+        await activate(target,origin,76,0,block,"#"+layer);
         await page.evaluate(()=>{window.blockTap=false});
-        if (horizontal) await page.locator("#ascend").press("Enter");
+        await page.locator(back).press("Enter");
       }
+      await home.waitFor();
+      // With no pause between fingers, a valid reversal must produce two
+      // clicks. A cancelled tap or a second finger must produce none.
+      await page.evaluate(flag=>{
+        window.blockTap=flag;
+        window.eventsSeen=[];
+      },block);
+      for (const target of [up,down]) {
+        await send("touchStart",[target]);
+        await send("touchEnd");
+      }
+      await send("touchStart",[up]);
+      await send("touchCancel");
+      await send("touchStart",[up,down]);
+      await send("touchEnd");
+      await page.waitForTimeout(180);
+      assert.equal(new URL(page.url()).hash,"#mesosphere");
+      assert.equal(await page.evaluate(()=>eventsSeen.filter(e=>e==="click").length),2);
+      await page.evaluate(()=>{window.blockTap=false});
+    }
+    for (const [layer,button] of [["exosphere","#ascend"],["surface","#descend"]]) {
+      await page.goto(url+"/atmosphere.html#"+layer);
+      const control=page.locator(button);
+      await page.waitForFunction(id=>document.querySelector(id)?.disabled,button);
+      await control.scrollIntoViewIfNeeded();
+      await send("touchStart",[await point(button)]);
+      await send("touchEnd");
+      assert.equal(new URL(page.url()).hash,"#"+layer);
     }
   } finally {
     await client.detach();
