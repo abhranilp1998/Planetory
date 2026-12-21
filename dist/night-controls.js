@@ -1,9 +1,10 @@
 import { validCoordinates, requestLocation } from "./device-location.js";
 export { validCoordinates, requestLocation };
 
+import { direction } from "./horizon.js";
 import { cities, skyClock, suggestions } from "./night-guide.js";
 
-export function nightControls({ scene, showPanel, dialog, title, make, targetList, objects }) {
+export function nightControls({ scene, showPanel, dialog, title, make, targetList, objects, displayName }) {
   const $ = (s) => document.querySelector(s);
   let place = cities[0],
     offset = 0,
@@ -12,6 +13,56 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
   const time = $("#night-time"),
     list = $("#night-list"),
     controls = $("#night-tools");
+  const clearButton = $("#night-clear"), notes = $("#notes-open"), visit = $("#enter-object");
+  let selected, fromPlan, resume, baseline;
+
+  function subject() {
+    const p = scene.points.get(selected);
+    const name = p && displayName(objects.get(selected));
+    scene.stage.classList.toggle("night-selection", !!p);
+    for (const [id, pin] of scene.pinsById) {
+      pin.classList.toggle("located", id === selected);
+    }
+    clearButton.hidden = visit.hidden = !p;
+    if (p) visit.href = "#" + selected;
+    visit.querySelector("span").textContent = p ? "Visit" : baseline.visit;
+    notes.querySelector("span").textContent = p ? "Notes" : baseline.notes;
+    list.textContent = p ? "List" : "Above horizon";
+    $("#sky-title").textContent = name || baseline.title;
+    $("#sky-kind").textContent = p ? direction(p) : baseline.summary;
+  }
+  function clear(message = "Whole sky") {
+    selected = null;
+    scene.aimNight(null, 1);
+    subject();
+    $("#sky-status").textContent = message;
+    if (document.activeElement === document.body || document.activeElement.hidden)
+      list.focus({preventScroll:true});
+  }
+  clearButton.onclick = () => clear();
+  function locate(id, suggested) {
+    if (!scene.points.has(id)) return;
+    selected = id;
+    fromPlan = suggested;
+    subject();
+    scene.aimNight(id, Math.max(2.4, scene.goalZoom));
+    $("#sky-status").textContent = $("#sky-title").textContent + " · " + direction(scene.points.get(id));
+    dialog.addEventListener("close", () => {
+      if (scene.night && selected === id && !dialog.open) notes.focus({preventScroll:true});
+    }, {once:true});
+    dialog.close();
+  }
+  // Remember only the immediate round trip in this document. In particular,
+  // coordinates must never enter a hash, history state or saved destination.
+  function depart(next) {
+    if (scene.night && scene.points.has(next)) {
+      resume = {id:next, zoom:scene.goalZoom, fromPlan:next === selected && fromPlan};
+    } else if (next !== "night-sky") resume = null;
+    selected = null;
+    clearButton.hidden = true;
+    scene.stage.classList.remove("night-selection");
+  }
+
   function displayTime(el, date, light = "") {
     const { local, utc } = clock(date);
     el.replaceChildren(make("span", "", (local || utc) + (light ? " · " + light : "")));
@@ -34,7 +85,7 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
       const date = new Date(Date.now() + offset * 3600000);
       const sky = observe(date, place[1], place[2]);
       displayTime(time, date, sky.light);
-      $("#sky-kind").textContent =
+      baseline.summary =
         sky.targets.length +
         " above horizon · " +
         (offset
@@ -46,7 +97,7 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
       const changed =
         sky.targets.length !== scene.points.size ||
         sky.targets.some((p) => !scene.points.has(p.id));
-      if (animate) scene.center();
+      if (animate && !selected) scene.aimNight(null, 1);
       scene.layout();
       if (changed) {
         scene.hovered = null;
@@ -55,6 +106,25 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
           (scene.pinsById.get(focus)?.firstElementChild || list).focus({
             preventScroll: true,
           });
+      }
+      // Altitudes can change without adding or removing any pins.
+      if (!changed) {
+        for (const [id,pin] of scene.pinsById)
+          pin.querySelector(".pin-info").textContent = direction(scene.points.get(id));
+      }
+      if (resume) {
+        selected = resume.id;
+        fromPlan = resume.fromPlan;
+        scene.aimNight(selected, resume.zoom, true);
+        resume = null;
+      }
+      if (selected && !scene.points.has(selected)) {
+        const name = displayName(objects.get(selected));
+        clear(name + " is below this horizon.");
+        $("#sky-kind").textContent = name + " below horizon";
+      } else {
+        if (selected && scene.nightAnchor) scene.aimNight(selected, scene.goalZoom);
+        subject();
       }
       scene.draw(performance.now());
       const openSheet = dialog.querySelector(".night-plan")?.parentElement;
@@ -87,7 +157,15 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     update(true);
   };
   $("#night-place").onclick = () => showPanel("location");
-  list.onclick = () => showPanel("overhead");
+  list.onclick = () => {
+    showPanel("overhead");
+    if (!selected) return;
+    const row = '[data-locate="' + selected + '"]';
+    const target = dialog.querySelector((fromPlan ? ".night-plan " : ".night-all ") + row)
+      || dialog.querySelector(row);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center",behavior:"instant"});
+  };
   document.addEventListener("visibilitychange", () => {
     if (scene.night) update();
   });
@@ -175,6 +253,9 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     const on = scene.night;
     controls.hidden = list.hidden = !on;
     if (on) {
+      baseline = {title:$("#sky-title").textContent, notes:notes.querySelector("span").textContent,
+        visit:visit.querySelector("span").textContent};
+      list.textContent = "Above horizon";
       $("#night-open").setAttribute("aria-current", "page");
       time.textContent = "Calculating local sky…";
       list.disabled = true;
@@ -217,7 +298,8 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     const previous = active.closest(".night-plan") ? ".night-plan " : ".night-all ";
     const expanded = sheet.querySelector(".atlas-events")?.open;
     const scroll = dialog.scrollTop;
-    const stamp = [place[0], ...Array.from(time.children, child => child.textContent)].join(" · ");
+    const stamp = make("p", "night-stamp", place[0] + " · " + time.firstChild.textContent);
+    if (time.children.length > 1) stamp.append(make("small", "", time.lastChild.textContent));
     const plan = make("section", "night-plan");
     const picks = suggestions(sky, objects);
     const description = sky.light === "Daylight"
@@ -249,12 +331,13 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
       targetList(ids));
     const crossings = events();
     crossings.open = !!expanded;
-    sheet.replaceChildren(title("Above the horizon"), make("p", "", stamp), crossings, plan, all);
+    sheet.replaceChildren(title("Above the horizon"), stamp, crossings, plan, all);
 
     // Keep a minute refresh from sending a reader back to the first row.
     if (dialog.open) {
-      const id = active.dataset.target;
-      const row = id && '[data-target="' + id + '"]';
+      const attr = active.dataset.locate ? "locate" : "target";
+      const id = active.dataset[attr];
+      const row = id && '[data-' + attr + '="' + id + '"]';
       const next = row ? sheet.querySelector(previous + row) || sheet.querySelector(row)
         : active.id === "night-later" ? sheet.querySelector("#night-later")
         : active.tagName === "SUMMARY" ? crossings.firstElementChild : null;
@@ -262,5 +345,5 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
       dialog.scrollTop = scroll;
     }
   }
-  return { route, locationSheet, overhead };
+  return { route, locationSheet, overhead, locate, clear, depart, get selected() { return selected; } };
 }

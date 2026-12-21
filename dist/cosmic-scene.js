@@ -58,6 +58,7 @@ import {
 } from "./deep-projection.js";
 import {
   horizonMap,
+  horizonDisk,
   drawHorizon,
   drawBodyMarker,
   direction,
@@ -283,6 +284,7 @@ export class CosmicScene {
       this.flight = null;
       this.stage.classList.remove("flying");
       this.layout();
+      if (this.night && this.nightAnchor) this.aimNight(this.nightAnchor, this.goalZoom, true);
       if (this.node.id === "universe") this.updateChapters();
       this.draw(performance.now());
     }
@@ -375,6 +377,7 @@ export class CosmicScene {
       this.stage.querySelector("#subject .object-actions")?.before(this.pairSummary);
     this.clusters.selected = null;
     this.clusters.points = [];
+    this.nightAnchor = null;
     this.night = n.id === "night-sky";
     this.polar = this.night || n.id === "star-chart";
     this.stage.classList.toggle("night", this.night);
@@ -1927,6 +1930,24 @@ export class CosmicScene {
       return id;
     }
   }
+  // Orient the selected light in the usable chart area, which is offset to
+  // the right in short landscape. Zoom and pan share the normal frame easing.
+  aimNight(id, zoom, instant = false) {
+    if (!this.night) return;
+    const point = this.points.get(id);
+    this.cancelWheel();
+    this.nightAnchor = point ? id : null;
+    this.goalZoom = clamp(zoom, 1, this.zoomLimit);
+    const {cx, cy} = horizonDisk(this.w, this.h);
+    // Blend back to the full, centered horizon over the last step out.
+    const weight = point ? Math.min(1, (this.goalZoom - 1) / 0.6) : 0;
+    const offset = (center, base, p) => (center - base - (p - base) * this.goalZoom) * weight;
+    this.goalX = point ? offset(cx, this.focus.x, point.x) : 0;
+    this.goalY = point ? offset(cy, this.focus.y, point.y) : 0;
+    this.zoomState(this.goalZoom, this.zoomLimit);
+    if (instant || this.reduced.matches) this.followZoom();
+    this.zoomChanged = true;
+  }
   get zoomLimit() {
     return this.inspecting || this.polar || this.touring ? 6 :
       lensRange(this.node, this.w, zoomLimit(this.node));
@@ -1946,6 +1967,10 @@ export class CosmicScene {
       ? { x: this.w / 2, y: this.h / 2 }
       : this.focus;
     const manual = px == null && !to;
+    if (this.night && this.nightAnchor) {
+      if (manual) return this.aimNight(this.nightAnchor, this.goalZoom * factor);
+      this.nightAnchor = null;
+    }
     const here = manual && !pin && this.goalZoom > 1 && this.approachPoint || focus;
     const from = { x: px ?? here.x, y: py ?? here.y };
     const before = this.goalZoom;
@@ -2199,6 +2224,7 @@ export class CosmicScene {
         this.imageRoll += dx / Math.max(95, this.width * 0.36);
       } else {
         this.guide = null;
+        this.nightAnchor = null;
         this.goalX += dx;
         this.goalY += dy;
         this.constrainPan();

@@ -4,6 +4,7 @@ import { launch, configure } from "./browsers.mjs";
 import { serve } from "./server.mjs";
 import { objects } from "../../dist/cosmic-objects.js";
 import { cities, skyClock, suggestions } from "../../dist/night-guide.js";
+import { horizonDisk } from "../../dist/horizon.js";
 import { observe, nightEvents } from "../../dist/observer.js";
 
 const start = new Date("2026-12-21T19:16Z");
@@ -55,6 +56,90 @@ async function clocks(page) {
   assert.match(await place.innerText(),/Kolkata/);
 }
 
+// Follow every distinct entry through its real precomputed chart and notes.
+// The six views together cover the entire catalog at the fixed instant.
+async function destinations(page) {
+  const seen = new Set();
+  for (const [name,lat,lon,zone] of cities) {
+    await page.locator("#night-place").tap();
+    await page.locator(".city-choices").getByRole("button",{name,exact:true}).tap();
+    const ids = observe(start,lat,lon).targets.map(t=>t.id).filter(id=>!seen.has(id));
+    await page.locator("#night-time span").filter({hasText:skyClock(zone)(start).local}).waitFor();
+    const passed = await page.evaluate(async ({ids,cx,cy}) => {
+      const $ = selector => document.querySelector(selector);
+      const frame = () => new Promise(requestAnimationFrame);
+      const settled = async fn => {
+        for(let i=0;i<25;i++) {
+          if(fn()) return true;
+          await frame();
+        }
+        return false;
+      };
+      for(const id of ids) {
+        const require = (ok,step) => { if (!ok) throw Error(id+" failed "+step); };
+        $("#night-list").click();
+        const find = $('.night-all [data-locate="'+id+'"]');
+        require(find && find.getBoundingClientRect().height>=44,"locate control");
+        find.click();
+        require(await settled(()=>{
+          const pin = $('.map-pin.located[data-id="'+id+'"]');
+          if(!pin || pin.hidden) return false;
+          const r=pin.getBoundingClientRect();
+          return Math.abs(r.x+r.width/2-cx)<1 && Math.abs(r.y+r.height/2-cy)<1;
+        }),"chart center");
+        require($("#enter-object").hash==="#"+id,"travel destination");
+        const title=$("#sky-title").textContent;
+        $("#notes-open").click();
+        const heading=$("dialog[open] #oi-name,dialog[open] #sheet-title");
+        require(heading?.textContent.includes(title),"notes "+title+" vs "+heading?.textContent);
+        if($("#sky-dialog").open) $("#close-sheet").click();
+        else $('.oi-dialog[open] [aria-label="Close info"]').click();
+        require(await settled(()=>!$("dialog[open]")),"close");
+        $("#night-list").click();
+        require(document.activeElement.dataset.locate===id,"row return");
+        $("#close-sheet").click();
+        $("#night-clear").click();
+        await frame();
+      }
+      return ids;
+    },{ids,...horizonDisk(390,844)});
+    for (const id of passed) seen.add(id);
+  }
+  assert.deepEqual(seen, new Set(objects.get("night-sky").children));
+}
+
+async function journey(page) {
+  const tap = selector => page.locator(selector).first().tap();
+  const locate = '.night-plan [data-locate="jupiter"]';
+  const change = async selector => { await tap(selector); await page.waitForTimeout(560); };
+  await page.reload();
+  await page.locator("#night-time small").waitFor();
+  await tap("#night-list");
+  await tap(locate);
+  await page.locator('.map-pin.located[data-id="jupiter"]').waitFor({state:"attached"});
+  await change("#closer");
+  await change("#closer");
+  assert.ok(await page.locator("#closer").isDisabled());
+  await tap("#notes-open");
+  await page.locator(".oi-dialog[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".oi-dialog[open]").waitFor({state:"hidden"});
+  await tap("#enter-object");
+  await page.waitForURL("**#jupiter");
+  await page.waitForSelector("#sky-stage:not(.night)");
+  await page.goBack();
+  await page.locator('.map-pin.located[data-id="jupiter"]').waitFor();
+  assert.ok(await page.locator("#closer").isDisabled());
+  await tap("#night-list");
+  assert.ok(await page.locator(locate).evaluate(el=>el===document.activeElement));
+  await page.keyboard.press("Escape");
+  await tap("#night-place");
+  await page.locator(".city-choices").getByRole("button",{name:"London"}).tap();
+  await page.locator("#sky-kind").filter({hasText:"below horizon"}).waitFor();
+  assert.equal(await page.locator(".map-pin.located").count(),0);
+  assert.equal(await page.locator("#night-clear").isVisible(),false);
+}
+
 try {
   for (const engine of engines.length ? engines : ["chrome","webkit","firefox"]) {
     const browser = await launch(engine);
@@ -68,6 +153,10 @@ try {
       await page.locator("#night-time small").waitFor();
       await clocks(page);
       console.log(engine,"six city clocks, events, suggestions, full lists, hourly steps, custom UTC and reload passed");
+      await destinations(page);
+      console.log(engine, "all chart targets, notes and row returns passed");
+      await journey(page);
+      console.log(engine, "maximum zoom, travel, Back and horizon changes passed");
       assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
   }

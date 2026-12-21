@@ -107,7 +107,7 @@ scene.encounters = createEncounters(() => {
   else if (scene.goalZoom > 1) scene.center();
 });
 const checkButton = frameCheck(scene, dialog);
-const night = nightControls({ scene, showPanel, dialog, title, make, targetList, objects });
+const night = nightControls({ scene, showPanel, dialog, title, make, targetList, objects, displayName });
 const layerToggle = $("#layer-toggle"),
   layers = $("#sky-layers");
 function showLayers(open) {
@@ -513,6 +513,7 @@ function paintRoute(n) {
   if (previous?.scaleFactor && n.scaleFactor)
     scene.epoch = Number($("#epoch").value);
   else scene.epoch = 1;
+  night.depart(n.id);
   scene.set(n);
   navigation(n);
   refreshSheets(n);
@@ -562,7 +563,6 @@ function paintRoute(n) {
   layerToggle.hidden = !scene.polar;
   showLayers(false);
   $("#cluster-stars").hidden = $("#cluster-earth").hidden = !n.cluster;
-  night.route();
   const action = $("#enter-object");
   action.hidden =
     chart ||
@@ -677,6 +677,7 @@ function paintRoute(n) {
     bindRotation(spin, !!(n.body || n.starType || smallModel(n) || (hasVolume(n) && !redshiftCount(n.id))));
   } else bindRotation(null);
   $("#sky-status").textContent = "Viewing " + n.name;
+  night.route();
   $("#subject").classList.remove("entering");
   void $("#subject").offsetWidth;
   $("#subject").classList.add("entering");
@@ -933,6 +934,7 @@ $("#wider").onclick = () => travel(-1);
 $("#closer").onclick = () => travel(1);
 bindTouchButton($("#center"));
 $("#center").onclick = () => {
+  if (scene.night) return night.clear();
   scene.stopAuto();
   scene.center();
   $("#sky-status").textContent = "View centered";
@@ -1069,7 +1071,15 @@ function targetList(ids, reasons) {
     }
     a.append(make("small", "", detail));
     a.onclick = () => dialog.close();
-    list.append(a);
+    if (scene.night) {
+      const row = make("div", "night-row-target");
+      const find = make("button", "night-find", "Locate");
+      find.setAttribute("aria-label", "Locate " + displayName(obj) + " on chart");
+      find.dataset.locate = id;
+      find.onclick = () => night.locate(id, !!reasons);
+      row.append(a, find);
+      list.append(row);
+    } else list.append(a);
   }
   return list;
 }
@@ -1221,7 +1231,7 @@ function renderClusterPanel(n) {
   render();
 }
 function renderPanel() {
-  const n = current;
+  const n = panel === "notes" && night.selected ? objects.get(night.selected) : current;
   if (["member", "members", "cluster-nearby"].includes(panel)) {
     renderClusterPanel(n);
     return;
@@ -1358,7 +1368,12 @@ function renderPanel() {
   }
 
 }
-$("#notes-open").onclick = () => showObject();
+function openNotes() {
+  const id = night.selected;
+  if (id && !groupOf(objects.get(id))) showPanel("notes");
+  else showObject(id || current.id);
+}
+$("#notes-open").onclick = openNotes;
 $("#cluster-stars").onclick = () => showPanel("members");
 $("#cluster-earth").onclick = () => {
   scene.stopAuto();
@@ -1369,6 +1384,7 @@ $("#cluster-earth").onclick = () => {
 $("#signal").onclick = () => showPanel("telemetry");
 $("#close-sheet").onclick = () => dialog.close();
 dialog.addEventListener("close", () => {
+  if (dialog.open) return;
   panel = "";
   returnFocus?.focus?.({ preventScroll: true });
 });
@@ -1409,12 +1425,14 @@ document.addEventListener("keydown", (e) => {
   )
     return;
   if (e.key === "Escape") {
-    if (scene.blast) scene.sequence.stop(true);
+    if (night.selected) night.clear();
+    else if (scene.blast) scene.sequence.stop(true);
     else if (scene.inspecting) inspect(false);
     else endTour();
     return;
   }
   if (e.key.toLowerCase() === "i" && !scene.inspecting) {
+    if (night.selected) return openNotes();
     const id = scene.hovered;
     showObject(id && groupOf(objects.get(id)) ? id : current.id);
     return;
