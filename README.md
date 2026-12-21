@@ -106,6 +106,8 @@ Open **Experiments** in the Contents drawer or at the bottom of [Full contents](
 
 See the [development review](research/audit/development-p2.md#p3-implementation-and-limits) for model limits, source data, checks and remaining work.
 
+Run `node tests/rendering/galaxy-journey.mjs chrome webkit firefox` to drag and recenter all 15 galaxies. The test waits for the full image after each gesture before comparing its colors with the starting view. It also checks the source note for each galaxy.
+
 ### Checking performance on a phone
 
 In Explorer open **Data & credits**. In Deep Sky use the **Credits** link. Choose **Run 8-second frame check**, then drag, zoom or hold the scene still. Keep the same orientation and tab for the full check. The overlay reports atlas draws per second, gaps longer than 50 ms, the longest gap and canvas size. Results stay on the device.

@@ -27,21 +27,33 @@ try {
       const page = await browser.newPage({ viewport:{width,height}, hasTouch:true, reducedMotion:"reduce" });
       const errors = await configure(page, engine, false, url);
       const focus = page.locator("#focus-object");
-      const settle = () => page.evaluate(async () => {
-        // Compare settled detail against settled detail. A pose change uses
-        // a 115 ms preview, with up to 90 ms between reduced-motion draws.
-        const start = performance.now();
-        do { await new Promise(requestAnimationFrame); } while (performance.now()-start < 340);
-        await new Promise(requestAnimationFrame);
-      });
       await page.goto(url + "/cosmos.html#milky-way");
+      await page.evaluate(async () => {
+        const { Volumes } = await import("./volumes.js");
+        const draw = Volumes.prototype.draw;
+        // Observe the actual render. A fixed delay can expire between the
+        // preview and a later frame that paints the completed detail job.
+        Volumes.prototype.draw = function (...args) {
+          const start = performance.now();
+          const result = draw.apply(this, args);
+          window.settledGalaxy = result && this.frame && start - this.moved >= 115 &&
+            !this.detail && !this.compact ? this.id : null;
+          return result;
+        };
+      });
+      const settle = async id => {
+        // Require a draw after this specific drag or reset, even when the
+        // previous frame was a settled view of the very same object.
+        await page.evaluate(() => { window.settledGalaxy = null; });
+        await page.waitForFunction(id => window.settledGalaxy === id, id, {timeout:12000});
+      };
       for (const id of galaxyIds) {
         const n = objects.get(id);
         await page.evaluate(id => { location.hash = id; }, id);
         await page.waitForFunction(name =>
           document.querySelector("#sky-title")?.textContent === name &&
           !document.querySelector("#sky-stage.flying,.model-notice:not([hidden])"), n.name);
-        await settle();
+        await settle(id);
         const box = await focus.boundingBox();
         const x = Math.round(box.x + box.width/2), y = Math.round(box.y + box.height/2);
         const r = Math.min(126, Math.floor(box.width * 0.32));
@@ -54,12 +66,12 @@ try {
         await page.mouse.move(x+Math.min(105, r), y+80, {steps:6});
         await page.mouse.up();
         await page.mouse.move(3,3);
-        await settle();
+        await settle(id);
         const delta = distance(home, await pixels());
         console.log(engine,id,"drag RGB",delta.toFixed(2));
         assert.ok(delta>1.5,id+" failed rotation");
         await page.locator("#center").tap();
-        await settle();
+        await settle(id);
         const restored = distance(home,await pixels());
         assert.ok(restored<delta*0.45,id+" reset RGB "+restored);
         if (["whirlpool","centaurus-a","cigar","triangulum","sculptor"].includes(id))
