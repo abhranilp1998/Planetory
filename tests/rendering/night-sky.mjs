@@ -174,6 +174,50 @@ async function layout(page) {
   }
 }
 
+async function interruptions(page) {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.reload();
+  await page.locator("#night-time small").waitFor();
+  await page.waitForSelector("#sky-stage:not(.flying)");
+  const list = page.locator("#night-list");
+  await list.press("Enter");
+  const row=page.locator('.night-plan [data-locate="jupiter"]');
+  const animation = await row.evaluate(async el=>{
+    el.click();
+    const frames = new Set();
+    const start=performance.now();
+    do {
+      await new Promise(requestAnimationFrame);
+      const r=document.querySelector(".located").getBoundingClientRect();
+      frames.add(Math.round(r.x+r.width/2));
+    } while(performance.now()-start<700);
+    return frames.size;
+  });
+  assert.ok(animation>3,"locating a target should ease into position");
+  await page.keyboard.press("+");
+  await page.waitForTimeout(120);
+  await page.keyboard.press("-");
+  await page.waitForTimeout(660);
+  const rect = await page.locator(".map-pin.located").boundingBox();
+  assert.ok(Math.abs(rect.x+rect.width/2-195)<1.5,"interrupted zoom should keep Jupiter in focus");
+  await page.keyboard.press("i");
+  await page.locator("#oi-name").filter({hasText:"Jupiter"}).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".oi-dialog[open]").waitFor({state:"hidden"});
+  await list.press("Enter");
+  await row.focus();
+  // Recompute after a missed minute while another tab was active.
+  await page.clock.setFixedTime(new Date(+start+60000));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.locator(".night-stamp").filter({hasText:"19:17 UTC"}).waitFor();
+  assert.ok(await row.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".map-pin.located").waitFor({state:"detached"});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.clock.setFixedTime(start);
+}
+
 try {
   for (const engine of engines.length ? engines : ["chrome","webkit","firefox"]) {
     const browser = await launch(engine);
@@ -191,6 +235,8 @@ try {
       console.log(engine, "all chart targets, notes and row returns passed");
       await journey(page);
       console.log(engine, "maximum zoom, travel, Back and horizon changes passed");
+      await interruptions(page);
+      console.log(engine,"keyboard, interrupted zoom and minute refresh passed");
       await layout(page);
       console.log(engine, "large-text phone, short landscape and tablet controls passed");
       assert.deepEqual(errors,[]);

@@ -92,9 +92,14 @@ Start the [local server](#run-locally) first. These links stay on your computer.
 
 - Open [Follow sunlight](http://127.0.0.1:4176/cosmos.html#sun?journey=light) to visit the Sun, Mercury, Earth, the Moon and Saturn. Starting from **Contents** in Deep Sky also remembers your current view. Use Previous, Pause, Next or Exit. Escape ends the tour. With reduced motion the tour waits for you to advance.
 - In **Contents → Saved places**, save the current public catalog entry or reopen one of your last eight visits. Up to 40 bookmarks stay in this browser. Recent visits last for this tab. You can remove bookmarks individually or clear recent visits together. With storage blocked, changes last only for the current page. Flight targets and observer coordinates stay out of these lists.
+#### Night Sky observing guide
+
 - In [Night Sky](http://127.0.0.1:4176/cosmos.html#night-sky), choose a place and time. Open **Above horizon → Tonight** to see rising and setting times for the next 24 hours. The chart and events show the selected city’s date and time with UTC underneath, including seasonal clock changes. Manual coordinates, device locations and unavailable time zones use UTC only. Crossings include daylight hours.
 - **Above horizon → Where to look** offers up to three targets at least 20° high. The Moon and familiar planets take priority, with a bright guide star when available. The list uses catalog magnitude for stars and never recommends the Sun. Daylight and twilight include an hourly step. **All targets** keeps the complete altitude order. These are chart suggestions, not weather forecasts. You can use a preset or enter coordinates without requesting a device position.
 - **Locate** highlights any listed target on the chart. Use + and − for a closer look up to 6×, drag or pinch to explore freely, or choose **Notes** without leaving the sky. **Visit** opens the destination. Browser Back restores the selected sky and magnification. **List** returns to the chosen row. Use ×, Escape or Recenter to clear it. If a target sets, the chart returns to the whole sky.
+
+#### Guided studies
+
 - Open the [Moon](http://127.0.0.1:4176/cosmos.html#moon) and choose **Info → Overview → Explore Tycho crater**. Spread two fingers or choose **Crater** to descend. Drag to rotate the surveyed tile. **True scale** removes vertical exaggeration. Pinch inward or choose **Globe** to return.
 
 Open **Experiments** in the Contents drawer or at the bottom of [Full contents](http://127.0.0.1:4176/contents.html). Drag on the picture, move a slider, or use the arrow keys with a slider focused. **Reset** restores the starting values. **Close** returns focus to the button that opened the experiment.
@@ -156,6 +161,8 @@ npm test
 ```
 
 `npm test -- --p1` runs only the [P1 browser checks](tests/rendering/p1.mjs) and [Quick jump journey](tests/rendering/quick-jump.mjs). Add an engine name to narrow the run, for example `npm test -- --p1 webkit`. Include Chrome for the two-finger tests. These checks use local files and simulated failures. The full `npm test` includes both checks. Look in `test-results/p1/` for recovery screenshots and any failed cases.
+
+For a focused [Night Sky](#night-sky-observing-guide) check, run `node --test tests/night-guide.test.mjs tests/observer.test.mjs` from the repository root and `node night-sky.mjs chrome webkit firefox` from `tests/rendering` after setup. The [standard suite](tests/rendering/isolated.mjs) includes the [same journeys](tests/rendering/night-sky.mjs). The fixed sky at 19:16 UTC on 21 December 2026 covers all 114 destinations across six presets. The checks exercise local dates, target placement, notes, keyboard and touch input, reduced motion, live refresh, zoom interruption and return navigation.
 
 Chrome P1 checks include [immediate touch sequences](tests/rendering/rapid-touch.mjs) with both motion settings. They pair a drag or swipe with a single tap, including a missing browser-generated click. Flight checks cover both Ascend and Descend after vertical and horizontal movement, immediate reversals, cancelled and two-finger taps, and the disabled endpoints. A separate paced test checks that the flight control stays visible after scrolling. The [interruption check](tests/rendering/interruptions.mjs) verifies the URL and the highlighted layer together after an abandoned swipe and after a fresh one.
 

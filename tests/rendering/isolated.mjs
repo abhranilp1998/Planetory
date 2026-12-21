@@ -36,6 +36,7 @@ try {
     ...(engines.includes("chrome") ? ["orbit-touch"] : [])] : focused ? ["p1", "quick-jump"] : [
     "p1",
     ...development,
+    "night-sky",
     "belt-studies",
     "moon-sources",
     "auto-rotate",
