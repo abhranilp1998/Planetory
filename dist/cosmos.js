@@ -107,7 +107,7 @@ scene.encounters = createEncounters(() => {
   else if (scene.goalZoom > 1) scene.center();
 });
 const checkButton = frameCheck(scene, dialog);
-const night = nightControls({ scene, showPanel, dialog, title, make });
+const night = nightControls({ scene, showPanel, dialog, title, make, targetList, objects });
 const layerToggle = $("#layer-toggle"),
   layers = $("#sky-layers");
 function showLayers(open) {
@@ -1045,7 +1045,7 @@ function creditsFor(n) {
   );
   return fragment;
 }
-function targetList(ids) {
+function targetList(ids, reasons) {
   const list = make("div", "index-list target-list");
   for (const id of ids) {
     const obj = objects.get(id);
@@ -1061,6 +1061,12 @@ function targetList(ids) {
         : Number.isFinite(mag)
           ? "Mag " + mag.toFixed(2)
           : obj.kind;
+    a.dataset.target = id;
+    if (reasons) {
+      const name = make("span", "", displayName(obj));
+      name.append(make("span", "night-reason", reasons.get(id)));
+      a.replaceChildren(name);
+    }
     a.append(make("small", "", detail));
     a.onclick = () => dialog.close();
     list.append(a);
@@ -1234,23 +1240,7 @@ function renderPanel() {
     return;
   }
   if (panel === "location") return night.locationSheet(sheet);
-  if (panel === "overhead") {
-    const ids = [...scene.points.keys()].sort(
-      (a, b) => scene.points.get(b).altitude - scene.points.get(a).altitude,
-    );
-    sheet.replaceChildren(
-      title("Above the horizon"),
-      make("p", "", night.stamp()),
-      night.events(),
-      make(
-        "p",
-        "",
-        "Highest first. The second angle is the compass bearing from north. Daylight and weather can hide these objects.",
-      ),
-      targetList(ids),
-    );
-    return;
-  }
+  if (panel === "overhead") return night.overhead(sheet);
   if (panel === "nearby") {
     const { ids, x, y } = selection;
     sheet.replaceChildren(

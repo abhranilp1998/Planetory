@@ -1,9 +1,9 @@
 import { validCoordinates, requestLocation } from "./device-location.js";
 export { validCoordinates, requestLocation };
 
-import { cities, skyClock } from "./night-guide.js";
+import { cities, skyClock, suggestions } from "./night-guide.js";
 
-export function nightControls({ scene, showPanel, dialog, title, make }) {
+export function nightControls({ scene, showPanel, dialog, title, make, targetList, objects }) {
   const $ = (s) => document.querySelector(s);
   let place = cities[0],
     offset = 0,
@@ -57,6 +57,8 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
           });
       }
       scene.draw(performance.now());
+      const openSheet = dialog.querySelector(".night-plan")?.parentElement;
+      if (dialog.open && openSheet) overhead(openSheet);
       if (animate && !scene.reduced.matches) {
         for (const el of [scene.canvas, scene.pins])
           el.animate([{ opacity: 0.35 }, { opacity: 1 }], {
@@ -209,10 +211,56 @@ export function nightControls({ scene, showPanel, dialog, title, make }) {
     };
     return box;
   }
-  return {
-    events,
-    route,
-    locationSheet,
-    stamp: () => [place[0], ...Array.from(time.children, child => child.textContent)].join(" · "),
-  };
+  function overhead(sheet) {
+    const {sky} = scene;
+    const active = document.activeElement;
+    const previous = active.closest(".night-plan") ? ".night-plan " : ".night-all ";
+    const expanded = sheet.querySelector(".atlas-events")?.open;
+    const scroll = dialog.scrollTop;
+    const stamp = [place[0], ...Array.from(time.children, child => child.textContent)].join(" · ");
+    const plan = make("section", "night-plan");
+    const picks = suggestions(sky, objects);
+    const description = sky.light === "Daylight"
+      ? "Daylight hides most stars. Try a later hour or check sunset in Tonight."
+      : sky.light !== "Night"
+        ? "Twilight can wash out stars. Check the brighter targets first."
+        : "Start at least 20° above the horizon. Clouds and city lights may hide even bright targets.";
+    plan.append(make("h3", "", picks.length ? "Where to look" : sky.light),
+      make("p", "", description));
+    if (picks.length) {
+      const reasons = new Map(picks.map(p => [p.id,p.reason]));
+      plan.append(targetList([...reasons.keys()], reasons));
+    } else if (sky.light !== "Daylight") {
+      plan.append(make("p", "", "No guide targets this high. Check the complete list below."));
+    }
+    if (sky.light !== "Night") {
+      const later = make("button", "chart-action", "Try one hour later");
+      later.id = "night-later";
+      later.disabled = offset >= 24;
+      later.onclick = () => $("#night-next").click();
+      plan.append(later);
+    }
+    const all = make("section", "night-all");
+    const ids = [...scene.points.keys()].sort(
+      (a, b) => scene.points.get(b).altitude - scene.points.get(a).altitude,
+    );
+    all.append(make("h3", "", "All targets · " + ids.length),
+      make("p", "", "Highest first. Bearings run clockwise from north. Daylight and weather affect visibility."),
+      targetList(ids));
+    const crossings = events();
+    crossings.open = !!expanded;
+    sheet.replaceChildren(title("Above the horizon"), make("p", "", stamp), crossings, plan, all);
+
+    // Keep a minute refresh from sending a reader back to the first row.
+    if (dialog.open) {
+      const id = active.dataset.target;
+      const row = id && '[data-target="' + id + '"]';
+      const next = row ? sheet.querySelector(previous + row) || sheet.querySelector(row)
+        : active.id === "night-later" ? sheet.querySelector("#night-later")
+        : active.tagName === "SUMMARY" ? crossings.firstElementChild : null;
+      if (!active.isConnected) (next && !next.disabled ? next : $("#close-sheet")).focus({preventScroll:true});
+      dialog.scrollTop = scroll;
+    }
+  }
+  return { route, locationSheet, overhead };
 }

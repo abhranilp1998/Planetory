@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { launch, configure } from "./browsers.mjs";
 import { serve } from "./server.mjs";
-import { cities, skyClock } from "../../dist/night-guide.js";
-import { nightEvents } from "../../dist/observer.js";
+import { objects } from "../../dist/cosmic-objects.js";
+import { cities, skyClock, suggestions } from "../../dist/night-guide.js";
+import { observe, nightEvents } from "../../dist/observer.js";
 
 const start = new Date("2026-12-21T19:16Z");
 const {url, close} = await serve();
@@ -21,6 +22,10 @@ async function clocks(page) {
     assert.equal(await place.locator("span").textContent(),name);
     assert.equal(await time.locator("small").innerText(),stamp(start).utc);
     await page.locator("#night-list").tap();
+    const sky = observe(start,lat,lon);
+    const ids = section => page.locator(section+" [data-target]").evaluateAll(nodes => nodes.map(n=>n.dataset.target));
+    assert.deepEqual(await ids(".night-plan"), suggestions(sky,objects).map(t=>t.id));
+    assert.deepEqual(await ids(".night-all"), sky.targets.sort((a,b)=>b.altitude-a.altitude).map(p=>p.id));
     await events.locator("summary").tap();
     await events.locator("time").first().waitFor();
     const rows = await events.locator("time").evaluateAll(nodes => nodes.map(n =>
@@ -32,7 +37,14 @@ async function clocks(page) {
       assert.ok(Math.abs(date - expected[i].date)<1000);
       assert.deepEqual({local,utc},stamp(date));
     }
-    await esc();
+    if (sky.light !== "Night") {
+      await events.locator("summary").tap();
+      await page.locator("#night-later").tap();
+      await time.filter({hasText:"20:16 UTC"}).waitFor();
+      await esc();
+      await page.locator("#night-now").tap();
+      await time.filter({hasText:"19:16 UTC"}).waitFor();
+    } else await esc();
   }
   await place.tap();
   await page.getByRole("button",{name:"Apply coordinates"}).tap();
@@ -55,7 +67,7 @@ try {
       await page.goto(url+"/cosmos.html#night-sky");
       await page.locator("#night-time small").waitFor();
       await clocks(page);
-      console.log(engine,"six city clocks, event dates, custom UTC and reload passed");
+      console.log(engine,"six city clocks, events, suggestions, full lists, hourly steps, custom UTC and reload passed");
       assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
   }

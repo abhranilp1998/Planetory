@@ -34,3 +34,26 @@ export function skyClock(zone) {
     utc: stamp(utc, date) + " UTC",
   });
 }
+
+// This is a guide to the current chart, not a visibility prediction.
+// Prefer a variety of familiar targets. The Sun is never a suggestion.
+const familiar = new Set(["moon", "venus", "mars", "jupiter", "saturn"]);
+export function suggestions(sky, catalog) {
+  if (sky.light === "Daylight") return [];
+  const options = [];
+  for (const p of sky.targets) {
+    if (p.id === "sun" || !(p.altitude >= 20)) continue;
+    const mag = catalog.get(p.id)?.coordinates?.mag;
+    if (familiar.has(p.id)) {
+      options.push({...p, type:"local", reason: p.id === "moon"
+        ? "Follow the Moon’s changing shape" : "Compare this planet with nearby stars"});
+    } else if (Number.isFinite(mag) && mag <= 1.5 && !catalog.get(p.id).cluster) {
+      options.push({...p, type:"star", reason:"Bright guide star · magnitude " + mag.toFixed(1)});
+    }
+  }
+  options.sort((a,b) => b.altitude - a.altitude || a.id.localeCompare(b.id));
+  const first = options.find(p => p.type === "local") || options[0];
+  if (!first) return [];
+  const other = options.find(p => p.type !== first.type);
+  return [first, other, ...options.filter(p => p !== first && p !== other)].filter(Boolean).slice(0,3);
+}

@@ -1637,3 +1637,38 @@
   .scene-footer .switches { gap: 3px }
   .scene-footer .switches button { padding-inline: 7px }
 }
+
+.night-plan,
+.night-all {
+  margin-top: 20px;
+}
+.night-plan h3,
+.night-all h3 {
+  font-size: 1.05rem;
+  margin: 0;
+  color: #ffcf94;
+}
+#sky-dialog :is(.night-plan, .night-all) p {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+.night-reason {
+  display: block;
+  color: #aebfd2;
+  margin-top: 4px;
+  font-size: .82rem;
+}
+:is(.night-plan, .night-all) .target-list {
+  max-height: none;
+  overflow: visible;
+  margin-top: 4px;
+}
+.night-plan .target-list a {
+  padding-block: 13px;
+}
+.night-plan .chart-action {
+  margin-top: 8px;
+}
+.night-plan .chart-action:disabled {
+  opacity: .55;
+}
