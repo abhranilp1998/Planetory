@@ -47,8 +47,52 @@ export function volumeNote(node) {
   return "3D study based on the reference image · depth and colors illustrated";
 }
 
-// One cached volume and one scratch raster per scene. No external requests,
-// extra GL contexts, per-frame canvas readbacks or large texture downloads.
+// Spend a short slice on optional work, yielding the browser between slices.
+async function runSlices(steps, current) {
+  while (current()) {
+    const until = performance.now() + 4;
+    do {
+      const result = steps.next();
+      if (result.done) return result.value;
+    } while (performance.now() < until);
+    if (globalThis.scheduler?.yield) await scheduler.yield();
+    else await new Promise(resolve => setTimeout(resolve, 0));
+  }
+}
+
+// Combine diffuse samples in small 3D cells for slow moving views. Use a
+// light-weighted centroid, preserve the summed channels and never combine
+// dust with light or move the resolved stars. No per-frame random sampling.
+export function* motionGalaxy(model) {
+  const src = model.data, data = new Float32Array(src.length);
+  const cells = new Map();
+  let count = 0;
+  for (let i = 0; i < src.length; i += 7) {
+    if (i % (7 * 4096) === 0) yield;
+    const dust = src[i+3] < 0;
+    // Coordinates are in the unit sphere. Pack three signed cell indices
+    // at 144 cells per radius, with a separate range for absorbing material.
+    const key = Math.floor(src[i] * 144) * 1048576 +
+      Math.floor(src[i+1] * 144) * 1024 + Math.floor(src[i+2] * 144) +
+      (dust ? 1073741824 : 0);
+    const glint = src[i+6] > 0;
+    const j = glint ? undefined : cells.get(key);
+    if (j === undefined) {
+      if (!glint) cells.set(key, count);
+      for (let c = 0; c < 7; c++) data[count++] = src[i+c];
+      continue;
+    }
+    const before = dust ? -data[j+3] : data[j+3] + data[j+4] + data[j+5];
+    const added = dust ? -src[i+3] : src[i+3] + src[i+4] + src[i+5];
+    const weight = added / (added + before || 1);
+    for (let c = 0; c < 3; c++) {
+      data[j+c] += (src[i+c] - data[j+c]) * weight;
+      data[j+c+3] += src[i+c+3];
+    }
+  }
+  return {...model, data:data.subarray(0,count)};
+}
+
 export class Volumes {
   constructor() {
     this.id = null;
@@ -67,6 +111,9 @@ export class Volumes {
     this.cache = {};
     this.motionBudget = 144000;
     this.slowDraws = 0;
+    this.preparing = false;
+    this.motionModel = null;
+    this.compact = false;
     this.lastPose = this.lastKey = null;
     this.lights = [];
     if (this.model) {
@@ -190,16 +237,14 @@ export class Volumes {
   async refine(job, m, area) {
     const image = this.paint.createImageData(area.width, area.height);
     const steps = volumeSteps(this.model, m, area.width, image.data, this.detailCache ??= {}, area);
-    while (this.detail === job) {
-      const until = performance.now() + 4;
-      do {
-        if (steps.next().done) {
-          job.image = image;
-          return;
-        }
-      } while (performance.now() < until);
-      if (globalThis.scheduler?.yield) await scheduler.yield();
-      else await new Promise(resolve => setTimeout(resolve, 0));
+    if (await runSlices(steps, () => this.detail === job)) job.image = image;
+  }
+  async prepareMotion(model) {
+    this.preparing = true;
+    const compact = await runSlices(motionGalaxy(model), () => this.model === model);
+    if (this.model === model) {
+      this.motionModel = compact;
+      this.preparing = false;
     }
   }
   draw(ctx, node, x, y, width, pose, clock = 0) {
@@ -256,7 +301,7 @@ export class Volumes {
       !this.frame || this.layer.width !== n || this.layer.height !== h;
     const key = [poseKey, area.u, area.v, area.du, area.dv].join(",");
     const tick = animated ? Math.floor(clock * (moving ? 26 : 18)) : 0;
-    const refine = !animated && !moving && resized && this.lastKey === key;
+    const refine = !animated && !moving && (resized || this.compact) && this.lastKey === key;
     if (this.detail && (!refine || this.detail.width !== n || this.detail.height !== h))
       this.cancelDetail();
     if (refine) {
@@ -269,6 +314,7 @@ export class Volumes {
         this.layer.width = n;
         this.layer.height = h;
         this.frame = this.detail.image;
+        this.compact = false;
         this.paint.putImageData(this.frame, 0, 0);
         this.cancelDetail();
       }
@@ -282,13 +328,19 @@ export class Volumes {
         lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
       else {
         area.galaxy = node.category === "galaxies";
-        volumePixels(this.model, m, n, this.frame.data, this.cache, area);
+        this.compact = moving && !!this.motionModel;
+        volumePixels(this.compact ? this.motionModel : this.model, m, n, this.frame.data, this.cache, area);
       }
       // Avoid sustained long frames when continuously orbiting dense fields.
-      // Adapt only after repeated slow projections and restore full detail
-      // on pause. Never discard samples or change the model's orientation.
-      if (!animated && moving && pose.autoOrbit && performance.now() - now > 28) {
-        if (++this.slowDraws >= 4) {
+      // Lower the pixel budget first. Only dense galaxies that still miss
+      // the frame budget at the lowest tier need a compact motion model.
+      if (!animated && moving && (pose.autoOrbit || pose.dragging)) {
+        const slow = performance.now() - now > (area.galaxy ? 20 : 28);
+        this.slowDraws = slow ? this.slowDraws + 1 : 0;
+        if (this.slowDraws >= 4) {
+          if (area.galaxy && this.motionBudget === 65536 &&
+              !this.motionModel && !this.preparing && this.model.data.length >= 700000)
+            this.prepareMotion(this.model);
           this.motionBudget = Math.max(65536, Math.floor(this.motionBudget * .65));
           this.slowDraws = 0;
         }

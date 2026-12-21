@@ -115,3 +115,48 @@ test("a new drag cancels fine detail before it can replace the moving image", as
   draw();
   assert.equal(frames.length,3);
 });
+
+test("compact motion preserves bright points, dust, light and landmark positions", async () => {
+  for (const id of ["andromeda","milky-way","whirlpool"]) {
+    const v=new Volumes();
+    v.load(id);
+    const full=v.model;
+    await v.prepareMotion(full);
+    const compact=v.motionModel;
+    assert.equal(compact.anchors,full.anchors);
+    assert.ok(compact.data.length<full.data.length*.65);
+    function measure(model) {
+      const glints=[], totals=[0,0,0,0], a=model.data;
+      for (let i=0;i<a.length;i+=7) {
+        if (a[i+6]>0) glints.push(...a.subarray(i,i+7));
+        if (a[i+3]<0) totals[3]-=a[i+3];
+        else for (let c=0;c<3;c++) totals[c]+=a[i+3+c];
+      }
+      return {glints,totals};
+    }
+    const before=measure(full), after=measure(compact);
+    assert.deepEqual(after.glints,before.glints);
+    before.totals.forEach((total,i)=>assert.ok(Math.abs(after.totals[i]-total)<total*.00001));
+    for(const angle of [0,.82,1.8]){
+      const m=volumeCamera(id,turn(homePose(id),angle,angle*.38));
+      const draw=model=>volumePixels(model,m,256,new Uint8ClampedArray(256*256*4));
+      const a=draw(full), b=draw(compact);
+      let difference=0, light=0;
+      for(let k=0;k<a.length;k+=4){
+        difference+=Math.abs(a[k+1]*a[k+3]-b[k+1]*b[k+3]);
+        light+=a[k+1]*a[k+3];
+      }
+      assert.ok(difference/light<.06,id+" change in projected light "+difference/light);
+    }
+  }
+});
+
+test("leaving a galaxy while preparing motion cannot install the old model", async () => {
+  const v=new Volumes();
+  v.load("andromeda");
+  const pending=v.prepareMotion(v.model);
+  v.load("milky-way");
+  await pending;
+  assert.equal(v.motionModel,null);
+  assert.equal(v.preparing,false);
+});
