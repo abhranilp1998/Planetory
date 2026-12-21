@@ -4,6 +4,7 @@ import { redshiftAsset, redshiftCount } from "./redshift-field.js";
 import { makeVolume, volumeIds } from "./volume-models.js";
 import { volumeCamera, volumePixels, volumePoint, volumeSteps } from "./volume-raster.js";
 import { rasterWindow } from "./raster-window.js";
+import { gpuGalaxy } from "./galaxy-gl.js";
 import { gpuLens } from "./lens-gl.js";
 import { lensPixels } from "./volume-lensing.js";
 
@@ -141,6 +142,8 @@ export class Volumes {
     this.preparing = false;
     this.motionModel = this.dragModel = null;
     this.steering = false;
+    if (this.accelerated) this.frame = null;
+    this.accelerated = false;
     this.compact = false;
     this.lastPose = this.lastKey = null;
     this.lights = [];
@@ -276,6 +279,8 @@ export class Volumes {
     const drag = await runSlices(motionGalaxy(model, true), current);
     if (!current()) return;
     this.dragModel = drag;
+    if (this.galaxyGPU === undefined && (this.id === "andromeda" || this.id === "milky-way"))
+      this.galaxyGPU = gpuGalaxy();
     this.preparing = false;
   }
   draw(ctx, node, x, y, width, pose, clock = 0) {
@@ -336,11 +341,12 @@ export class Volumes {
     const bucket = (v) => Math.ceil(v / 32) * 32;
     const n = (area.width = bucket(area.width)),
       h = (area.height = bucket(area.height));
-    const resized =
-      !this.frame || this.layer.width !== n || this.layer.height !== h;
+    // A lost GPU buffer cannot serve a held pose, even when the key matches.
+    const lost = this.accelerated && this.galaxyGPU.lost;
+    const resized = lost || !this.frame || this.frame.width !== n || this.frame.height !== h;
     const key = [poseKey, area.u, area.v, area.du, area.dv].join(",");
     const tick = animated ? Math.floor(clock * (moving ? 26 : 18)) : 0;
-    const refine = !animated && !moving && (resized || this.compact) && this.lastKey === key;
+    const refine = !lost && !animated && !moving && (resized || this.compact) && this.lastKey === key;
     if (this.detail && (!refine || this.detail.width !== n || this.detail.height !== h))
       this.cancelDetail();
     if (refine) {
@@ -352,50 +358,63 @@ export class Volumes {
       if (this.detail.image) {
         this.layer.width = n;
         this.layer.height = h;
+        this.accelerated = false;
         this.frame = this.detail.image;
         this.compact = false;
         this.paint.putImageData(this.frame, 0, 0);
         this.cancelDetail();
       }
     } else if (resized || this.lastKey !== key || this.tick !== tick) {
-      if (resized) {
-        this.layer.width = n;
-        this.layer.height = h;
-        this.frame = this.paint.createImageData(n, h);
-      }
-      if (animated)
-        lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
-      else {
-        area.galaxy = node.category === "galaxies";
-        const preview = this.steering ? this.dragModel : this.motionModel;
-        this.compact = moving && !!preview;
-        volumePixels(this.compact ? preview : this.model, m, n, this.frame.data, this.cache, area);
-      }
-      // Avoid sustained long frames when continuously orbiting dense fields.
-      // Lower the pixel budget first. Only dense galaxies that still miss
-      // the frame budget at the lowest tier need a compact motion model.
-      if (area.galaxy && moving && !pose.autoOrbit && !this.motionModel &&
-          !this.preparing && this.model.data.length >= 700000 && performance.now() - now > 40) {
-        // Reduced motion may never orbit long enough to sample four frames.
-        this.prepareMotion(this.model);
-      }
-      if (!animated && moving && (pose.autoOrbit || pose.dragging)) {
-        const slow = performance.now() - now > (area.galaxy ? 20 : 28);
-        this.slowDraws = slow ? this.slowDraws + 1 : 0;
-        if (this.slowDraws >= 4) {
-          if (area.galaxy && this.motionBudget === 65536 &&
-              !this.motionModel && !this.preparing && this.model.data.length >= 700000)
-            this.prepareMotion(this.model);
-          this.motionBudget = Math.max(65536, Math.floor(this.motionBudget * .65));
-          this.slowDraws = 0;
+      // Use the same compact 3D particles for either renderer. Avoid a
+      // synchronous pixel readback. The settled frame still uses all data.
+      area.galaxy = node.category === "galaxies";
+      const preview = this.steering ? this.dragModel : this.motionModel;
+      const useGPU = this.galaxyGPU && preview && moving &&
+        (node.id === "andromeda" || node.id === "milky-way") && 2*n/area.du <= 1600;
+      const hardware = useGPU && this.galaxyGPU.draw(preview, m, area);
+      if (useGPU && !hardware) this.galaxyGPU = null;
+      if (hardware) {
+        this.frame = hardware;
+        this.accelerated = this.compact = true;
+      } else {
+        if (resized || this.accelerated) {
+          this.accelerated = false;
+          this.layer.width = n;
+          this.layer.height = h;
+          this.frame = this.paint.createImageData(n, h);
         }
+        if (animated)
+          lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
+        else {
+          this.compact = moving && !!preview;
+          volumePixels(this.compact ? preview : this.model, m, n, this.frame.data, this.cache, area);
+        }
+        // Avoid sustained long frames when continuously orbiting dense fields.
+        // Lower the pixel budget first. Only dense galaxies that still miss
+        // the frame budget at the lowest tier need a compact motion model.
+        if (area.galaxy && moving && !pose.autoOrbit && !this.motionModel &&
+            !this.preparing && this.model.data.length >= 700000 && performance.now() - now > 40) {
+          // Reduced motion may never orbit long enough to sample four frames.
+          this.prepareMotion(this.model);
+        }
+        if (!animated && moving && (pose.autoOrbit || pose.dragging)) {
+          const slow = performance.now() - now > (area.galaxy ? 20 : 28);
+          this.slowDraws = slow ? this.slowDraws + 1 : 0;
+          if (this.slowDraws >= 4) {
+            if (area.galaxy && this.motionBudget === 65536 &&
+                !this.motionModel && !this.preparing && this.model.data.length >= 700000)
+              this.prepareMotion(this.model);
+            this.motionBudget = Math.max(65536, Math.floor(this.motionBudget * .65));
+            this.slowDraws = 0;
+          }
+        }
+        this.paint.putImageData(this.frame, 0, 0);
       }
-      this.paint.putImageData(this.frame, 0, 0);
       this.lastPose = poseKey;
       this.lastKey = key;
       this.tick = tick;
     }
-    ctx.drawImage(this.layer, area.left, area.top, area.w, area.h);
+    ctx.drawImage(this.accelerated ? this.frame : this.layer, area.left, area.top, area.w, area.h);
     if (!animated) this.glints(ctx, m, x, y, width, clock);
     return true;
   }

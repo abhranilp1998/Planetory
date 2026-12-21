@@ -57,6 +57,7 @@ try {
     "flight-start",
     "profiles",
     "orbit-drag",
+    "galaxy-motion",
     "location",
     "conjunction",
     "texture-limits",

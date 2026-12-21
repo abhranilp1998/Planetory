@@ -313,3 +313,49 @@ test("drag views preserve galaxy brightness and avoid stripes through the zoomed
     }
   }
 });
+
+test("a lost galaxy context redraws the held pose in software and never reuses a stale canvas", async () => {
+  const id = "andromeda", node = {id,category:"galaxies"};
+  const v = new Volumes(), images = [];
+  v.load(id);
+  v.layer = {};
+  v.paint = {
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData:()=>{},
+  };
+  v.glints = () => {};
+  await v.prepareMotion(v.model);
+  const mock = {
+    lost:false,
+    draw(model,camera,{width,height}) {
+      assert.ok(model === v.motionModel || model === v.dragModel);
+      return this.lost ? null : {width,height};
+    },
+  };
+  v.galaxyGPU = mock;
+  const ctx = {drawImage:image=>images.push(image)};
+  const pose = {...homePose(id),dragging:true};
+  const paint = () => v.draw(ctx,node,100,100,200,pose);
+  paint();
+  assert.equal(v.accelerated,true);
+  const texture = v.frame;
+  paint();
+  assert.deepEqual(images,[texture,texture]);
+  mock.lost = true;
+  paint();
+  assert.equal(v.accelerated,false);
+  assert.equal(v.galaxyGPU,null);
+  assert.equal(images.at(-1),v.layer);
+  assert.ok(v.frame.data.some(value=>value>0));
+
+  // A second galaxy can request the same size as the previous preview.
+  // Its CPU raster must receive ImageData even when the last frame was GL.
+  mock.lost = false;
+  v.galaxyGPU = mock;
+  Object.assign(pose,turn(pose,.1,.1));
+  paint();
+  assert.ok(v.accelerated);
+  v.draw(ctx,{id:"milky-way",category:"galaxies"},100,100,200,pose);
+  assert.equal(v.accelerated,false);
+  assert.ok(v.frame.data.some(value=>value>0));
+});
