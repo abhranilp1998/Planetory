@@ -192,3 +192,32 @@ test("the moving Andromeda core has no coherent horizontal bands", async () => {
     assert.ok(totalError/(255*40*rows.length)<3, "core residual at "+angle);
   }
 });
+
+test("a touch can cancel queued galaxy work before the next background slice", async t => {
+  const original=Object.getOwnPropertyDescriptor(globalThis,"scheduler");
+  t.after(()=>{
+    if (original) Object.defineProperty(globalThis,"scheduler",original);
+    else delete globalThis.scheduler;
+  });
+  const tasks=[];
+  Object.defineProperty(globalThis,"scheduler",{configurable:true,value:{
+    postTask(fn,{priority}) {
+      assert.equal(priority,"background");
+      return new Promise(resolve=>tasks.push(()=>resolve(fn())));
+    },
+    yield(){assert.fail("a boosted continuation can starve input on Android")},
+  }});
+  const v=new Volumes();
+  v.load("andromeda");
+  v.paint={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})};
+  let time=0;
+  t.mock.method(performance,"now",()=>time+=5);
+  const job=v.detail={};
+  const pending=v.refine(job,volumeCamera(v.id),{width:512,height:512,galaxy:true});
+  assert.equal(tasks.length,1);
+  v.cancelDetail();
+  tasks.shift()();
+  await pending;
+  assert.equal(tasks.length,0);
+  assert.equal(job.image,undefined);
+});

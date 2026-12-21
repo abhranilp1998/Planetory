@@ -55,7 +55,11 @@ async function runSlices(steps, current) {
       const result = steps.next();
       if (result.done) return result.value;
     } while (performance.now() < until);
-    if (globalThis.scheduler?.yield) await scheduler.yield();
+    // A boosted scheduler.yield continuation can run ahead of the next
+    // touch for the whole refinement on Android. Queue new background
+    // work instead, with a task boundary on browsers without postTask.
+    if (globalThis.scheduler?.postTask)
+      await scheduler.postTask(() => {}, {priority:"background"});
     else await new Promise(resolve => setTimeout(resolve, 0));
   }
 }
