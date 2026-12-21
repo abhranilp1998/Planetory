@@ -4,7 +4,7 @@
 
 **Release recommendation**
 
-Keep development separate from the live site. First-drag rendering improved on the reference Android device. A later run missed the 50 ms target and an additional stress session showed a much larger slowdown. Both need another controlled comparison. No publication or merge was part of this review.
+Keep development separate from the live site. First-drag rendering improved on the reference Android device. A later run missed the 50 ms target and an additional stress session showed a much larger slowdown. The [follow-up comparison](andromeda-p1.md) measures both issues across five local builds. No publication or merge was part of this review.
 
 ## Plan and changes
 

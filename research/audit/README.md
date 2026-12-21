@@ -6,6 +6,8 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 ## Development follow-up
 
+The [Andromeda performance comparison](andromeda-p1.md) covers the two P1 rendering changes, the Android lifecycle tests, software recovery and remaining timing risks.
+
 [Android gestures, Andromeda timing, rotation evidence and the local browser rehearsal](interaction-review.md) cover the work on `development/ideas` after `ecb2e99`. The review below records the earlier published build.
 
 ## Current review

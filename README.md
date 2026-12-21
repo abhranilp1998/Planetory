@@ -121,13 +121,17 @@ GPU startup submits all four shader programs together. The atlas continues drawi
 
 Restarting a drag uses the same GPU particle buffer and resolution as rotation. This avoids a new model upload and texture resize when a finger takes over at the same zoom. The software path retains a small drag image and scratch arrays for the current galaxy. A costly first draw can start preparing these models before several slow frames accumulate.
 
-In the same Xiaomi Chrome session at 1.90×, the first 40-drag runs gave the following scene draw durations. The comparison uses the original build, followed by accelerated motion, then buffer reuse with earlier preparation. These sequential observations include any warm-up differences. They do not establish panel latency.
+On the Xiaomi at 1.90× zoom, we measured the first changed scene draw for 40 drags per build. Each row includes the previous changes. The final build skips redundant writes when projecting light and dust in software. The runs were sequential, so later builds may have benefited from warm caches.
 
 | Android build | Median first draw | 95th percentile | Longest first draw | Over 50 ms |
 | --- | ---: | ---: | ---: | ---: |
 | Development baseline (7b6f981) | 35.3 ms | 41.7 ms | 62.6 ms | 1/40 |
 | Accelerated motion (05d9bdf) | 3.1 ms | 8.6 ms | 37.7 ms | 0/40 |
-| Accelerated motion with buffer reuse | 2.6 ms | 5.7 ms | 6.4 ms | 0/40 |
+| Buffer reuse (fed0f77) | 2.6 ms | 5.7 ms | 6.4 ms | 0/40 |
+| Staged GPU startup (88d8522) | 2.7 ms | 7.4 ms | 8.5 ms | 0/40 |
+| Final build with optimized software fallback | 2.5 ms | 6.0 ms | 8.1 ms | 0/40 |
+
+The [Android performance report](research/audit/andromeda-p1.md) separates rendering time from touch delivery, display timing and tests under 5× CPU throttling. The median interval from touch-down to the end of the first changed draw fell from 89.8 to 61.9 ms. After a tab freeze, resize and reload, all 40 first redraws on the staged build stayed below 50 ms. With WebGL disabled, one of 80 starts on the final build exceeded 50 ms, taking 52.8 ms. The previous slow session did not recur on the baseline during this comparison. Its cause remains open.
 
 On the earlier reference build, two runs of 40 Andromeda drags at 1.90× had a median first redraw of 33.5 ms, down from 47.7 ms. The [timing table](research/audit/interaction-review.md#andromeda-on-android) also includes a slow tab after forced lifecycle and viewport tests, plus a fresh tab with five first redraws over 50 ms. A redraw time excludes input delivery and presentation on the panel.
 

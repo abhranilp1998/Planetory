@@ -8,6 +8,24 @@ import { Volumes } from "../dist/volumes.js";
 import { volumeCamera, volumePixels } from "../dist/volume-raster.js";
 import { homePose, turn } from "../dist/orientation.js";
 
+test("software projection separates dust from starlight even when particles overlap", () => {
+  const identity = [1,0,0, 0,1,0, 0,0,1], cache = {};
+  const star = [0,0,0, 2,3,4,0];
+  // A negative red component denotes dust. Ignore all of its light channels.
+  const dust = [0,0,0, -1,20,20,1];
+  for (const particles of [[...star,...dust], [...dust,...star], dust]) {
+    const model = {data:new Float32Array(particles), density:1};
+    volumePixels(model,identity,64,new Uint8ClampedArray(64*64*4),cache);
+    const sums = [0,0,0,0];
+    cache.grid.forEach((v,i) => { sums[i%4] += v; });
+    const expected = particles === dust ? [0,0,0,1.42] : [2,3,4,1.42];
+    sums.forEach((v,i) => assert.ok(Math.abs(v-expected[i]) < 1e-5, "channel "+i));
+    assert.ok(cache.halo.every((v,i) => (particles !== dust && i%4 !== 3) || v === 0));
+    const energy = cache.cores.reduce((sum,v) => sum+v,0);
+    assert.ok(Math.abs(energy-(particles === dust ? 0 : 1.08)) < 1e-5);
+  }
+});
+
 test("A cropped volume retains light and dust outside its edges, including a blurred halo", () => {
   const id="andromeda", model=makeVolume(id,4);
   const m=volumeCamera(id,turn(homePose(id),0.53,0.32));

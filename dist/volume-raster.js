@@ -57,11 +57,10 @@ function soften(grid, size, passes) {
     }
   }
 }
-function splat(field, j, d, r, g, b, a) {
+function splat(field, j, d, r, g, b) {
   field[j] += d * r;
   field[j + 1] += d * g;
   field[j + 2] += d * b;
-  field[j + 3] += d * a;
 }
 function sample(grid, i, j, t, u) {
   return (
@@ -138,19 +137,23 @@ function* project(model, m, n, cache, area) {
       const tx = gx - ix,
         ty = gy - iy;
       const index = iy * stride + ix * 4;
-      let red = data[i + 3],
-        green = data[i + 4],
-        blue = data[i + 5],
-        dust = 0;
+      // Emission never contributes optical depth. Dust never emits.
+      // Avoid reading and rewriting those unrelated channels at every
+      // grid corner, preserving the original order of nonzero additions.
+      const red = data[i + 3];
       if (red < 0) {
-        dust = -red * Math.min(4.9, Math.max(0.15, 1.42 + depth * 9.3));
-        red = green = blue = 0;
+        const dust = -red * Math.min(4.9, Math.max(0.15, 1.42 + depth * 9.3));
+        grid[index + 3] += (1 - tx) * (1 - ty) * dust;
+        grid[index + 7] += tx * (1 - ty) * dust;
+        grid[index + stride + 3] += (1 - tx) * ty * dust;
+        grid[index + stride + 7] += tx * ty * dust;
+        continue;
       }
-      splat(grid, index, (1 - tx) * (1 - ty), red, green, blue, dust);
-      splat(grid, index + 4, tx * (1 - ty), red, green, blue, dust);
-      splat(grid, index + stride, (1 - tx) * ty, red, green, blue, dust);
-      splat(grid, index + stride + 4, tx * ty, red, green, blue, dust);
-      if (dust) continue;
+      const green = data[i + 4], blue = data[i + 5];
+      splat(grid, index, (1 - tx) * (1 - ty), red, green, blue);
+      splat(grid, index + 4, tx * (1 - ty), red, green, blue);
+      splat(grid, index + stride, (1 - tx) * ty, red, green, blue);
+      splat(grid, index + stride + 4, tx * ty, red, green, blue);
       const a = u * h + 0.5,
         b = v * h + 0.5,
         hx = a | 0,
@@ -158,10 +161,10 @@ function* project(model, m, n, cache, area) {
       const fi = hy * step + hx * 4,
         dx = a - hx,
         dy = b - hy;
-      splat(halo, fi, (1 - dx) * (1 - dy), red, green, blue, 0);
-      splat(halo, fi + 4, dx * (1 - dy), red, green, blue, 0);
-      splat(halo, fi + step, (1 - dx) * dy, red, green, blue, 0);
-      splat(halo, fi + step + 4, dx * dy, red, green, blue, 0);
+      splat(halo, fi, (1 - dx) * (1 - dy), red, green, blue);
+      splat(halo, fi + 4, dx * (1 - dy), red, green, blue);
+      splat(halo, fi + step, (1 - dx) * dy, red, green, blue);
+      splat(halo, fi + step + 4, dx * dy, red, green, blue);
 
       // Keep tight luminous cores at the output resolution.
       const fx = ((u * 2 - 1 - left) * n) / du,
