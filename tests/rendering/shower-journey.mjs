@@ -90,6 +90,19 @@ try {
           assert.match(await page.innerText("#hero-facts"),/Apr 23/);
           assert.match(await page.innerText("#hero-kicker"),/in season/i);
           await shot("2027-lyr");
+          for (const [date,peak,state] of [
+            ["2026-12-26","2027 peak",/off season/i],
+            ["2026-12-28","2027 peak",/in season/i],
+            ["2027-12-26","Typical peak",/in season/i],
+            ["2028-01-03","Typical peak",/in season/i],
+          ]) {
+            await page.clock.setFixedTime(new Date(date+"T12:00:00Z"));
+            await page.goto(url+"/#/phenomena");
+            await enter("qua");
+            await page.waitForFunction(peak=>document.querySelector("#hero-facts").textContent
+              .toLowerCase().includes(peak.toLowerCase()),peak);
+            assert.match(await page.innerText("#hero-kicker"),state);
+          }
         }
         assert.deepEqual(errors, []);
         console.log(engine,"calendar, simulated season states, keyboard log, clock, zoom and return", {attempts});

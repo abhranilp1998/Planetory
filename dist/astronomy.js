@@ -450,10 +450,19 @@ const dates2027 = {
 };
 const calendar2027 = METEOR_SHOWERS.map(s => {
   const [start,end,day] = dates2027[s.code];
-  return {...s,start,end,day};
+  return {...s,start,end,day,peakYear:2027};
 });
+// Quadrantids start in December of the year BEFORE the January peak.
+// Reuse the same objects for season checks and a currently open shower.
+const december2026 = METEOR_SHOWERS.map((s,i)=>s.code==="QUA" ? calendar2027[i] : s);
+const december2027 = calendar2027.map((s,i)=>s.code==="QUA" ? METEOR_SHOWERS[i] : s);
 export function showerCalendar(date) {
-  return new Date(date).getUTCFullYear() === 2027 ? calendar2027 : METEOR_SHOWERS;
+  const utc = new Date(date), year = utc.getUTCFullYear();
+  if (utc.getUTCMonth()===11) {
+    if (year===2026) return december2026;
+    if (year===2027) return december2027;
+  }
+  return year===2027 ? calendar2027 : METEOR_SHOWERS;
 }
 
 export function activeShowers(date = Date.now()) {

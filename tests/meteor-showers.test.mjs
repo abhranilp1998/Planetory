@@ -22,7 +22,7 @@ test("AMS shower values, inclusive UTC windows and the December rollover", () =>
     const [hh, mm] = hhmm.split(":").map(Number);
     assert.deepEqual([shower.ra, shower.dec, shower.speedKmS, shower.zhr],
       [15 * hh + mm / 4, dec, speed, rate]);
-    const date = ([m, d]) => Date.UTC(2026, m - 1, d);
+    const date = ([m, d]) => Date.UTC(code==="QUA" && m===12 ? 2025 : 2026, m - 1, d);
     const active = time => activeShowers(time).includes(shower);
     assert.ok(active(date([shower.month, shower.day])));
     assert.ok(active(date(shower.start)) && active(date(shower.end) + 86399999));
@@ -106,8 +106,15 @@ test("IMO 2027 peak days, inclusive windows, rollover and annual fallback", asyn
   const year = showerCalendar(Date.UTC(2027,0,1));
   assert.deepEqual(year.map(s=>s.day),[4,23,6,31,13,22,18,14,23]);
   assert.equal(showerCalendar(Date.UTC(2028,0,1)),METEOR_SHOWERS);
+  const quad=year.find(s=>s.code==="QUA");
+  assert.ok(showerCalendar(Date.UTC(2026,11,1)).includes(quad));
+  assert.ok(!activeShowers(Date.UTC(2026,11,26)).some(s=>s.code==="QUA"));
+  assert.ok(activeShowers(Date.UTC(2026,11,28)).includes(quad));
+  assert.equal(activeShowers(Date.UTC(2027,11,26)).find(s=>s.code==="QUA"),METEOR_SHOWERS[0]);
+  assert.equal(showerCalendar(Date.UTC(2027,11,1)).filter(s=>s.peakYear).length,8);
+  assert.equal(showerCalendar(Date.UTC(2026,11,1)).filter(s=>s.peakYear).length,1);
   for (const s of year) {
-    const stamp = ([m,d])=>Date.UTC(2027,m-1,d);
+    const stamp = ([m,d])=>Date.UTC(s.code==="QUA" && m===12 ? 2026 : 2027,m-1,d);
     const active = t=>activeShowers(t).includes(s);
     assert.ok(active(stamp([s.month,s.day])));
     assert.ok(active(stamp(s.start)) && active(stamp(s.end)+86399999));

@@ -452,7 +452,7 @@ function renderUI(v) {
     $("#hero-sub").textContent = systemTag(system) + " · Compressed distances";
   } else if (kind === "shower") {
     const s = v.shower;
-    const imo = new Date(simulation.now()).getUTCFullYear() === 2027;
+    const imo = s.peakYear === 2027;
     setHero({
       name: s.name,
       kicker: "Meteor shower",
@@ -662,8 +662,10 @@ function showLibrary(kind) {
       next = (s) =>
         (Date.UTC(2000, s.month - 1, s.day) - d + 366 * 86400000) %
         (366 * 86400000);
-    const imo = day.getUTCFullYear() === 2027;
-    const list = [...showerCalendar(day)].sort(
+    const calendar = showerCalendar(day);
+    const imo = calendar.some(s=>s.peakYear===2027);
+    const mixed = imo && calendar.some(s=>!s.peakYear);
+    const list = [...calendar].sort(
       (a, b) =>
         Number(active.has(b.id)) - Number(active.has(a.id)) ||
         next(a) - next(b),
@@ -674,7 +676,10 @@ function showLibrary(kind) {
       '">' +
       icon("radar") +
       ' Return to explorer</a></div><h1>Phenomena</h1><p class="intro">Choose a shower to explore its radiant and simulated trails. ' +
-      (imo ? 'Dates follow the <a href="https://www.imo.net/files/data/calendar/cal2027.pdf#page=25" target="_blank" rel="noopener noreferrer">IMO 2027 calendar</a> in UTC.' :
+      (mixed ? (day.getUTCFullYear()===2026
+        ? 'Only the Quadrantids use the upcoming January peak. Other showers use typical AMS dates. '
+        : 'The next Quadrantids use typical AMS dates. Other showers have year-specific dates. ') : '') +
+      (imo ? 'Year-specific dates follow the <a href="https://www.imo.net/files/data/calendar/cal2027.pdf#page=25" target="_blank" rel="noopener noreferrer">IMO 2027 calendar</a> in UTC.' :
         'Typical dates use AMS 2026. Actual peaks vary by year.') +
       '</p><div class="library-grid">' +
       list
@@ -685,7 +690,7 @@ function showLibrary(kind) {
             '"><span class="data-label">' +
             (active.has(s.id)
               ? '<span class="active-shower"><b></b> In season</span>'
-              : (imo ? "2027 peak " : "Typical peak ") + dateLabel(s.month, s.day)) +
+              : (s.peakYear ? "2027 peak " : "Typical peak ") + dateLabel(s.month, s.day)) +
             "</span><h2>" +
             s.name +
             "</h2><p>" +
@@ -918,7 +923,7 @@ function clock() {
     );
   });
   if (view.kind === "phenomena" && calendarDay !== isoDay(d)) {
-    if (calendarDay?.slice(0,4) !== isoDay(d).slice(0,4)) {
+    if (!calendarDay || showerCalendar(calendarDay) !== showerCalendar(d)) {
       const focused = document.activeElement.closest?.(".shower-card")?.hash;
       showLibrary("phenomena");
       if (focused) document.querySelector('.shower-card[href="' + focused + '"]')?.focus();
@@ -933,7 +938,7 @@ function clock() {
       if (badge)
         badge.innerHTML = active.has(shower.id)
           ? '<span class="active-shower"><b></b> In season</span>'
-          : (d.getUTCFullYear() === 2027 ? "2027 peak " : "Typical peak ") + dateLabel(shower.month, shower.day);
+          : (shower.peakYear ? "2027 peak " : "Typical peak ") + dateLabel(shower.month, shower.day);
     }
   }
 }
