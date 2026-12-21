@@ -247,6 +247,12 @@ test("a slow galaxy uses stable drag detail, skips the release raster and settle
   pose={...turn(pose,.15,0),dragging:true};
   draw(pose);
   assert.equal(v.frame,drag);
+  const moved=v.moved;
+  v.moved=-Infinity;
+  draw(pose);
+  assert.ok(!v.detail);
+  assert.equal(v.frame,drag);
+  v.moved=moved;
   pose.dragging=false;
   draw(pose);
   assert.equal(frames.length,3);
@@ -266,4 +272,44 @@ test("a slow galaxy uses stable drag detail, skips the release raster and settle
   v.load("milky-way");
   assert.equal(v.dragModel,null);
   assert.equal(v.steering,false);
+});
+
+test("drag views preserve galaxy brightness and avoid stripes through the zoomed core", async () => {
+  for(const id of ["andromeda","milky-way"]){
+    const v=new Volumes();
+    v.load(id);
+    await v.prepareMotion(v.model);
+    const stars=model=>{
+      const result=[], a=model.data;
+      for(let i=0;i<a.length;i+=7) if(a[i+6]>0)result.push(...a.subarray(i,i+7));
+      return result;
+    };
+    assert.deepEqual(stars(v.dragModel),stars(v.model));
+    for(const [w,h,du] of [[192,192,2],[160,256,1.05],[160,256,.61]]){
+      const dv=h*du/w;
+      for(const j of [0,1,4,8,11,12,15]){
+        const m=volumeCamera(id,turn(homePose(id),j*.4,j*.12));
+        const draw=model=>volumePixels(model,m,w,new Uint8ClampedArray(w*h*4),{},
+          {height:h,u:-du/2,v:dv/2,du,dv,w:491,galaxy:true});
+        const a=draw(v.model), b=draw(v.dragModel);
+        let total=0, residual=0, variation=0, last;
+        for(let y=0;y<h;y++){
+          let row=0;
+          for(let x=0;x<w;x++){
+            const k=(y*w+x)*4, light=a[k+1]*a[k+3]/255;
+            const delta=b[k+1]*b[k+3]/255-light;
+            total+=light;
+            residual+=delta;
+            if(Math.abs(x-w/2)<20) row+=delta/39;
+          }
+          if(Math.abs(y-h/2)<17){
+            if(last!==undefined)variation+=Math.abs(row-last);
+            last=row;
+          }
+        }
+        assert.ok(Math.abs(residual)/total<.015,id+" brightness at "+du);
+        assert.ok(variation/32<(du===1.05?4:2),id+" core at "+du);
+      }
+    }
+  }
 });

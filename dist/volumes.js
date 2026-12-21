@@ -77,9 +77,9 @@ export function* motionGalaxy(model, drag = false) {
   // A direct manipulation on a slow device has a shorter response budget
   // than continuous rotation. Build its coarser 3D field from the original
   // samples so aggregation never compounds or changes a resolved star.
-  const scale = (drag ? 90 : 144) / 15;
-  const coreScale = drag ? 240 : 360;
-  const cellLimit = drag ? 9 : 3;
+  const scale = (drag ? 93 : 144) / 15;
+  const coreScale = drag ? 70 : 360;
+  const cellLimit = drag ? 7 : 3;
   const cells = new Map(), cores = new Map();
   let count = 0;
   for (let i = 0; i < src.length; i += 7) {
@@ -97,7 +97,11 @@ export function* motionGalaxy(model, drag = false) {
     // Keep the finer sampling in the bright bulge at both speeds.
     if (j !== undefined && Math.abs(data[j+3]) > cellLimit) {
       grid = cores;
-      key = cell(x*coreScale, y*coreScale, z*coreScale, dust);
+      // A second oblique basis (axis length 3) keeps the drag grid
+      // from lining up in rows through the zoomed nucleus.
+      key = drag
+        ? cell((2*x+2*y+z)*coreScale, (x-2*y+2*z)*coreScale, (2*x-y-2*z)*coreScale, dust)
+        : cell(x*coreScale, y*coreScale, z*coreScale, dust);
       j = grid.get(key);
     }
     if (j === undefined) {
@@ -298,7 +302,9 @@ export class Volumes {
     this.lastX = x;
     this.lastY = y;
     this.lastWidth = width;
-    const moving = now - this.moved < 115;
+    // A held pointer can be still between moves. Avoid sharpening and
+    // immediately switching back to the coarser image under that finger.
+    const moving = now - this.moved < 115 || (this.steering && pose.dragging);
     if (animated) {
       if (this.lens === undefined) this.lens = gpuLens();
       if (this.lens?.draw(ctx, node.id, m, x, y, width, clock)) return true;
