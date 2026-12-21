@@ -4,6 +4,10 @@ Baseline [2017e41](https://github.com/abhranilp1998/Planetory/commit/2017e4101ff
 
 [Object register](register.csv) · [Inventory and legend](inventory.md) · [Science checks](science.md) · [Verification and screenshots](verification.md) · [P3 proposals](roadmap.md)
 
+## Development follow-up
+
+[Android gestures, Andromeda timing, rotation evidence and the local browser rehearsal](interaction-review.md) cover the work on `development/ideas` after `ecb2e99`. The review below records the earlier published build.
+
 ## Current review
 
 [Development branch · Six P1 navigation, loading and touch fixes](development-p1.md)

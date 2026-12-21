@@ -12,7 +12,7 @@ The [3D inspector](../../dist/meteor-model.js) still follows a simulated fragmen
 
 ## Sources and individual checks
 
-All nine annual windows, peaks, right ascensions, declinations, velocities and ideal rates in [astronomy.js](../../dist/astronomy.js) match the [American Meteor Society Class I table](https://www.amsmeteors.org/meteor-showers/2020-meteor-shower-list/). Its URL contains 2020, but the table heading at review was 2026. AMS credits the International Meteor Organization and Masahiro Koseki. Right ascension converts from hours and minutes using 15 degrees per hour. The two Aquarius streams use the same stars around different centers. The [inspector](../../dist/small-encounters.js) links each association below.
+The nine baseline windows, peaks, right ascensions, declinations, velocities and ideal rates in [astronomy.js](../../dist/astronomy.js) match the [American Meteor Society Class I table](https://www.amsmeteors.org/meteor-showers/2020-meteor-shower-list/). Its URL contains 2020, but the table heading at review was 2026. AMS credits the International Meteor Organization and Masahiro Koseki. Right ascension converts from hours and minutes using 15 degrees per hour. The two Aquarius streams use the same stars around different centers. The [inspector](../../dist/small-encounters.js) links each association below.
 
 | ID | Shower | Peak RA, Dec in degrees | Entry km/s | Associated body and source |
 | --- | --- | ---: | ---: | --- |
@@ -49,6 +49,6 @@ The [short phone captures](evidence/p1-showers.png) pair the Geminids and Leonid
 
 ## Development update for 2027
 
-The [IMO 2027 calendar, table 5, page 25](https://www.imo.net/files/data/calendar/cal2027.pdf#page=25) supplies the nine UTC peak days and activity windows for the 2027 calendar view. Apply these dates only when the atlas clock is in 2027. The annual fallback explicitly labels AMS 2026 dates as typical. The radiant, model velocity and rate retain the AMS values described above. Neither the date window nor its ideal rate predicts local visibility.
+The [IMO 2027 calendar, table 5, page 25](https://www.imo.net/files/data/calendar/cal2027.pdf#page=25) supplies the nine UTC peak days and activity windows for the 2027 calendar view. Choose the calendar by the year of the peak. The [Quadrantids entry](https://www.imo.net/files/data/calendar/cal2027.pdf#page=4) begins on 28 December 2026, peaks on 4 January 2027 and ends on 12 January. The December 2027 Quadrantids belong to the next January peak and fall back to typical dates. The other December showers keep their 2027 entries. The fallback labels the AMS 2026 dates as typical. The radiant, model velocity and rate retain the AMS values described above. Neither the date window nor its ideal rate predicts local visibility.
 
-The UTC boundary test covers every window and the December rollover. The browser journey opens the April 23 Lyrids in 2027 and checks both in-season and off-season choices in 2026.
+The [UTC boundary tests](../../tests/meteor-showers.test.mjs) cover every window and the December rollover. The [browser tests](../../tests/rendering/shower-journey.mjs) also switch the clock between 26 and 28 December 2026 and 26 December 2027, checking the caption and activity together. The browser journey opens the April 23 Lyrids in 2027 and checks both in-season and off-season choices in 2026.
