@@ -65,7 +65,7 @@ export async function touch(page, url, shot) {
     const descend = page.locator("#descend");
     await descend.scrollIntoViewIfNeeded();
     // Model a separate finger action after the swipe and page scroll.
-    // Linux Chrome sent pointerup without a click for a back-to-back tap.
+    // rapid-touch.mjs separately tests the immediate, unpaced sequence.
     await page.waitForTimeout(400);
     const target = await descend.evaluate(async button => {
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));

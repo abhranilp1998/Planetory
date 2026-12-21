@@ -6,6 +6,7 @@ import { launch, configure } from "./browsers.mjs";
 import { serve } from "./server.mjs";
 import { surface, skip, returns, blockedStorage } from "./p1-navigation.mjs";
 import { startup, redshifts, dependency, privateTarget, optionalGuard } from "./p1-recovery.mjs";
+import { rapidTouch } from "./rapid-touch.mjs";
 import { touch } from "./p1-touch.mjs";
 
 const engines = process.argv.slice(2);
@@ -45,8 +46,11 @@ try {
       if (engine === "chrome") {
         await check("motion-returns", returns, { reducedMotion: "no-preference" });
         await check("motion-surface", surface, { ...phone, reducedMotion: "no-preference" });
-        for (const reducedMotion of ["reduce", "no-preference"])
-          await check("touch-" + reducedMotion, touch, { ...phone, isMobile: true, reducedMotion });
+        for (const reducedMotion of ["reduce", "no-preference"]) {
+          const options = { ...phone, isMobile: true, reducedMotion };
+          await check("touch-" + reducedMotion, touch, options);
+          await check("rapid-" + reducedMotion, rapidTouch, options);
+        }
       }
       for (const deep of [false, true]) {
         const scope = deep ? "sky" : "explorer";
