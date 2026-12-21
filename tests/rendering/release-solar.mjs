@@ -19,7 +19,7 @@ try {
       const shot = name=>page.screenshot({path:resolve(out,"release-solar-"+engine+"-"+name+".png")});
       page.setDefaultTimeout(live ? 45000 : 12000);
       let count = 0;
-      for (const [width,height] of [[320,640],[390,844],[844,390],[1366,820]]) {
+      for (const [width,height] of [[320,568],[320,640],[360,640],[375,667],[390,740],[390,844],[491,914],[844,390],[1366,820]]) {
         // End the previous batch on Mercury. Sample the FIRST landscape
         // ResizeObserver delivery, before a later idle refresh can mask
         // a stretched WebGL canvas under reduced motion.
@@ -46,6 +46,7 @@ try {
             assert.ok(Math.abs((w/h)/(cw/ch)-1)<.01,id+" stretched "+w+"×"+h+" to "+cw+"×"+ch);
         }
         for (const [path,name,value] of [
+          ["local/earth","Earth","12,756 km"],
           ["local/moon","Moon","3,475 km"],["local/sun","Sun","4.6 billion years"],
           ["planet/neptune","Neptune","60,189 days"],["planet/mercury","Mercury","4,881 km"],
         ]) {
@@ -66,8 +67,8 @@ try {
           assert.ok(stats.text.includes(value),path+" "+stats.text);
           assert.deepEqual(stats.clipping,[],width+"px "+path+" "+stats.clipping);
           if (path.startsWith("planet/")) assert.match(stats.text,/Equatorial diameter.*Sidereal orbit/);
-          if (width===320 || name==="Mercury") await shot(width+"-"+name);
-          if ((width===320 && (name==="Moon" || name==="Sun")) ||
+          if (width===320 || name==="Mercury") await shot(width+"-"+height+"-"+name);
+          if ((width <= 540 && path.startsWith("local/")) ||
               (width===844 && path.startsWith("planet/"))) {
             const overlap = await page.evaluate(id => {
               const disk=document.querySelector('.hit[data-id="'+id+'"]').getBoundingClientRect();
@@ -80,7 +81,11 @@ try {
                 return r.width && Math.hypot(dx,dy)<disk.width/2;
               });
             },path.split("/")[1]);
-            assert.deepEqual(overlap,[],width+"px "+name+" overset "+overlap);
+            assert.deepEqual(overlap,[],width+"×"+height+" "+name+" overset "+overlap);
+            if (width<=540) {
+              const button=page.locator('.hit[data-id="'+path.split("/")[1]+'"]');
+              assert.ok((await button.boundingBox()).width>=43.9,name+" hit target too small");
+            }
           }
           count++;
         }

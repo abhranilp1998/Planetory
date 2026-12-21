@@ -107,6 +107,24 @@ function scene() {
   s.centerLens();
   return s;
 }
+test("A short phone fits the local disk above a wrapped caption without changing gesture scale", () => {
+  const s=scene();
+  s.w=320;
+  s.h=421;
+  s.toolBounds={y:0,w:144,h:56};
+  for(const top of [104,148,184]) {
+    s.captionTop=top;
+    s.close=1;
+    s.shift={x:0,y:0};
+    const home=s.localGeometry();
+    assert.ok(home.r>=22);
+    assert.ok(home.y+home.r<=top-5);
+    s.close=2;
+    s.shift={x:8,y:-17};
+    const zoom=s.localGeometry();
+    assert.deepEqual(zoom,{x:home.x+8,y:home.y-17,r:home.r*2});
+  }
+});
 test("Zoom keeps the point under the cursor and reverses the offset on both maps", () => {
   for (const target of [0, 1]) {
     const s = scene();

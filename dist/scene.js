@@ -680,27 +680,25 @@ export class Scene {
     const span = mobile
       ? Math.min(1.52 * r, this.h * 0.235)
       : Math.min(1.52 * r, this.h * 0.46);
+    let y = this.h * (mobile
+      ? this.h <= 535 && !outer ? 0.252 : outer ? 0.303 : 0.285
+      : shortWide ? 0.48 : compact ? 0.432 : 0.495);
+    let radius = this.body.starType ? r * 0.64 : outer ? span / outer : disk;
+    const rail = this.toolBounds;
+    if (mobile && this.h <= 535 && !this.target && !this.profile && !outer && rail) {
+      // Captions and action rows can wrap on narrow phones. Fit the home
+      // disk between the tools and that caption before applying pan or zoom.
+      const bottom = this.captionTop - 5;
+      if (bottom > 0 && y + radius > bottom) {
+        const top = rail.w > rail.h ? rail.y + rail.h : 42;
+        radius = Math.min(radius, Math.max(22, (bottom - top) / 2));
+        y = bottom - radius;
+      }
+    }
     return {
-      x:
-        this.w * (mobile ? 0.465 : shortWide ? 0.663 : compact ? 0.63 : 0.602) +
-        this.shift.x,
-      y:
-        this.h *
-          (mobile
-          ? this.h <= 535 && !outer
-            ? 0.252
-            : outer
-              ? 0.303
-              : 0.285
-            : shortWide
-              ? 0.48
-              : compact
-                ? 0.432
-                : 0.495) +
-        this.shift.y,
-      r:
-        (this.body.starType ? r * 0.64 : outer ? span / outer : disk) *
-        this.close *
+      x: this.w * (mobile ? 0.465 : shortWide ? 0.663 : compact ? 0.63 : 0.602) + this.shift.x,
+      y: y + this.shift.y,
+      r: radius * this.close *
         ({
           mars: 0.85,
           jupiter: 0.91,
@@ -870,6 +868,9 @@ export class Scene {
         };
       };
       this.toolBounds = bounds(this.el.querySelector(".view-tools"));
+      // offsetTop excludes the nine-pixel entrance animation.
+      const hero = this.el.querySelector("#hero");
+      this.captionTop = hero?.offsetParent === this.el ? hero.offsetTop : undefined;
       this.extraControls = [
         bounds(this.el.querySelector("#angle")),
         digits && bounds(this.zoomLabel),
@@ -1252,6 +1253,10 @@ export class Scene {
     this.centers = [];
     this.skyKeys = new Set();
     this.entry = Math.min(1, this.entry + dt / 850);
+    // Read cached layout before painting. Camera math also runs before a
+    // new route has mounted its controls and must remain independent of DOM.
+    if (this.w <= 540 && this.h <= 535 && !this.target && !this.profile && !this.inLibrary)
+      this.measureTools();
     const t = smooth(this.z),
       l = this.localGeometry(),
       m = this.mapExit && t > 0.001 ? this.mapExit : this.mapGeometry(),
