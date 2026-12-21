@@ -160,3 +160,35 @@ test("leaving a galaxy while preparing motion cannot install the old model", asy
   assert.equal(v.motionModel,null);
   assert.equal(v.preparing,false);
 });
+
+test("the moving Andromeda core has no coherent horizontal bands", async () => {
+  const v = new Volumes();
+  v.load("andromeda");
+  await v.prepareMotion(v.model);
+  const width = 224, height = 352, du = 1.05, dv = du * height / width;
+  const crop = {height,du,dv,u:-du/2,v:dv/2,w:491,galaxy:true};
+  for (const angle of [0,0.6,1.4,2.8]) {
+    const m = volumeCamera(v.id,turn(homePose(v.id),angle,0));
+    const draw = model => volumePixels(model,m,width,
+      new Uint8ClampedArray(width*height*4),{},crop);
+    const full = draw(v.model), moving = draw(v.motionModel);
+    // Subtract the reference before averaging across a row so naturally
+    // occurring dust lanes and the galaxy's brightness gradient cancel.
+    const rows = [];
+    let totalError = 0;
+    for (let y=height/2-17; y<height/2+17; y++) {
+      let row = 0;
+      for (let x=width/2-20; x<width/2+20; x++) {
+        const k = (width*y+x)*4;
+        const residual = moving[k+1]*moving[k+3] - full[k+1]*full[k+3];
+        row += residual;
+        totalError += Math.abs(residual);
+      }
+      rows.push(row / (255*40));
+    }
+    const error = rows.slice(1).reduce((sum,r,i)=>sum+Math.abs(r-rows[i]),0);
+    assert.ok(error/(rows.length-1)<2, "banding at angle "+angle);
+    // Row means can hide diagonal patterns. Bound pixel error as well.
+    assert.ok(totalError/(255*40*rows.length)<3, "core residual at "+angle);
+  }
+});

@@ -64,21 +64,36 @@ async function runSlices(steps, current) {
 // light-weighted centroid, preserve the summed channels and never combine
 // dust with light or move the resolved stars. No per-frame random sampling.
 export function* motionGalaxy(model) {
+  // Signed grid indices fit in ten bits per axis for these unit models.
+  function cell(x,y,z,dust) {
+    return Math.floor(x)*1048576 + Math.floor(y)*1024 + Math.floor(z) +
+      (dust ? 1073741824 : 0);
+  }
   const src = model.data, data = new Float32Array(src.length);
-  const cells = new Map();
+  const cells = new Map(), cores = new Map();
   let count = 0;
   for (let i = 0; i < src.length; i += 7) {
     if (i % (7 * 4096) === 0) yield;
     const dust = src[i+3] < 0;
-    // Coordinates are in the unit sphere. Pack three signed cell indices
-    // at 144 cells per radius, with a separate range for absorbing material.
-    const key = Math.floor(src[i] * 144) * 1048576 +
-      Math.floor(src[i+1] * 144) * 1024 + Math.floor(src[i+2] * 144) +
-      (dust ? 1073741824 : 0);
+    // View-aligned cells cause visible horizontal bands in bright cores.
+    // Rotate the grouping grid only. These orthogonal axes have length 15,
+    // keeping 144 cells per radius. Centroids stay in the original space.
+    const x = src[i], y = src[i+1], z = src[i+2];
+    const scale = 144 / 15;
+    let key = cell((2*x - 10*y + 11*z) * scale, (14*x + 5*y + 2*z) * scale,
+      (-5*x + 10*y + 10*z) * scale, dust);
+    let grid = cells;
     const glint = src[i+6] > 0;
-    const j = glint ? undefined : cells.get(key);
+    let j = glint ? undefined : cells.get(key);
+    // A bright bulge can put hundreds of samples in one cell. Above
+    // three light units use a finer grid so diagonal rows cannot emerge.
+    if (j !== undefined && Math.abs(data[j+3]) > 3) {
+      grid = cores;
+      key = cell(x*360, y*360, z*360, dust);
+      j = grid.get(key);
+    }
     if (j === undefined) {
-      if (!glint) cells.set(key, count);
+      if (!glint) grid.set(key, count);
       for (let c = 0; c < 7; c++) data[count++] = src[i+c];
       continue;
     }
