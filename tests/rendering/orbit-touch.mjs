@@ -29,7 +29,9 @@ try{
       await wait(360);
     }
     const card=page.locator("#preview.shown.pinned");
-    page.setDefaultTimeout(6000);
+    // A software-rendered tablet frame can stall input on a hosted runner.
+    // Use the same action timeout as the rest of the Chrome touch suite.
+    page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(live?60000:18000);
     async function inspect(label,name) {
       const start=page.url();
@@ -49,7 +51,8 @@ try{
       for (const deep of [false,true]){
         const kind=deep?"deep":"explorer";
         await page.goto(url+(deep?"/cosmos.html#earth":"/#/local/earth"));
-        const earth=page.locator(deep?"#focus-object":".hit[data-id=earth]");
+        const earthSelector=deep?"#focus-object":".hit[data-id=earth]";
+        const earth=page.locator(earthSelector);
         await earth.waitFor();
         await wait(1800);
         const disk=await earth.boundingBox();
@@ -59,7 +62,10 @@ try{
         assert.ok(enlarged.width>disk.width*2.75,"pinch did not follow fingers");
         assert.equal(await card.count(),0);
         await page.locator(deep?"#center":"#recenter").tap();
-        await wait(500);
+        await page.waitForFunction(({selector,initial})=>{
+          const disk = document.querySelector(selector)?.getBoundingClientRect();
+          return disk && Math.abs(disk.width-initial)<2;
+        },{selector:earthSelector,initial:disk.width});
         const moon=page.locator(deep?".map-pin[data-id=moon] .pin-label":".body-tag[data-planet=moon]");
         await inspect(moon,"Moon");
         await shot(kind+"-moon");

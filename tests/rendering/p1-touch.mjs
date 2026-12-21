@@ -32,8 +32,10 @@ export async function touch(page, url, shot) {
     const box = await page.locator("#descent-canvas").boundingBox();
     const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
     const swipe = async direction => {
-      for (let i = 0; i <= 7; i++)
+      for (let i = 0; i <= 7; i++) {
         await send(i ? "touchMove" : "touchStart", [[x, y + direction * (35 - i * 10)]]);
+        await page.waitForTimeout(18);
+      }
       await send("touchEnd", []);
     };
     const pinch = async direction => {
@@ -41,6 +43,7 @@ export async function touch(page, url, shot) {
         // Span changes by 160 px, well beyond several single-step thresholds.
         const radius = 75 + direction * (i - 5) * 8;
         await send(i ? "touchMove" : "touchStart", [[x - radius, y], [x + radius, y]]);
+        await page.waitForTimeout(18);
       }
       await send("touchEnd", []);
     };
@@ -61,6 +64,9 @@ export async function touch(page, url, shot) {
     // check the tap point against the sticky canvas before sending input.
     const descend = page.locator("#descend");
     await descend.scrollIntoViewIfNeeded();
+    // Model a separate finger action after the swipe and page scroll.
+    // Linux Chrome sent pointerup without a click for a back-to-back tap.
+    await page.waitForTimeout(400);
     const target = await descend.evaluate(async button => {
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
       await frame();
@@ -82,7 +88,10 @@ export async function touch(page, url, shot) {
       return seen;
     });
     try {
-      await descend.tap();
+      const rect = await descend.boundingBox();
+      await send("touchStart", [[rect.x + rect.width / 2, rect.y + rect.height / 2]]);
+      await page.waitForTimeout(80);
+      await send("touchEnd", []);
       await layer("mesosphere");
       assert.deepEqual(await events.jsonValue(), ["pointerdown", "pointerup", "click"]);
     } catch (error) {
