@@ -221,3 +221,49 @@ test("a touch can cancel queued galaxy work before the next background slice", a
   assert.equal(tasks.length,0);
   assert.equal(job.image,undefined);
 });
+
+test("a slow galaxy uses stable drag detail, skips the release raster and settles at full resolution", async () => {
+  const v=new Volumes(), id="andromeda", node={id,category:"galaxies"};
+  const frames=[];
+  v.layer={};
+  v.paint={
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData:image=>frames.push(image),
+  };
+  v.glints=()=>{};
+  v.load(id);
+  v.motionBudget=65536;
+  await v.prepareMotion(v.model);
+  assert.ok(v.dragModel.data.length<v.motionModel.data.length*.65);
+  assert.equal(v.dragModel.anchors,v.model.anchors);
+  const draw=pose=>v.draw({drawImage(){}},node,360,360,720,pose);
+  let pose={...homePose(id),autoOrbit:true};
+  draw(pose);
+  const orbit=v.frame;
+  pose={...turn(pose,.2,0),dragging:true};
+  draw(pose);
+  const drag=v.frame;
+  assert.ok(drag.width<orbit.width);
+  pose={...turn(pose,.15,0),dragging:true};
+  draw(pose);
+  assert.equal(v.frame,drag);
+  pose.dragging=false;
+  draw(pose);
+  assert.equal(frames.length,3);
+  v.moved=-Infinity;
+  draw(pose);
+  const job=v.detail;
+  assert.ok(job);
+  const until=performance.now()+5000;
+  while(!job.image && performance.now()<until)await new Promise(resolve=>setTimeout(resolve,5));
+  draw(pose);
+  assert.equal(v.compact,false);
+  assert.equal(v.frame.width,736);
+  assert.deepEqual(v.frame.data,volumePixels(v.model,volumeCamera(id,pose),736,
+    new Uint8ClampedArray(736*736*4),{},{galaxy:true,w:720}));
+  draw({...turn(pose,.2,0),autoOrbit:true});
+  assert.equal(v.frame.width,orbit.width);
+  v.load("milky-way");
+  assert.equal(v.dragModel,null);
+  assert.equal(v.steering,false);
+});

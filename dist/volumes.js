@@ -67,13 +67,19 @@ async function runSlices(steps, current) {
 // Combine diffuse samples in small 3D cells for slow moving views. Use a
 // light-weighted centroid, preserve the summed channels and never combine
 // dust with light or move the resolved stars. No per-frame random sampling.
-export function* motionGalaxy(model) {
+export function* motionGalaxy(model, drag = false) {
   // Signed grid indices fit in ten bits per axis for these unit models.
   function cell(x,y,z,dust) {
     return Math.floor(x)*1048576 + Math.floor(y)*1024 + Math.floor(z) +
       (dust ? 1073741824 : 0);
   }
   const src = model.data, data = new Float32Array(src.length);
+  // A direct manipulation on a slow device has a shorter response budget
+  // than continuous rotation. Build its coarser 3D field from the original
+  // samples so aggregation never compounds or changes a resolved star.
+  const scale = (drag ? 90 : 144) / 15;
+  const coreScale = drag ? 240 : 360;
+  const cellLimit = drag ? 9 : 3;
   const cells = new Map(), cores = new Map();
   let count = 0;
   for (let i = 0; i < src.length; i += 7) {
@@ -81,19 +87,17 @@ export function* motionGalaxy(model) {
     const dust = src[i+3] < 0;
     // View-aligned cells cause visible horizontal bands in bright cores.
     // Rotate the grouping grid only. These orthogonal axes have length 15,
-    // keeping 144 cells per radius. Centroids stay in the original space.
+    // keeping the grid isotropic. Centroids stay in the original space.
     const x = src[i], y = src[i+1], z = src[i+2];
-    const scale = 144 / 15;
     let key = cell((2*x - 10*y + 11*z) * scale, (14*x + 5*y + 2*z) * scale,
       (-5*x + 10*y + 10*z) * scale, dust);
     let grid = cells;
     const glint = src[i+6] > 0;
     let j = glint ? undefined : cells.get(key);
-    // A bright bulge can put hundreds of samples in one cell. Above
-    // three light units use a finer grid so diagonal rows cannot emerge.
-    if (j !== undefined && Math.abs(data[j+3]) > 3) {
+    // Keep the finer sampling in the bright bulge at both speeds.
+    if (j !== undefined && Math.abs(data[j+3]) > cellLimit) {
       grid = cores;
-      key = cell(x*360, y*360, z*360, dust);
+      key = cell(x*coreScale, y*coreScale, z*coreScale, dust);
       j = grid.get(key);
     }
     if (j === undefined) {
@@ -109,7 +113,7 @@ export function* motionGalaxy(model) {
       data[j+c+3] += src[i+c+3];
     }
   }
-  return {...model, data:data.subarray(0,count)};
+  return {...model, data:data.slice(0,count)};
 }
 
 export class Volumes {
@@ -131,7 +135,8 @@ export class Volumes {
     this.motionBudget = 144000;
     this.slowDraws = 0;
     this.preparing = false;
-    this.motionModel = null;
+    this.motionModel = this.dragModel = null;
+    this.steering = false;
     this.compact = false;
     this.lastPose = this.lastKey = null;
     this.lights = [];
@@ -260,11 +265,14 @@ export class Volumes {
   }
   async prepareMotion(model) {
     this.preparing = true;
-    const compact = await runSlices(motionGalaxy(model), () => this.model === model);
-    if (this.model === model) {
-      this.motionModel = compact;
-      this.preparing = false;
-    }
+    const current = () => this.model === model;
+    const compact = await runSlices(motionGalaxy(model), current);
+    if (!current()) return;
+    this.motionModel = compact;
+    const drag = await runSlices(motionGalaxy(model, true), current);
+    if (!current()) return;
+    this.dragModel = drag;
+    this.preparing = false;
   }
   draw(ctx, node, x, y, width, pose, clock = 0) {
     if (!hasVolume(node) || !(width > 0) || !Number.isFinite(width))
@@ -279,8 +287,14 @@ export class Volumes {
     // A pan changes the visible crop even at constant angle and zoom.
     // Wait for a pause before restoring the expensive full-resolution pass.
     const now = performance.now();
-    if (this.lastPose !== poseKey || x !== this.lastX || y !== this.lastY ||
-        width !== this.lastWidth) this.moved = now;
+    const changed = this.lastPose !== poseKey || x !== this.lastX ||
+      y !== this.lastY || width !== this.lastWidth;
+    if (changed) {
+      this.moved = now;
+      // Keep a single sampling density through the drag. Releasing a
+      // finger should not trigger a synchronous intermediate raster.
+      this.steering = !!pose.dragging && !!this.dragModel;
+    }
     this.lastX = x;
     this.lastY = y;
     this.lastWidth = width;
@@ -294,7 +308,7 @@ export class Volumes {
         ? 118000
         : 745000
       : moving
-        ? this.motionBudget
+        ? (this.steering ? 32768 : this.motionBudget)
         : 1850000;
     const area = rasterWindow(ctx, x, y, width / 2, width / 2, budget);
     if (!area) {
@@ -347,12 +361,18 @@ export class Volumes {
         lensPixels(node.id, m, n, this.frame.data, clock, this.cache, area);
       else {
         area.galaxy = node.category === "galaxies";
-        this.compact = moving && !!this.motionModel;
-        volumePixels(this.compact ? this.motionModel : this.model, m, n, this.frame.data, this.cache, area);
+        const preview = this.steering ? this.dragModel : this.motionModel;
+        this.compact = moving && !!preview;
+        volumePixels(this.compact ? preview : this.model, m, n, this.frame.data, this.cache, area);
       }
       // Avoid sustained long frames when continuously orbiting dense fields.
       // Lower the pixel budget first. Only dense galaxies that still miss
       // the frame budget at the lowest tier need a compact motion model.
+      if (area.galaxy && moving && !pose.autoOrbit && !this.motionModel &&
+          !this.preparing && this.model.data.length >= 700000 && performance.now() - now > 40) {
+        // Reduced motion may never orbit long enough to sample four frames.
+        this.prepareMotion(this.model);
+      }
       if (!animated && moving && (pose.autoOrbit || pose.dragging)) {
         const slow = performance.now() - now > (area.galaxy ? 20 : 28);
         this.slowDraws = slow ? this.slowDraws + 1 : 0;
