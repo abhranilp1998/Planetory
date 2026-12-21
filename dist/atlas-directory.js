@@ -28,6 +28,70 @@ function link(label, href, className) {
   node.href = href;
   return node;
 }
+// One prompt belongs to the page, even when Contents is closed and rebuilt.
+// Consume it before awaiting Chrome so rapid taps cannot reuse the same event.
+function installation() {
+  const standalone = matchMedia("(display-mode: standalone)");
+  const action = button("Install app", request, "atlas-button atlas-install");
+  action.prepend(glyph("install"));
+  const status = element("p", "atlas-install-status");
+  status.id = "atlas-install-status";
+  status.setAttribute("role", "status");
+  action.setAttribute("aria-describedby", status.id);
+  let pending, busy = false, installed = !!navigator.standalone;
+
+  function update(message = "") {
+    const hide = installed || standalone.matches;
+    if (hide && document.activeElement === action)
+      (action.closest("dialog")?.querySelector(".atlas-close") ||
+        document.querySelector(".atlas-switch a[aria-current=page]"))?.focus();
+    action.hidden = hide;
+    action.disabled = busy;
+    status.textContent = hide ? "" : message;
+  }
+  function guidance() {
+    return window.isSecureContext
+      ? "Open your browser menu and choose Install app or Add to Home screen. If only a shortcut is offered, try a regular Chrome tab."
+      : "Open Orbital Atlas over HTTPS in a regular browser tab to install it.";
+  }
+  async function request() {
+    if (busy || installed || standalone.matches) return;
+    if (!pending) return update(status.textContent ? "" : guidance());
+    const prompt = pending;
+    pending = null;
+    busy = true;
+    update("Confirm in your browser to install Orbital Atlas.");
+    let message;
+    try {
+      const result = await prompt.prompt();
+      const choice = result ?? await prompt.userChoice;
+      message = choice?.outcome === "accepted"
+        ? "Installation requested. Check your device for Orbital Atlas."
+        : "Installation cancelled. " + guidance();
+    } catch {
+      message = guidance();
+    } finally {
+      busy = false;
+      update(message);
+    }
+  }
+  window.addEventListener("beforeinstallprompt", event => {
+    if (installed || standalone.matches) return;
+    event.preventDefault();
+    pending = event;
+    if (!busy) update(status.textContent ? "Select Install app to continue." : "");
+  });
+  window.addEventListener("appinstalled", () => {
+    pending = null;
+    installed = true;
+    update();
+  });
+  standalone.addEventListener("change", () => update());
+  update();
+  return { action, status };
+}
+const install = installation();
+
 function samePage(href) {
   const url = new URL(href, location.href);
   if (url.origin !== location.origin || url.pathname.replace(/index\.html$/, "") !== location.pathname.replace(/index\.html$/, "")) return false;
@@ -124,7 +188,9 @@ function showLookup(mode, trigger) {
         window.dispatchEvent(new CustomEvent("atlas:sunlight",{detail:trigger}));
       };
     }
-    body.append(sunlight,savedPlaces(),fieldGuide());
+    const actions = element("div", "atlas-actions");
+    actions.append(sunlight, install.action);
+    body.append(actions, install.status, savedPlaces(), fieldGuide());
     chapters.forEach(({ title, icon, entries }, index) => {
       const fold = element("details", "atlas-fold");
       const label = element("summary", "", title);
@@ -251,6 +317,8 @@ if (directory) {
   const heading = directory.querySelector("h1");
   const shelf = directory.querySelector("#atlas-shelf");
   const scale = directory.querySelector("#atlas-scale");
+  directory.querySelector(".atlas-switch").append(install.action);
+  directory.querySelector(".atlas-title").append(install.status);
   directory.append(savedPlaces(),fieldGuide());
   const switches = document.querySelectorAll(".atlas-switch a");
   function renderScale() {

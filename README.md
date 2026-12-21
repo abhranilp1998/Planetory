@@ -8,7 +8,7 @@ Explore Earth and the Solar System, fly to nearby stars and galaxies, and compar
 
 [Changes since v1.2.0](research/audit/release-changes.md) · [Science, motion and model checks](research/audit/release-verification.md)
 
-**Development branch** · See the [P1 checklist](research/audit/development-p1.md) and [interface, science and device review](research/audit/development-p2.md) for changes on `development/ideas`. Use the local server below to try them. The GitHub Pages links above open the published version.
+**Development history** · See the [P1 checklist](research/audit/development-p1.md) and [interface, science and device review](research/audit/development-p2.md) for changes on `development/ideas`. The GitHub Pages links above open the published version.
 
 Open **Feedback** in either view to email Abhranil Paul, suggest a change or edit a catalog entry. The [contribution guide](CONTRIBUTING.md) covers issues, data corrections, pull requests and private security reports.
 
@@ -22,7 +22,7 @@ The [audit and issue register](research/audit/README.md) links the reproducible 
 
 ## Install on Android
 
-On a site serving this version, open Orbital Atlas in a regular Chrome tab. In the ⋮ menu choose [**Install and create shortcut → Install**](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid). Some versions use **Add to Home screen → Install**. A shortcut opens a browser tab. The installed atlas opens Explorer in its own window and still needs a network connection.
+Open **Contents → Install app** and confirm in your browser. The same action appears on the full Contents page. The installed window hides the action. If a native prompt is unavailable, the button shows instructions. In Chrome’s ⋮ menu choose [**Install and create shortcut → Install**](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid). Some versions use **Add to Home screen → Install**. A shortcut opens a browser tab. The installed atlas opens Explorer in its own window and still needs a network connection.
 
 All four app pages share one [manifest](dist/manifest.webmanifest). Its relative launch URL and scope keep the app inside its hosting directory, including `/Planetory/` on GitHub Pages. Chrome uses the resolved launch URL as its identity. Opening a Night Sky link or changing cities does not create a second app. A temporary USB preview disappears when its server closes, so use the published URL for a permanent installation.
 

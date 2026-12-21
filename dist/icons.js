@@ -32,6 +32,7 @@ const paths = {
   scope:
     '<circle cx="12" cy="12" r="7"/><path d="M12 1.5v5m0 11v5M1.5 12h5m11 0h5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
   book: '<path d="M3 5c3-1 6-1 9 1.5C15 4 18 4 21 5v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6.5v13"/>',
+  install: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   orbit:
