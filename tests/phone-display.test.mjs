@@ -15,17 +15,17 @@ function fake(...states) {
   return {calls,adb};
 }
 const skip=async()=>{};
-test("an already dark panel never requires ambient suppression",async()=>{
+test("ordinary sleep leaves an already dark panel alone",async()=>{
   const {calls,adb}=fake("OFF");
-  await sleepDisplay(adb,10,skip);
+  await sleepDisplay(adb,0,skip);
   assert.equal(calls.length,2);
   assert.ok(calls[0].endsWith("KEYCODE_SLEEP"));
 });
 test("rest periods arm device-local expiry before suppressing ambient display",async()=>{
   const {calls,adb}=fake("DOZE","OFF");
   await sleepDisplay(adb,10,skip);
-  const token=calls[2].match(/atlas_rest_\d+/)?.[0];
-  assert.match(calls[2],/sleep 36000 && cmd power suppress-ambient-display atlas_rest_\d+ false/);
+  const token=calls[2].match(/atlas_rest_[a-f0-9-]+/)?.[0];
+  assert.match(calls[2],/sleep 36000 && cmd power suppress-ambient-display atlas_rest_[a-f0-9-]+ false/);
   assert.equal(calls[3],"shell kill -0 123");
   assert.equal(calls[4],"shell cmd power suppress-ambient-display "+token+" true");
   assert.ok(calls.every(call=>!call.includes("settings") && !call.includes("WAKE")));
@@ -39,6 +39,21 @@ test("no requested rest or no timer means no suppression, and DOZE fails verific
   }
 });
 test("a lit panel cannot pass screen verification",async()=>{
-  const {adb}=fake("OFF");
+  const {adb}=fake("OFF","OFF");
   await assert.rejects(sleepDisplay((...args)=>adb(...args).replace("0.0","0.12"),10,skip),/brightness/);
+});
+
+test("overlapping rest requests each own an independent expiry even when already dark",async()=>{
+  const {calls,adb}=fake("DOZE_SUSPEND","OFF","OFF","OFF");
+  await sleepDisplay(adb,1,skip);
+  await sleepDisplay(adb,10,skip);
+  const timers=calls.filter(line=>line.includes("nohup"));
+  assert.equal(timers.length,2);
+  const tokens=timers.map(line=>line.match(/atlas_rest_[a-f0-9-]+/)[0]);
+  assert.notEqual(tokens[0],tokens[1]);
+  for(const [i,seconds] of [3600,36000].entries()){
+    assert.ok(timers[i].includes("sleep "+seconds+" && cmd power suppress-ambient-display "+tokens[i]+" false"));
+    assert.ok(calls.includes("shell cmd power suppress-ambient-display "+tokens[i]+" true"));
+  }
+  assert.ok(!calls.some(line=>line.includes("settings")||line.includes("WAKE")));
 });

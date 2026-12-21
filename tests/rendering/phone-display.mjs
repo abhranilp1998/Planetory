@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import {setTimeout as wait} from "node:timers/promises";
 
 // Screen sleep is opt-in. Some phones switch to an illuminated ambient
@@ -16,8 +17,10 @@ export async function sleepDisplay(adb, restHours=0, delay=wait) {
     };
   }
   let screen=await sleepAndCheck();
-  if (restHours && ["DOZE","DOZE_SUSPEND"].includes(screen.state)) {
-    const token="atlas_rest_"+Date.now();
+  // OFF can be the result of a previous run whose timer is nearly up.
+  // Each explicit rest owns its full interval and only its own token.
+  if (restHours && ["OFF","DOZE","DOZE_SUSPEND"].includes(screen.state)) {
+    const token="atlas_rest_"+randomUUID();
     const release="cmd power suppress-ambient-display "+token+" false";
     const seconds=3600*restHours;
     // No lock settings, brightness preferences or persistent DOZE settings.
