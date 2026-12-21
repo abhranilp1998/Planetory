@@ -89,6 +89,8 @@ async function exercise(browser, deep) {
     await touch("touchEnd");
     await wait(120);
     assert.equal(await card.locator("strong").innerText(), name);
+    assert.equal(await card.locator(".peek-type").isVisible(),path);
+    assert.equal(await card.locator(".peek-data").isVisible(),path);
     assert.equal(/orbital path/i.test(await card.innerText()), path);
     if (path) assert.match(await card.innerText(), /Modeled semimajor axis\s+≈0\.131 AU/);
     const box = await card.boundingBox();

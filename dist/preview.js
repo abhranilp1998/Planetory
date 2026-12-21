@@ -204,7 +204,9 @@ export function installPreviews(openInfo, contextFacts, scene) {
       }
     }
     popup.classList.toggle("pinned", pin);
-    popup.classList.toggle("compact", pin && !multiple && (!action.hidden || !follow.hidden));
+    // An orbit can share its planet's name and actions. Keep the path label
+    // and orbital measurements visible so the two long presses are distinct.
+    popup.classList.toggle("compact", pin && !orbit && !multiple && (!action.hidden || !follow.hidden));
     popup.setAttribute("aria-hidden", "false");
     place(x, y, orbit);
     popup.classList.add("shown");
