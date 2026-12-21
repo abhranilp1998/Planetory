@@ -14,7 +14,14 @@ export async function interruptions(page,url) {
     await move(-70);
     if(blur) await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
     await page.mouse.up();
-    assert.equal(new URL(page.url()).hash,blur?"#mesosphere":"#stratosphere");
+    // replaceState and the highlighted step update together on pointerup.
+    // Read them from the document, before Playwright's cached URL can race
+    // the same-document navigation notification.
+    const expected=blur?"mesosphere":"stratosphere";
+    const state=await page.evaluate(()=>[
+      location.hash, document.querySelector('[data-layer][aria-current="step"]')?.dataset.layer,
+    ]);
+    assert.deepEqual(state,["#"+expected,expected]);
   }
   for(const deep of [true,false]){
     await page.goto(url+(deep?"/cosmos.html#earth":"/#/local/earth"));
