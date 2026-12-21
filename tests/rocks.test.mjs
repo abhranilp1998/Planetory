@@ -243,3 +243,15 @@ test("the inspector traces 11 disputed periods and 63 unlinked model records sep
     assert.deepEqual(damitCatalog[number][2],[]);
   }
 });
+
+test("Gaia periods retain missing estimates and distinguish the independent Gryphia fit", async () => {
+  const {gaiaSpin} = await import("../dist/rotation-review.js");
+  const {periodReview} = await import("../dist/rocks.js");
+  const conflicts=belt.filter(body=>periodReview(body).discrepancy);
+  assert.deepEqual(Object.keys(gaiaSpin).map(Number),conflicts.map(b=>b.number));
+  const estimates=conflicts.filter(b=>gaiaSpin[b.number].hours!==null);
+  assert.deepEqual(estimates.map(b=>[b.number,gaiaSpin[b.number].hours,gaiaSpin[b.number].flag]),
+    [[397,30.910463,8],[429,8.952947,0],[496,1045.1856,24]]);
+  for(const body of estimates)
+    assert.equal(periodReview(body).hours===gaiaSpin[body.number].hours,body.number!==496);
+});

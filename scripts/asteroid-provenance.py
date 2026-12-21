@@ -15,7 +15,7 @@ from asteroid_audit import DAMIT, ROOT, download
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cache", type=Path)
-parser.add_argument("--write", action="store_true", help="write selected DAMIT flags after review")
+parser.add_argument("--write", action="store_true", help="write reviewed DAMIT flags and Gaia period comparisons")
 args = parser.parse_args()
 args.cache.mkdir(parents=True, exist_ok=True)
 spin = {181, 241, 346, 358, 366, 397, 410, 429, 449, 496, 513}
@@ -82,6 +82,7 @@ fits = (src / "belt-fits.js").read_text()
 for number, row in sorted(gaia.items()):
     name, rotation = periods[number]
     verify(row["denomination"].casefold() == name.casefold(), f"Gaia name mismatch for {number}")
+    verify(row["spin_period"] == "" or float(row["spin_period"]) > 0, f"Review Gaia period for {number}")
     if number in (397, 429):
         model = re.search(rf"^  {number}: ratios\(([^)]*)\)", fits, re.M)
         verify(round(float(row["spin_period"]), 6) == float(model[1].split(",")[4]),
@@ -99,3 +100,21 @@ if args.write:
     output.write_text(result)
 else:
     verify(output.read_text() == result, "Quality metadata changed. Inspect before using --write.")
+
+# Preserve a missing estimate separately from zero. Quality flags belong
+# to the fit, not to the JPL record or the selected DAMIT shape.
+review = {}
+for number in sorted(spin):
+    row = gaia[number]
+    review[number] = {
+        "hours": round(float(row["spin_period"]), 6) if row["spin_period"] else None,
+        "flag": int(row["phot_inversion_flags"]),
+    }
+result = ("// Gaia DR4 sso_source · spin_period (h) and phot_inversion_flags.\n"
+          "// Reproduce with scripts/asteroid-provenance.py. A null period means the field is empty.\n"
+          "export const gaiaSpin = " + json.dumps(review, indent=2) + ";\n")
+output = src / "rotation-review.js"
+if args.write:
+    output.write_text(result)
+else:
+    verify(output.read_text() == result, "Review updated Gaia period comparisons before using --write.")

@@ -1,3 +1,4 @@
+import { gaiaSpin } from "./rotation-review.js";
 import { paintScale } from "./object-scale.js";
 import sample, { elementJD } from "./belt-data.js";
 import { asteroids } from "./small-bodies.js";
@@ -509,7 +510,16 @@ function spinDetails(body) {
     "Model ÷ JPL = " + ratio.toFixed(4) + ". " +
     (nearDouble ? "One period is close to twice the other. A repeated light-curve pattern can produce this ambiguity. " : "") +
     "The available values do not establish a unique period. The comparison chart uses JPL."));
-  if (unlinked) trace.append(el("p",null,"The archive lists no paper for this model. The database citation describes the archive. A study of the same asteroid may use another solution."));
+  const estimate = gaiaSpin[body.number];
+  if (discrepancy && estimate) {
+    const text = estimate.hours === null
+      ? "Gaia DR4 has no period estimate in this record."
+      : "Gaia DR4 gives " + estimate.hours + " h (inversion flag " + estimate.flag + "). " +
+        (hours === estimate.hours ? "Playback uses this fit." : "This is a separate estimate.");
+    trace.append(el("p",null,text));
+  }
+  if (unlinked) trace.append(el("p",null,"The archive lists no paper for model " + modelId +
+    ". The database citation describes the archive. A study of the same asteroid may use another solution."));
   if (modelId) trace.append(link("Model " + modelId,"https://damit.cuni.cz/projects/damit/asteroid_models/view/" + modelId));
   trace.append(link("JPL rotation record","https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" + body.number));
   return trace;

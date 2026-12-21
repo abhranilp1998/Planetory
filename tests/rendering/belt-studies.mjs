@@ -58,6 +58,12 @@ async function inspect(page, study) {
   assert.ok(explanation.includes(rotation+" h") && explanation.includes(model+" h"),name);
   assert.equal(explanation.includes("Model ÷ JPL"), mismatch);
   assert.equal(explanation.includes("lists no paper"),missing);
+  if (missing) assert.ok(explanation.includes("no paper for model "+damitCatalog[number][0]));
+  if (mismatch) {
+    const value = {397:30.910463,429:8.952947,496:1045.1856}[number];
+    assert.ok(explanation.includes(value ? "Gaia DR4 gives "+value+" h" : "Gaia DR4 has no period"), name);
+    if (value) assert.ok(explanation.includes(number===496 ? "separate estimate" : "this fit"));
+  }
   await trace.locator("summary").click();
   assert.deepEqual(result.overflow, [], name + " overflow " + JSON.stringify(result.overflow));
   assert.equal(result.jpl, "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" + number, name);
