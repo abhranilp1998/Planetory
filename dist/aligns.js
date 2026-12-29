@@ -2,7 +2,7 @@ import {
   categories, configurations, planets, stars, localSky, status,
   milestone, physical, separation, DAY,
 } from "./align-engine.js";
-import {draw} from "./align-plot.js";
+import {alignmentView} from "./align-view.js";
 import {takeAlignment, openNightSky} from "./align-handoff.js";
 import {cities} from "./night-guide.js";
 import {validCoordinates, requestLocation} from "./device-location.js";
@@ -65,13 +65,9 @@ function countdown() {
     pad(Math.floor(seconds/60)%60)+":"+pad(seconds%60)+(next ? "" : " ago");
 }
 
-function plot() {
-  if (!active) return;
-  const sky = localSky(active,time,place);
-  draw($("plot"),active,time,sky,plot);
-}
-
-function preview(t) {
+const diagram = alignmentView(t=>preview(t,true));
+function preview(t, playing=false) {
+  if (!playing) diagram.pause();
   time = Math.trunc(t);
   const e = active, sky = localSky(e,time,place), space = physical(e);
   $("slider").value = (time-e.start)/(e.end-e.start)*10000;
@@ -79,6 +75,7 @@ function preview(t) {
   $("where").textContent = place[0]+" · "+zone();
   $("moment").textContent = stamp(time);
   $("moment").title = utc(time);
+  $("plot-stamp").textContent = date(time)+" · "+shortTime(time);
   $("distance").textContent = space ? angle(separation(e,time))+" off axis"
     : angle(sky.gap)+(sky.targets.length>2 ? " widest pair" : " apart here");
   $("directions").replaceChildren();
@@ -96,27 +93,36 @@ function preview(t) {
     : e.targets.some(n=>["Neptune","Uranus"].includes(n)) ? "Optical aid is usually needed for Uranus and Neptune." : "";
   $("preview").onclick = () => {
     const names = sky.targets.map(p => p.name.toLowerCase());
-    const focus = sky.targets.find(p => p.altitude>=0)?.name.toLowerCase() ?? null;
+    diagram.pause();
+    const chosen = sky.targets.find(p=>p.name===diagram.selected && p.altitude>=0);
+    const focus = (chosen || sky.targets.find(p=>p.altitude>=0))?.name.toLowerCase() ?? null;
     if (!openNightSky(place,time,focus,names)) $("preview-error").hidden = false;
   };
-  for (const b of $("event").querySelectorAll("button[data-instant]"))
-    press(b, Number(b.dataset.instant)===time);
-  plot();
+  for (const b of $("event").querySelectorAll('button[data-instant][aria-pressed="true"]')) press(b,false);
+  for (const b of $("event").querySelectorAll('button[data-instant="'+time+'"]')) press(b,true);
+  diagram.update(time,sky);
 }
 function instant(text,t) {
   const b = button(text,()=>preview(t));
   b.dataset.instant = t;
+  press(b,false);
   b.title = utc(t);
   return b;
 }
 function showWindows(e) {
   const box = $("windows"), windows = e.windows;
-  box.replaceChildren(element("h3","Viewing windows"+(windows ? " · "+windows.length : "")));
+  const bands = $("view-bands");
+  bands.replaceChildren();
+  box.replaceChildren(element("h3","Viewing times in "+place[0]+(windows ? " · "+windows.length : "")));
   if (!windows) return box.append("Calculating for "+place[0]+"…");
-  if (!windows.length) box.append("No qualifying window here. The chart can still simulate this event.");
+  if (!windows.length) box.append("No suitable viewing time here during this alignment. You can still explore the simulation.");
   const list = element("div",null,"window-list");
   const next = windows.find(w=>w.end>now);
   for (const w of windows) {
+    const bar = element("span");
+    bar.style.left = (w.start-e.start)/(e.end-e.start)*100+"%";
+    bar.style.width = (w.end-w.start)/(e.end-e.start)*100+"%";
+    bands.append(bar);
     const t = Math.round((w.start+w.end)/2);
     const b = instant(stamp(w.start)+" – "+(ymd(w.start)===ymd(w.end) ? shortTime(w.end) : stamp(w.end)),t);
     b.title = utc(w.start)+" – "+utc(w.end);
@@ -124,7 +130,8 @@ function showWindows(e) {
     list.append(b);
   }
   if (windows.length) box.append(list);
-  box.append(element("p","Targets ≥10° high · Sun ≤−6°. Weather, glare and obstructions can still limit visibility. Select a window to preview its midpoint."));
+  const rule = "We count times when each target is at least 10° up and the Sun is at least 6° below the horizon. Clouds, glare or buildings may still block your view.";
+  box.append(element("p",(windows.length ? "Green marks under the slider show these viewing times. Select a time range to preview its midpoint. " : "")+rule));
   const facts = $("facts");
   facts.replaceChildren();
   if (e.local) {
@@ -142,6 +149,7 @@ function showWindows(e) {
 }
 
 function choose(e, move = false) {
+  diagram.select(e);
   active = e;
   $("notice").hidden = !!e;
   $("event").hidden = !e;
@@ -186,7 +194,7 @@ function row(e) {
   calendar.append(element("b",day),month);
   const info = element("span",null,"summary");
   const when = status(e,now);
-  const tag = e.windows ? e.windows.length ? e.windows.length+" window"+(e.windows.length===1?"":"s") : "No window" : "Checking…";
+  const tag = e.windows ? e.windows.length ? e.windows.length+" viewing time"+(e.windows.length===1?"":"s") : "No viewing time here" : "Checking…";
   info.append(element("strong",title(e)),element("small",when+" · "+tag,e.windows?.length ? "good" : ""));
   b.append(calendar,info,element("span",angle(e.gap),"gap"));
   press(b,e===active);
@@ -229,7 +237,7 @@ function updateList() {
     if (best || !worker) restore=null;
     if (best && filter==="Past") $("results").scrollTop = $("results").scrollHeight;
   }
-  if (!filtered.length) $("notice").textContent = worker ? "Checking local windows…" :
+  if (!filtered.length) $("notice").textContent = worker ? "Checking viewing times…" :
     "No matches in this range. Try a different month, event type or location.";
   if (calendar) renderGrid();
 }
@@ -398,7 +406,7 @@ $("sky-link").onclick = event=>{
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   if (openNightSky(place,Date.now(),null)) event.preventDefault();
 };
-new ResizeObserver(plot).observe($("plot"));
+
 setInterval(()=>{
   const before=now; now=Date.now();
   if (events.some(e=>status(e,before)!==status(e,now) ||

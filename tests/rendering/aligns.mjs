@@ -1,5 +1,6 @@
 // End-to-end planner, independent of the host's date, zone, and geolocation.
 import assert from "node:assert/strict";
+import {checkView} from "./align-view.mjs";
 import {mkdir} from "node:fs/promises";
 import {launch,configure} from "./browsers.mjs";
 import {serve} from "./server.mjs";
@@ -54,6 +55,7 @@ try {
       assert.ok(await stage.evaluate(el=>el===document.activeElement));
       await page.evaluate(()=>scrollTo(0,0));
       await shot("aligns-desktop");
+      await checkView(page,engine);
       const timer=await page.locator("#timer").textContent();
       await setClock("2026-12-30T12:00:05Z");
       await page.waitForFunction(timer=>document.querySelector("#timer").textContent!==timer,timer);

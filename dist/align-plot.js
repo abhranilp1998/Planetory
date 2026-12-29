@@ -61,7 +61,7 @@ function sphere(c, name, r, light, refresh) {
   c.fillStyle = name === "Sun" ? "#ffe8b4" : "#a7b9d1";
   c.beginPath(); c.arc(0,0,r,0,tau); c.fill();
   if (!map) return;
-  const size = Math.ceil(r*4), canvas = document.createElement("canvas");
+  const size = Math.min(256,Math.ceil(r*4)), canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d"), pixels = ctx.createImageData(size,size);
   for (let i=0; i<size*size; i++) {
@@ -106,19 +106,42 @@ function symbol(c,p,r,light,refresh) {
   c.restore();
 }
 
-export function draw(canvas,e,t,sky,refresh) {
+export function draw(canvas,e,t,sky,refresh,view) {
   const w=canvas.clientWidth, h=canvas.clientHeight, ratio=Math.min(2, devicePixelRatio);
-  if (!w || !h) return;
-  canvas.width = Math.round(w*ratio); canvas.height = Math.round(h*ratio);
+  if (!w || !h) return [];
+  if (canvas.width !== Math.round(w*ratio)) canvas.width = Math.round(w*ratio);
+  if (canvas.height !== Math.round(h*ratio)) canvas.height = Math.round(h*ratio);
   const c = canvas.getContext("2d");
-  c.scale(ratio,ratio);
+  c.setTransform(ratio,0,0,ratio,0,0);
+  c.clearRect(0,0,w,h);
   const space = physical(e);
   const {positions,scale,west,north} = space ? axisPositions(e,t,w,h) : skyPositions(sky.targets,w,h);
+  const {zoom, x, y, selected, hover} = view;
+  let cx = w/2+x, cy = h/2+y;
+  for (const p of positions) {
+    p.x = cx+(p.x-w/2)*zoom;
+    p.y = cy+(p.y-h/2)*zoom;
+  }
+  // At high magnification two objects can spread beyond opposite edges.
+  // Keep the nearest one reachable, including after a resize or a time jump.
+  const edge = 32;
+  const correction = positions.map(p=>{
+    const dx=Math.min(w-edge,Math.max(edge,p.x))-p.x;
+    const dy=Math.min(h-edge,Math.max(edge,p.y))-p.y;
+    return {dx,dy,d:Math.hypot(dx,dy)};
+  }).sort((a,b)=>a.d-b.d)[0];
+  if (correction?.d) {
+    cx+=correction.dx;
+    cy+=correction.dy;
+    view.x+=correction.dx;
+    view.y+=correction.dy;
+    for (const p of positions) { p.x+=correction.dx; p.y+=correction.dy; }
+  }
   c.strokeStyle="#a5beef25";
   for (const radius of [.29,.59, .94, 1.4]) {
-    c.beginPath(); c.arc(w/2,h/2,radius*h,0,tau); c.stroke();
+    c.beginPath(); c.arc(cx,cy,radius*h*zoom,0,tau); c.stroke();
   }
-  c.beginPath(); c.moveTo(0,h/2); c.lineTo(w,h/2); c.moveTo(w/2,0); c.lineTo(w/2,h); c.stroke();
+  c.beginPath(); c.moveTo(0,cy); c.lineTo(w,cy); c.moveTo(cx,0); c.lineTo(cx,h); c.stroke();
   c.strokeStyle = "#ffdaa790";
   c.setLineDash([4,5]);
   c.beginPath();
@@ -129,8 +152,8 @@ export function draw(canvas,e,t,sky,refresh) {
   if (!space) {
     c.textAlign="center";
     c.fillText("N",w/2,14); c.fillText("E",16,h/2-7);
-    const degrees = [15,10,5,2,1,.5,.2,.1].find(d => Math.tan(d*Math.PI/180)*scale < w*.15);
-    const x = w-20, y=h-19, len = Math.tan(degrees*Math.PI/180)*scale;
+    const degrees = [15,10,5,2,1,.5,.2,.1,.05,.02,.01].find(d => Math.tan(d*Math.PI/180)*scale*zoom < w*.15);
+    const x = w-20, y=h-19, len = Math.tan(degrees*Math.PI/180)*scale*zoom;
     c.strokeStyle = "#b8cde4ac";
     c.beginPath(); c.moveTo(x-len,y-4); c.lineTo(x-len,y); c.lineTo(x,y); c.lineTo(x,y-4); c.stroke();
     c.fillText(degrees+"°",x-len/2,y-9);
@@ -138,18 +161,31 @@ export function draw(canvas,e,t,sky,refresh) {
   const boxes = [];
   const isNear = p => Math.min(...positions.filter(q=>q!==p).map(q=>Math.hypot(q.x-p.x,q.y-p.y)));
   for (const p of positions) {
-    const r = Math.max(4, Math.min(isNear(p)*.36, h*(space ? .14 : .175), w*(space ? .085 : .115)));
-    p.radius = stars.includes(p.name) ? 15 : p.name==="Moon" && space ? r*.53 : r;
+    const size = Math.sqrt(zoom);
+    const r = Math.max(4, Math.min(isNear(p)*.36, h*(space ? .14 : .175)*size, w*(space ? .085 : .115)*size, 120));
+    p.radius = stars.includes(p.name) ? 15*size : p.name==="Moon" && space ? r*.53 : r;
     let light = [-.53,-.26,.78];
     if (p.name==="Moon" && !space) {
       const s = vec(GeoVector("Sun",new Date(t),true));
       light = [dot(s,west), -dot(s,north), -dot(s,vec(sky.targets[0].v))];
     }
+    if (p.x < -2*r || p.x > w+2*r || p.y < -2*r || p.y > h+2*r) continue;
     symbol(c,p,p.radius,light,refresh);
+    if (p.name===selected || p.name===hover) {
+      c.save();
+      c.lineWidth=1.8;
+      c.strokeStyle=p.name===selected ? "#ffda9c" : "#a3d5ee";
+      for(let n=0;n<4;n++) {
+        const start = n*Math.PI/2;
+        c.beginPath(); c.arc(p.x,p.y,p.radius+7,start+.15,start+1.33); c.stroke();
+      }
+      c.restore();
+    }
   }
   c.textAlign="center"; c.textBaseline="middle";
   c.font="500 13px Atlas Sans, sans-serif";
   for (const p of positions) {
+    if (p.x<0 || p.x>w || p.y<0 || p.y>h) continue;
     const width = c.measureText(p.name).width+16;
     const x = Math.min(w-width/2-4,Math.max(width/2+4,p.x));
     const options=[1,-1].flatMap(sign => [0,24,48,72,96].map(d => p.y+sign*(p.radius+20+d)));
@@ -157,8 +193,10 @@ export function draw(canvas,e,t,sky,refresh) {
       !boxes.some(q=>Math.abs(q.x-x)<(q.width+width)/2 && Math.abs(q.y-y)<23) &&
       !positions.some(q=>Math.abs(q.x-x)<width/2+q.radius && Math.abs(q.y-y)<q.radius+10));
     if (y==null) continue;
-    boxes.push({x,y,width});
+    p.label = {x,y,width};
+    boxes.push(p.label);
     c.shadowBlur=6; c.shadowColor="#000";
-    c.fillStyle="#fff5e8"; c.fillText(p.name,x,y); c.shadowBlur=0;
+    c.fillStyle=p.name===selected?"#ffda9c":"#fff5e8"; c.fillText(p.name,x,y); c.shadowBlur=0;
   }
+  return positions;
 }

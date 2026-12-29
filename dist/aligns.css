@@ -191,3 +191,55 @@
   .summary small {font-size:11px}
   .gap {font-size:12px}
 }
+
+/* Direct manipulation stays inside the diagram. The rest of the card scrolls normally. */
+#view-rule {color:var(--muted); font-size:12px; line-height:1.45; margin:-4px 2px 3px}
+.plot-frame {position:relative; margin:10px 0 6px}
+#plot {cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none}
+#plot:focus-visible {outline-offset:-3px}
+#plot.pointing {cursor:pointer}
+#plot.dragging {cursor:grabbing}
+.plot-sr {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+#plot-tools,.plot-info,#plot-targets,.transport {display:flex; align-items:center}
+#plot-tools {
+  position:absolute; top:8px; right:clamp(10px,1.3vw,20px); flex-direction:column;
+  border:1px solid #a9c4ef38; border-radius:22px; background:#080e1ad9; overflow:hidden;
+}
+#plot-tools button,#plot-play {width:42px; height:42px; padding:0; background:transparent; border-color:transparent; border-radius:50%}
+#plot-tools button:hover,#plot-play:hover {color:var(--gold); background:#ffcf931a}
+#plot-tools button:focus-visible {outline-offset:-3px}
+#plot-zoom {font-size:11px; color:var(--mint); font-variant-numeric:tabular-nums}
+.plot-info {flex-wrap:wrap; gap:6px 14px; margin:0 clamp(16px,2.4vw,34px) 12px}
+#plot-targets {flex-wrap:wrap; gap:5px}
+#plot-targets button {font-size:13px; padding:5px 12px; min-height:35px; border-radius:22px; background:#0b111ecf}
+#plot-targets button[aria-pressed=true] {border-color:var(--gold); color:var(--gold)}
+#inspect {font-size:12px; color:#c1d2e7; line-height:1.45}
+.transport {gap:12px; margin:4px 0 10px}
+#plot-play {flex:none; background:#ffd49a16; border:1px solid #ffd49a69; color:var(--gold)}
+.time-track {position:relative; flex:1; min-width:0}
+#view-bands {height:5px; position:absolute; bottom:0; left:8px; right:8px; pointer-events:none}
+#view-bands span {position:absolute; height:100%; min-width:1px; border-radius:8px; background:var(--mint)}
+#plot-dialog {
+  width:100vw; max-width:none; height:100dvh; max-height:none;
+  margin:0; padding:0; border:0; border-radius:0; background:#080d16;
+}
+body:has(#plot-dialog[open]) {overflow:hidden}
+#plot-dialog #event {border:0; border-radius:0}
+#plot-dialog #plot {height:clamp(285px,calc(100dvh - 394px),950px)}
+#plot-dialog #title {margin:4px 0; font-size:clamp(30px,4vw,48px)}
+#plot-dialog #plot-tools {top:14px}
+#plot-dialog .headline {padding-top:max(14px,env(safe-area-inset-top))}
+#plot-dialog .guide {padding-bottom:max(22px,env(safe-area-inset-bottom))}
+@media(max-width: 1050px) {
+  #plot-tools {position:static; flex-direction:row; width:max-content; margin:4px auto 10px}
+  #plot-tools button {width:44px; height:44px}
+  #plot-zoom {width:38px; text-align:center}
+  #plot-dialog #plot {height:max(270px,calc(100dvh - 470px))}
+  #plot-targets button {min-height:40px}
+}
+
+#plot-stamp {color:#e8eef7; font-variant-numeric:tabular-nums; white-space:nowrap}
+@media(max-width:1050px) {
+  .caption {flex-wrap:wrap; gap:4px 8px}
+  #scheme {width:100%; font-size:11px}
+}

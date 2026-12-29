@@ -103,9 +103,11 @@ Start the [local server](#run-locally) first. These links stay on your computer.
 
 #### Aligns
 
-Open [Aligns](http://127.0.0.1:4176/aligns.html) from Explorer, Contents, Quick jump or Night Sky. Pick an observing location. The timeline sorts by the computed closest instant and the calendar marks each local day an event spans. **Find by body** searches for a pair, a group of planets or a single participant. **Find next** checks up to 20 years. **With local windows** restricts results to events with an observing opportunity.
+Open [Aligns](http://127.0.0.1:4176/aligns.html) from Explorer, Contents, Quick jump or Night Sky. Pick an observing location. The timeline sorts by the computed closest instant and the calendar marks each local day an event spans. **Find by body** searches for a pair, a group of planets or a single participant. **Find next** checks up to 20 years. **Only events with viewing times here** restricts results to events with an observing opportunity.
 
-Select a milestone, move the time slider or choose a local window. **Preview in Night Sky** opens the same place at that instant and highlights participants above the horizon. **Now** restores live time. The handoff requires session storage. Reloading clears the preview.
+Tap a body to see its position. Drag to pan, pinch or scroll to zoom, and use the crosshair to reset. Expand the view for more room. Play animates the computed encounter while the countdown follows real time. With the diagram focused, use arrow keys, plus, minus, Home and Space.
+
+Select a milestone, move the time slider or choose a viewing time. Green intervals under the slider show when the targets are at least 10° above your horizon and the Sun is at least 6° below it, subject to the lunar clearance rule. **Preview in Night Sky** opens the same place at that instant and highlights participants above the horizon. **Now** restores live time. The handoff requires session storage. Reloading clears the preview.
 
 Angles in the timeline describe the geometry of the encounter. The local sky diagram and **Closest here** account for observer position. The diagram enlarges the bodies and uses a decorative background. The sky chart gives the wider context. A promising window still needs a clear sky and an unobstructed view. Never aim optics or cameras at the Sun without the appropriate solar protection.
 

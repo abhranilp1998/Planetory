@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-AjyPYWfyjg1EhgdSR5EQsJvo33e0lFxIevjR/mHv6ag='; worker-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-NPoYHZ/NQM4Wrc85xkij55BwbQtNtfe2go+kx919dEw='; worker-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Aligns · Orbital Atlas</title>
     <meta name="theme-color" content="#080b12" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./assets/mark.svg" />
     <link rel="stylesheet" href="./atlas-ui.css?v=d406c492f7" />
-    <link rel="stylesheet" href="./aligns.css?v=fabc2dc9a3" />
+    <link rel="stylesheet" href="./aligns.css?v=d894c86cab" />
   </head>
   <body class="atlas-page aligns">
     <button class="atlas-skip" data-skip="planner">Skip to events</button>
@@ -41,7 +41,8 @@
               <option value="future">Now &amp; next</option><option>Ongoing</option><option>Upcoming</option><option>Past</option><option>All</option>
             </select>
             <select id="kind" aria-label="Event type"><option value="">All types</option></select>
-            <label><input type="checkbox" id="observable" /> With local windows</label>
+            <label><input type="checkbox" id="observable" aria-describedby="view-rule" /> Only events with viewing times here</label>
+            <small id="view-rule">Targets at least 10° up, Sun at least 6° below the horizon.</small>
           </div>
           <div id="month" hidden>
             <div class="months">
@@ -68,10 +69,30 @@
                 </div>
                 <div class="ticker"><span class="kicker" id="stage"></span><strong id="timer" role="timer"></strong></div>
               </div>
-              <canvas id="plot" role="img" aria-label="Alignment diagram"></canvas>
+              <div class="plot-frame">
+                <canvas id="plot" tabindex="0" aria-label="Interactive alignment diagram" aria-describedby="plot-instructions"></canvas>
+                <div id="plot-tools" role="group" aria-label="Diagram controls">
+                  <button id="plot-in" aria-label="Zoom in" title="Zoom in (+)"><i data-icon="plus"></i></button>
+                  <span id="plot-zoom">1×</span>
+                  <button id="plot-out" aria-label="Zoom out" title="Zoom out (−)"><i data-icon="minus"></i></button>
+                  <button id="plot-reset" aria-label="Reset view" title="Reset view (Home)"><i data-icon="scope"></i></button>
+                  <button id="plot-expand" aria-label="Expand view" title="Expand view"><i data-icon="expand"></i></button>
+                </div>
+              </div>
+              <div class="plot-info">
+                <div id="plot-targets" role="group" aria-label="Inspect a body"></div>
+                <span id="inspect"></span>
+                <span id="plot-instructions" class="plot-sr">Select a body or its name to inspect it. Use arrow keys to pan, plus and minus to zoom, Home to reset and Space to play or pause.</span>
+              </div>
               <div class="scrub">
-                <div class="caption"><span id="scheme"></span><span id="distance"></span></div>
-                <input type="range" id="slider" aria-label="Simulate alignment time" min="0" max="10000" />
+                <div class="caption"><span id="scheme"></span><span id="plot-stamp"></span><span id="distance"></span></div>
+                <div class="transport">
+                  <button id="plot-play" aria-label="Play simulation" title="Play simulation"><i data-icon="play"></i></button>
+                  <div class="time-track">
+                    <input type="range" id="slider" aria-label="Simulate alignment time" min="0" max="10000" />
+                    <div id="view-bands" aria-hidden="true"></div>
+                  </div>
+                </div>
                 <div id="times"></div>
               </div>
             </div>
@@ -91,6 +112,7 @@
           <button id="return">Back to events ↑</button>
         </section>
       </div>
+      <dialog id="plot-dialog" aria-labelledby="title"></dialog>
     </main>
     <dialog id="location-picker" aria-labelledby="place-title">
       <button class="close" aria-label="Close">×</button><h2 id="place-title">Observing location</h2>
@@ -119,9 +141,12 @@
       <h3>Spatial alignments</h3>
       <p>Simultaneous 3D positions determine how far the bodies stray from a straight line. The Earth–Moon and Earth–Sun directions must fall within 6° of parallel or opposite. For planets the angle is measured at the Sun, within 5° of 0° or 180°. Only the Moon or planet is a viewing target. New and full Moon use ecliptic longitude. These events do not predict eclipses.</p>
       <h3>Timing and quality</h3>
-      <p>These angles are Atlas search limits. Start and end are threshold crossings. Closest is the tightest configuration inside that interval. The percentage compares minimum separation or deviation to the search limit. Lower means tighter. The calendar includes every day the event spans. The timeline sorts by closest time. Find next searches ahead for the first minimum over up to 20 years. Use With local windows to require an observing opportunity.</p>
+      <p>These angles are Atlas search limits. Start and end are threshold crossings. Closest is the tightest configuration inside that interval. The percentage compares minimum separation or deviation to the search limit. Lower means tighter. The calendar includes every day the event spans. The timeline sorts by closest time. Find next searches ahead for the first minimum over up to 20 years. Choose Only events with viewing times here to find an observing opportunity at your location.</p>
       <p>Seconds show the computed model times. Allow minutes or more for uncertainty, especially for slow or grazing passes. The diagram uses enlarged symbols and a decorative sky. Apparent views are centred on your directions, north up and east left. The Moon can shift substantially with location. Stars use the Atlas fixed J2000 catalog.</p>
-      <h3>Local windows</h3>
+      <h3>Exploring the diagram</h3>
+      <p>Tap a body or its name for details. Drag to pan, pinch or scroll to zoom and use the crosshair to reset. Play advances the simulated time through the encounter. The view tracks the group and adjusts its scale to fit. The countdown always follows the real clock.</p>
+      <h3>Viewing times at your location</h3>
+      <p>An alignment may last days. A viewing window is the part of that time when the targets are high enough and the sky is dark enough where you are. Each green interval under the slider marks one window.</p>
       <p>All viewing targets must be at least 10° high with normal refraction and the Sun at least 6° below the horizon. Near the Moon’s limb we exclude its radius plus 0.02°. Brief grazing windows may be missed. Terrain, weather, glare and light pollution can hide a target. Uranus and Neptune generally need optics.</p>
       <p>Never look at the Sun or aim optics or a camera at it without appropriate solar protection. A simulated view is not a viewing instruction.</p>
       <p><a href="https://github.com/cosinekitty/astronomy/tree/master/source/js">Astronomy Engine 2.1.19</a> · <a href="https://aa.usno.navy.mil/faq/moon_phases">USNO phases</a> · <a href="https://science.nasa.gov/solar-system/skywatching/planetary-alignments-and-planet-parades/">NASA viewing guide</a> · <a href="https://science.nasa.gov/eclipses/safety/">Solar safety</a></p>
@@ -132,8 +157,9 @@
           "./air-guide.js": "./air-guide.js?v=10ca3f3c14",
           "./align-engine.js": "./align-engine.js?v=3c82b6a017",
           "./align-handoff.js": "./align-handoff.js?v=b65f2476fe",
-          "./align-plot.js": "./align-plot.js?v=03d70c748b",
-          "./aligns.js": "./aligns.js?v=84338791bf",
+          "./align-plot.js": "./align-plot.js?v=5dd95490c0",
+          "./align-view.js": "./align-view.js?v=dfaa63bb85",
+          "./aligns.js": "./aligns.js?v=ad3d52793c",
           "./app.js": "./app.js?v=eabb2e8ddb",
           "./astronomy.js": "./astronomy.js?v=a376ab3a5f",
           "./atlas-destinations.js": "./atlas-destinations.js?v=5826eb17bb",
@@ -266,6 +292,6 @@
       }
     </script>
     <script type="module" src="./atlas-directory.js?v=bb81433947"></script>
-    <script type="module" src="./aligns.js?v=84338791bf"></script>
+    <script type="module" src="./aligns.js?v=ad3d52793c"></script>
   </body>
 </html>
