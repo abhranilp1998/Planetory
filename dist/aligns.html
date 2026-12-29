@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-AjyPYWfyjg1EhgdSR5EQsJvo33e0lFxIevjR/mHv6ag='; worker-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aligns · Orbital Atlas</title>
+    <meta name="theme-color" content="#080b12" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./assets/mark.svg" />
+    <link rel="stylesheet" href="./atlas-ui.css?v=d406c492f7" />
+    <link rel="stylesheet" href="./aligns.css?v=fabc2dc9a3" />
+  </head>
+  <body class="atlas-page aligns">
+    <button class="atlas-skip" data-skip="planner">Skip to events</button>
+    <header class="atlas-mast">
+      <a href="./" class="atlas-brand"><img src="./assets/mark.svg" alt="" />Orbital Atlas</a>
+      <nav aria-label="Primary">
+        <a href="./">Explorer</a><a href="./cosmos.html#universe">Deep Sky</a>
+        <a href="./cosmos.html#night-sky" id="sky-link">Night Sky</a><a href="./aligns.html" aria-current="page">Aligns</a>
+      </nav>
+      <button type="button" data-atlas-open="contents" aria-haspopup="dialog"><i data-icon="book"></i>Contents</button>
+    </header>
+    <main id="planner" tabindex="-1">
+      <div class="intro">
+        <h1>Aligns</h1>
+        <button id="place" aria-haspopup="dialog"><i data-icon="scope"></i><span>Kolkata</span>⌄</button>
+        <button id="find" aria-haspopup="dialog"><i data-icon="search"></i>Find by body</button>
+        <button id="help" aria-label="How calculations work" title="How calculations work"><i data-icon="info"></i></button>
+      </div>
+      <div class="layout">
+        <section class="browser" aria-label="Browse events" id="browse">
+          <div class="tabs">
+            <button id="timeline" aria-pressed="true"><i data-icon="clock"></i>Timeline</button>
+            <button id="calendar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v6M16 2v6"/></svg>Calendar</button>
+          </div>
+          <div id="selection" hidden><span></span><button id="reset">Clear ×</button></div>
+          <div class="filters">
+            <select id="period" aria-label="Event status">
+              <option value="future">Now &amp; next</option><option>Ongoing</option><option>Upcoming</option><option>Past</option><option>All</option>
+            </select>
+            <select id="kind" aria-label="Event type"><option value="">All types</option></select>
+            <label><input type="checkbox" id="observable" /> With local windows</label>
+          </div>
+          <div id="month" hidden>
+            <div class="months">
+              <button id="back" aria-label="Previous month">‹</button>
+              <select id="mo" aria-label="Month"></select><select id="year" aria-label="Year"></select>
+              <button id="forward" aria-label="Next month">›</button>
+            </div>
+            <div id="grid"></div>
+            <button id="all-days">Whole month</button>
+          </div>
+          <div class="range"><span id="range"></span><span id="count" role="status"></span></div>
+          <div id="results"></div>
+          <button id="extend" hidden>Load another 120 days</button>
+        </section>
+        <section id="detail" aria-label="Selected alignment" tabindex="-1">
+          <p id="notice" role="status">Calculating positions…</p>
+          <div id="event" hidden>
+            <div class="feature">
+              <div class="headline">
+                <div>
+                  <div class="kicker" id="family"></div>
+                  <h2 id="title"></h2>
+                  <div id="quality"></div>
+                </div>
+                <div class="ticker"><span class="kicker" id="stage"></span><strong id="timer" role="timer"></strong></div>
+              </div>
+              <canvas id="plot" role="img" aria-label="Alignment diagram"></canvas>
+              <div class="scrub">
+                <div class="caption"><span id="scheme"></span><span id="distance"></span></div>
+                <input type="range" id="slider" aria-label="Simulate alignment time" min="0" max="10000" />
+                <div id="times"></div>
+              </div>
+            </div>
+            <div class="guide">
+              <div class="guide-title">
+                <div><div class="kicker" id="where"></div><h3 id="moment"></h3></div>
+                <button id="preview"><i data-icon="night"></i>Preview in Night Sky</button>
+              </div>
+              <p id="preview-error" role="alert" hidden>Allow session storage for a timed preview in this tab.</p>
+              <div id="directions"></div>
+              <div id="circumstances"></div>
+              <div id="windows"></div>
+              <div id="facts"></div>
+              <button id="explain">How times and visibility work ↗</button>
+            </div>
+          </div>
+          <button id="return">Back to events ↑</button>
+        </section>
+      </div>
+    </main>
+    <dialog id="location-picker" aria-labelledby="place-title">
+      <button class="close" aria-label="Close">×</button><h2 id="place-title">Observing location</h2>
+      <div id="cities"></div>
+      <button id="locate"><i data-icon="scope"></i>Use my location</button>
+      <form id="coordinates">
+        <label>Latitude<input required id="lat" type="text" inputmode="decimal" /></label>
+        <label>Longitude<input required id="lon" type="text" inputmode="decimal" /></label>
+        <button type="submit">Apply coordinates</button>
+      </form>
+      <p role="status" id="location-status"></p>
+      <p>South and west are negative. Manual and device positions use UTC. Device fixes are rounded to 0.01°. The selected location passes to Night Sky once in this tab and stays on this device.</p>
+    </dialog>
+    <dialog id="finder" aria-labelledby="finder-title">
+      <button class="close" aria-label="Close">×</button>
+      <h2 id="finder-title">Find an alignment</h2>
+      <p>Choose a pair, three or more planets, or a single favourite. For a star, try the Moon. For a spatial alignment, choose Earth and a planet.</p>
+      <div id="bodies"></div>
+      <p id="matches" role="status"></p>
+      <div class="actions"><button id="clear-picks">Reset</button><button id="apply-picks">Filter events</button><button id="next">Find next</button></div>
+    </dialog>
+    <dialog id="method" aria-labelledby="method-title">
+      <button class="close" aria-label="Close">×</button><h2 id="method-title">Reading Aligns</h2>
+      <h3>Apparent alignments</h3>
+      <p>A close approach, or appulse, is a minimum in angular distance. A conjunction compares longitude or right ascension and may occur at a different time. We search for pairs within 5° as seen from Earth’s centre. A group fits when its widest pair is within 30°. We list trios of the five bright planets by default. Find by body can check larger groups and the outer planets.</p>
+      <h3>Spatial alignments</h3>
+      <p>Simultaneous 3D positions determine how far the bodies stray from a straight line. The Earth–Moon and Earth–Sun directions must fall within 6° of parallel or opposite. For planets the angle is measured at the Sun, within 5° of 0° or 180°. Only the Moon or planet is a viewing target. New and full Moon use ecliptic longitude. These events do not predict eclipses.</p>
+      <h3>Timing and quality</h3>
+      <p>These angles are Atlas search limits. Start and end are threshold crossings. Closest is the tightest configuration inside that interval. The percentage compares minimum separation or deviation to the search limit. Lower means tighter. The calendar includes every day the event spans. The timeline sorts by closest time. Find next searches ahead for the first minimum over up to 20 years. Use With local windows to require an observing opportunity.</p>
+      <p>Seconds show the computed model times. Allow minutes or more for uncertainty, especially for slow or grazing passes. The diagram uses enlarged symbols and a decorative sky. Apparent views are centred on your directions, north up and east left. The Moon can shift substantially with location. Stars use the Atlas fixed J2000 catalog.</p>
+      <h3>Local windows</h3>
+      <p>All viewing targets must be at least 10° high with normal refraction and the Sun at least 6° below the horizon. Near the Moon’s limb we exclude its radius plus 0.02°. Brief grazing windows may be missed. Terrain, weather, glare and light pollution can hide a target. Uranus and Neptune generally need optics.</p>
+      <p>Never look at the Sun or aim optics or a camera at it without appropriate solar protection. A simulated view is not a viewing instruction.</p>
+      <p><a href="https://github.com/cosinekitty/astronomy/tree/master/source/js">Astronomy Engine 2.1.19</a> · <a href="https://aa.usno.navy.mil/faq/moon_phases">USNO phases</a> · <a href="https://science.nasa.gov/solar-system/skywatching/planetary-alignments-and-planet-parades/">NASA viewing guide</a> · <a href="https://science.nasa.gov/eclipses/safety/">Solar safety</a></p>
+    </dialog>
+    <script type="importmap">
+      {
+        "imports": {
+          "./air-guide.js": "./air-guide.js?v=10ca3f3c14",
+          "./align-engine.js": "./align-engine.js?v=3c82b6a017",
+          "./align-handoff.js": "./align-handoff.js?v=b65f2476fe",
+          "./align-plot.js": "./align-plot.js?v=03d70c748b",
+          "./aligns.js": "./aligns.js?v=84338791bf",
+          "./app.js": "./app.js?v=eabb2e8ddb",
+          "./astronomy.js": "./astronomy.js?v=a376ab3a5f",
+          "./atlas-destinations.js": "./atlas-destinations.js?v=5826eb17bb",
+          "./atlas-directory.js": "./atlas-directory.js?v=bb81433947",
+          "./atlas-search.js": "./atlas-search.js?v=b850a0c1bb",
+          "./atmosphere-data.js": "./atmosphere-data.js?v=29ca30b60e",
+          "./atmosphere-render.js": "./atmosphere-render.js?v=6e00726e23",
+          "./atmosphere.js": "./atmosphere.js?v=de4ae81227",
+          "./atmospheres.js": "./atmospheres.js?v=01ff1902d5",
+          "./auto-rotate.js": "./auto-rotate.js?v=c060225856",
+          "./belt-data.js": "./belt-data.js?v=ae78ca8084",
+          "./belt-fits.js": "./belt-fits.js?v=2f2d38fe63",
+          "./belt-observations.js": "./belt-observations.js?v=44f85997fb",
+          "./belt-spectra.js": "./belt-spectra.js?v=40e5b39645",
+          "./belt-visits.js": "./belt-visits.js?v=3271875c26",
+          "./blast.js": "./blast.js?v=743acbdc55",
+          "./bright-stars.js": "./bright-stars.js?v=e4d2b1de07",
+          "./chart-directions.js": "./chart-directions.js?v=4d346eabe0",
+          "./close-view.js": "./close-view.js?v=54a701982c",
+          "./cluster-catalog.js": "./cluster-catalog.js?v=3fc07a0288",
+          "./cluster-view.js": "./cluster-view.js?v=5d996c1df2",
+          "./constellation-data.js": "./constellation-data.js?v=1e3f97680e",
+          "./constellations.js": "./constellations.js?v=9cabeef31f",
+          "./cosmic-catalog.js": "./cosmic-catalog.js?v=80da6c3131",
+          "./cosmic-objects.js": "./cosmic-objects.js?v=1910592b45",
+          "./cosmic-scene.js": "./cosmic-scene.js?v=4af1468898",
+          "./cosmic-sky.js": "./cosmic-sky.js?v=fba2e258be",
+          "./cosmos.js": "./cosmos.js?v=42d3a769dc",
+          "./damit-catalog.js": "./damit-catalog.js?v=0b0eec7f06",
+          "./damit-quality.js": "./damit-quality.js?v=4b00e7eabb",
+          "./deep-projection.js": "./deep-projection.js?v=224dbc163f",
+          "./device-location.js": "./device-location.js?v=7a9d4bbde0",
+          "./discoveries.js": "./discoveries.js?v=ead5cd9d81",
+          "./earth-detail.js": "./earth-detail.js?v=d83b43d456",
+          "./encounter-view.js": "./encounter-view.js?v=3135c45c1e",
+          "./encounter.js": "./encounter.js?v=51e7554070",
+          "./evolution.js": "./evolution.js?v=81705d1c67",
+          "./explorer-sky.js": "./explorer-sky.js?v=6f8bda752b",
+          "./explorer-zoom.js": "./explorer-zoom.js?v=225d85d59c",
+          "./feedback.js": "./feedback.js?v=29c6c7af63",
+          "./field-guide.js": "./field-guide.js?v=419e2e9a72",
+          "./fields.js": "./fields.js?v=1e905e31d7",
+          "./flight-map.js": "./flight-map.js?v=c1c74f22b5",
+          "./flight-places.js": "./flight-places.js?v=238d64d875",
+          "./flight-software.js": "./flight-software.js?v=833456593b",
+          "./frame-check.js": "./frame-check.js?v=f55db76862",
+          "./galaxies.js": "./galaxies.js?v=e3d577364a",
+          "./galaxy-gl.js": "./galaxy-gl.js?v=d24c1fddec",
+          "./galaxy-guide.js": "./galaxy-guide.js?v=cc5c5b40fa",
+          "./galaxy-morphology.js": "./galaxy-morphology.js?v=d0709dffe8",
+          "./globes.js": "./globes.js?v=f86943dcdf",
+          "./hipparcos-flags.js": "./hipparcos-flags.js?v=db42814700",
+          "./horizon.js": "./horizon.js?v=11ac3196bd",
+          "./icons.js": "./icons.js?v=0a3c63ead5",
+          "./identities.js": "./identities.js?v=8c4476a77d",
+          "./kolkata-mesh.js": "./kolkata-mesh.js?v=4e1020a522",
+          "./kolkata.js": "./kolkata.js?v=51d9dd72cc",
+          "./lens-gl.js": "./lens-gl.js?v=e044e36fb2",
+          "./materials.js": "./materials.js?v=23317ee6ac",
+          "./measured-systems.js": "./measured-systems.js?v=a20272a371",
+          "./meteor-model.js": "./meteor-model.js?v=0fe7f13e16",
+          "./mimas-mesh.js": "./mimas-mesh.js?v=991374784d",
+          "./model-loading.js": "./model-loading.js?v=4d4a435d5e",
+          "./model-preview.js": "./model-preview.js?v=aaf682d166",
+          "./model-view.js": "./model-view.js?v=95856c343e",
+          "./moon-geometry.js": "./moon-geometry.js?v=b547246420",
+          "./moon-model.js": "./moon-model.js?v=048be12e6c",
+          "./moon-shader.js": "./moon-shader.js?v=31d097a1fb",
+          "./native-scroll.js": "./native-scroll.js?v=2047f016ad",
+          "./navigation.js": "./navigation.js?v=48bec5fd62",
+          "./night-controls.js": "./night-controls.js?v=f430f47548",
+          "./night-guide.js": "./night-guide.js?v=ecb85898e2",
+          "./object-details.js": "./object-details.js?v=9209710fe3",
+          "./object-info.js": "./object-info.js?v=8ea7e568c3",
+          "./object-scale.js": "./object-scale.js?v=2fab7d2893",
+          "./observations.js": "./observations.js?v=5304b8c1af",
+          "./observer.js": "./observer.js?v=edd705e6f5",
+          "./orbit-camera.js": "./orbit-camera.js?v=096ac55d04",
+          "./orbit-focus.js": "./orbit-focus.js?v=1fc9e41f16",
+          "./orbit-guides.js": "./orbit-guides.js?v=02ffe195e6",
+          "./orientation.js": "./orientation.js?v=f99290695e",
+          "./planet-frames.js": "./planet-frames.js?v=fdfa287614",
+          "./planet-studies.js": "./planet-studies.js?v=f951ec8bf3",
+          "./polar-sky.js": "./polar-sky.js?v=3e96e762ee",
+          "./polar-surface.js": "./polar-surface.js?v=83710c8245",
+          "./preview.js": "./preview.js?v=a10e1f5714",
+          "./raster-window.js": "./raster-window.js?v=9b90677ef3",
+          "./redshift-counts.js": "./redshift-counts.js?v=fd4f1b55b3",
+          "./redshift-data.js": "./redshift-data.js?v=7182daec64",
+          "./redshift-field.js": "./redshift-field.js?v=3e9a31d7e3",
+          "./remnant-view.js": "./remnant-view.js?v=d665c157ac",
+          "./rocks.js": "./rocks.js?v=d1324b8486",
+          "./rotation-review.js": "./rotation-review.js?v=b21b544c3b",
+          "./saved-places.js": "./saved-places.js?v=780e014628",
+          "./scattering.js": "./scattering.js?v=8e72b6db88",
+          "./scene.js": "./scene.js?v=eaf8b8f594",
+          "./shadow.js": "./shadow.js?v=cf8936385e",
+          "./simulation-clock.js": "./simulation-clock.js?v=30c3a47f18",
+          "./sky-layout.js": "./sky-layout.js?v=0666ddd7f3",
+          "./small-bodies.js": "./small-bodies.js?v=24ccb5ed6b",
+          "./small-encounters.js": "./small-encounters.js?v=652becf944",
+          "./software-globe.js": "./software-globe.js?v=170dd16c05",
+          "./solar-layers.js": "./solar-layers.js?v=76ee10f545",
+          "./solar-telemetry.js": "./solar-telemetry.js?v=d9ada0eae3",
+          "./stars.js": "./stars.js?v=8b16c1229c",
+          "./startup.js": "./startup.js?v=ede3cdf00e",
+          "./stellar-companions.js": "./stellar-companions.js?v=479102df42",
+          "./stellar-comparison.js": "./stellar-comparison.js?v=69be32131d",
+          "./stellar-disc.js": "./stellar-disc.js?v=2633e16c81",
+          "./stellar-geometry.js": "./stellar-geometry.js?v=f3664ba60b",
+          "./street-data.js": "./street-data.js?v=8b7d131c54",
+          "./street-mesh.js": "./street-mesh.js?v=ae7652193d",
+          "./street-photo.js": "./street-photo.js?v=ac3967dc77",
+          "./street-render.js": "./street-render.js?v=0d1fac59b5",
+          "./street-software.js": "./street-software.js?v=eb0cbe67a7",
+          "./supernovae.js": "./supernovae.js?v=1bec8b13ba",
+          "./surface-noise.js": "./surface-noise.js?v=61e60a1f03",
+          "./surface.js": "./surface.js?v=0f4ab037f1",
+          "./texture-upload.js": "./texture-upload.js?v=21ec25f356",
+          "./touch-button.js": "./touch-button.js?v=a07006165d",
+          "./transit.js": "./transit.js?v=bb2dedb794",
+          "./tycho-data.js": "./tycho-data.js?v=9fd32a88a5",
+          "./tycho.js": "./tycho.js?v=5c73778dc2",
+          "./volume-lensing.js": "./volume-lensing.js?v=a3b17061d4",
+          "./volume-models.js": "./volume-models.js?v=0131af8ee2",
+          "./volume-raster.js": "./volume-raster.js?v=d4bb925946",
+          "./volumes.js": "./volumes.js?v=dc0f2345db",
+          "./wheel.js": "./wheel.js?v=868b18ee57"
+        }
+      }
+    </script>
+    <script type="module" src="./atlas-directory.js?v=bb81433947"></script>
+    <script type="module" src="./aligns.js?v=84338791bf"></script>
+  </body>
+</html>

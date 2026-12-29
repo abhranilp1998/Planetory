@@ -3,10 +3,13 @@ export { validCoordinates, requestLocation };
 
 import { direction } from "./horizon.js";
 import { cities, skyClock, suggestions } from "./night-guide.js";
+import { sendAlignment, takeNightSky } from "./align-handoff.js";
 
 export function nightControls({ scene, showPanel, dialog, title, make, targetList, objects, displayName }) {
   const $ = (s) => document.querySelector(s);
-  let place = cities[0],
+  const incoming = location.hash === "#night-sky" ? takeNightSky() : null;
+  let place = incoming?.place ?? cities[0],
+    preview = incoming?.time,
     offset = 0,
     timer,
     request = 0;
@@ -15,13 +18,28 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     controls = $("#night-tools");
   const clearButton = $("#night-clear"), notes = $("#notes-open"), visit = $("#enter-object");
   let selected, fromPlan, resume, baseline;
+  const known = id => objects.get("night-sky").children.includes(id);
+  const participants = incoming?.participants?.filter(known) ?? [];
+  if (incoming?.target && known(incoming.target))
+    resume = {id: incoming.target, zoom: participants.length === 2 ? 4 : 2.4, fromPlan: false};
+  const chartTime = () => new Date((preview ?? Date.now()) + offset * 3600000);
+  $("#night-aligns").onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!sendAlignment(place, chartTime(), selected)) {
+      event.preventDefault();
+      time.textContent = "Storage blocked. Tap Aligns again for Kolkata.";
+      $("#night-aligns").onclick = null;
+    }
+  };
 
   function subject() {
     const p = scene.points.get(selected);
     const name = p && displayName(objects.get(selected));
+    const companions = preview == null ? [] : participants.filter(id => id !== selected && scene.points.has(id));
     scene.stage.classList.toggle("night-selection", !!p);
     for (const [id, pin] of scene.pinsById) {
       pin.classList.toggle("located", id === selected);
+      pin.classList.toggle("night-companion", companions.includes(id));
     }
     clearButton.hidden = visit.hidden = !p;
     if (p) visit.href = "#" + selected;
@@ -29,6 +47,11 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     notes.querySelector("span").textContent = p ? "Notes" : baseline.notes;
     list.textContent = p ? "List" : "Above horizon";
     $("#sky-title").textContent = name || baseline.title;
+    if (companions.length && participants.includes(selected)) {
+      const label = companions.length > 2 ? companions.length + " companions"
+        : companions.map(id => displayName(objects.get(id))).join(" · ");
+      $("#sky-title").append(make("small", "alignment-with", " ○ " + label));
+    }
     $("#sky-kind").textContent = p ? direction(p) : baseline.summary;
   }
   function clear(message = "Whole sky") {
@@ -65,8 +88,17 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
 
   function displayTime(el, date, light = "") {
     const { local, utc } = clock(date);
-    el.replaceChildren(make("span", "", (local || utc) + (light ? " · " + light : "")));
-    if (local) el.append(make("small", "", utc));
+    if (el === time && preview != null) {
+      const seconds = ":" + String(date.getUTCSeconds()).padStart(2, "0");
+      const stamp = utc.replace(",", " " + date.getUTCFullYear() + ",").replace(" UTC", seconds + " UTC");
+      el.replaceChildren(
+        make("span", "", (local ? local + seconds + " · " : "") + light),
+        make("small", "", "Preview · " + stamp),
+      );
+    } else {
+      el.replaceChildren(make("span", "", (local || utc) + (light ? " · " + light : "")));
+      if (local) el.append(make("small", "", utc));
+    }
     el.dateTime = date.toISOString();
   }
   let clock = skyClock(place[3]);
@@ -77,20 +109,20 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     $("#night-place span").textContent = place[0];
     $("#night-prev").disabled = offset <= -24;
     $("#night-next").disabled = offset >= 24;
-    $("#night-now").setAttribute("aria-pressed", String(!offset));
+    $("#night-now").setAttribute("aria-pressed", String(preview == null && !offset));
 
     try {
       const { observe } = await import("./observer.js");
       if (ticket !== request || !scene.night) return;
-      const date = new Date(Date.now() + offset * 3600000);
+      const date = chartTime();
       const sky = observe(date, place[1], place[2]);
       displayTime(time, date, sky.light);
       baseline.summary =
         sky.targets.length +
         " above horizon · " +
         (offset
-          ? (offset > 0 ? "+" : "") + offset + "h from now"
-          : "Live calculation");
+          ? (offset > 0 ? "+" : "") + offset + (preview == null ? "h from now" : "h from preview")
+          : preview == null ? "Live calculation" : "Alignment preview");
       list.disabled = false;
       scene.sky = sky;
       const focus = document.activeElement.closest(".map-pin")?.dataset.id;
@@ -136,7 +168,8 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
             easing: "ease-out",
           });
       }
-      timer = setTimeout(() => update(), 60000 - (Date.now() % 60000) + 50);
+      if (preview == null)
+        timer = setTimeout(() => update(), 60000 - (Date.now() % 60000) + 50);
     } catch (error) {
       if (ticket !== request) return;
       time.textContent = "Sky data unavailable · reload to retry";
@@ -153,6 +186,7 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     update(true);
   };
   $("#night-now").onclick = () => {
+    preview = undefined;
     offset = 0;
     update(true);
   };
@@ -161,7 +195,8 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     showPanel("overhead");
     if (!selected) return;
     const row = '[data-locate="' + selected + '"]';
-    const target = dialog.querySelector((fromPlan ? ".night-plan " : ".night-all ") + row)
+    const target = dialog.querySelector(".night-alignment " + row)
+      || dialog.querySelector((fromPlan ? ".night-plan " : ".night-all ") + row)
       || dialog.querySelector(row);
     target?.focus({preventScroll:true});
     target?.scrollIntoView({block:"center",behavior:"instant"});
@@ -244,7 +279,7 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
       make(
         "p",
         "",
-        "Choose a city or use your device. The atlas rounds device coordinates to 0.01° and keeps them in this tab until reload.",
+        "Choose a city or use your device. Device coordinates are rounded to 0.01°. Aligns receives this location once in this tab. Reload to reset.",
       ),
       area,
     );
@@ -301,6 +336,18 @@ export function nightControls({ scene, showPanel, dialog, title, make, targetLis
     const stamp = make("p", "night-stamp", place[0] + " · " + time.firstChild.textContent);
     if (time.children.length > 1) stamp.append(make("small", "", time.lastChild.textContent));
     const plan = make("section", "night-plan");
+    if (preview != null && participants.length) {
+      const group = make("section", "night-alignment");
+      const up = participants.filter(id => scene.points.has(id));
+      const down = participants.filter(id => !scene.points.has(id));
+      group.append(make("h3", "", "Alignment preview"));
+      if (sky.light === "Daylight")
+        group.append(make("p", "", "Simulation only. Never look directly at the Sun."));
+      if (down.length)
+        group.append(make("p", "", "Below horizon · " + down.map(id => displayName(objects.get(id))).join(", ")));
+      if (up.length) group.append(targetList(up));
+      plan.append(group);
+    }
     const picks = suggestions(sky, objects);
     const description = sky.light === "Daylight"
       ? "Daylight hides most stars. Try a later hour or check sunset in Tonight."

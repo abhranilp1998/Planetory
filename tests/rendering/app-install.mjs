@@ -16,7 +16,7 @@ try {
       const response = await context.request.get(url + "/manifest.webmanifest");
       assert.match(response.headers()["content-type"], /^application\/manifest\+json/);
       const manifest = await response.json();
-      for (const route of ["", "cosmos.html#night-sky", "contents.html", "atmosphere.html"]) {
+      for (const route of ["", "cosmos.html#night-sky", "contents.html", "aligns.html", "atmosphere.html"]) {
         const doc = await page.goto(url + "/" + route, { waitUntil: "domcontentloaded" });
         assert.equal(doc.status(), 200);
         const app = await cdp.send("Page.getAppManifest");

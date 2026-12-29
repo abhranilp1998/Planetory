@@ -40,6 +40,7 @@ test("Pages receives only site files, with no hidden paths or links", () => {
     if (path.endsWith(".html")) html.push(relative(root, path));
   }
   assert.deepEqual(html.sort(), [
+    "aligns.html",
     "assets/textures/credits.html",
     "atmosphere.html",
     "contents.html",
@@ -51,6 +52,7 @@ test("Pages receives only site files, with no hidden paths or links", () => {
 test("Each page enforces local code and styling, exact import maps and limited connections", () => {
   for (const file of [
     "index.html",
+    "aligns.html",
     "cosmos.html",
     "contents.html",
     "atmosphere.html",
@@ -146,10 +148,10 @@ test("one standalone app starts in its own directory with Android launcher icons
   }
 });
 
-test("all four entry pages resolve identical versioned catalogs and shared modules", () => {
+test("all five entry pages resolve identical versioned catalogs and shared modules", () => {
   const modules = ["./belt-data.js", "./atlas-search.js", "./redshift-counts.js", "./redshift-field.js", "./redshift-data.js"];
   let expected;
-  for (const page of ["index", "cosmos", "contents", "atmosphere"]) {
+  for (const page of ["index", "aligns", "cosmos", "contents", "atmosphere"]) {
     const html = readFileSync(join(root, page + ".html"), "utf8");
     const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
     const paths = modules.map(name => imports[name]);
@@ -164,7 +166,7 @@ test("all four entry pages resolve identical versioned catalogs and shared modul
 
 test("fingerprinted module and stylesheet URLs agree with their source bytes across pages", () => {
   const files = new Set();
-  for (const page of ["index", "cosmos", "contents", "atmosphere"]) {
+  for (const page of ["index", "aligns", "cosmos", "contents", "atmosphere"]) {
     const html = readFileSync(join(root, page + ".html"), "utf8");
     for (const [, path, rev] of html.matchAll(/"(\.\/[\w-]+\.(?:js|css))\?v=([a-f0-9]{10})"/g)) {
       files.add(path);

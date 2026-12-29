@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-/PgVDFYsswHDR1zTnbqSnF4daG+SMAQ9YHGTw9wZZKc='; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'sha256-AjyPYWfyjg1EhgdSR5EQsJvo33e0lFxIevjR/mHv6ag='; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -30,10 +30,10 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="./cosmos.css?v=361454337b" />
+    <link rel="stylesheet" href="./cosmos.css?v=423a0cb72d" />
     <link rel="stylesheet" href="./object-info.css?v=09852355cd" />
     <link rel="stylesheet" href="./feedback.css?v=atlas-32" />
-    <link rel="stylesheet" href="./explore.css?v=d26324ec27" />
+    <link rel="stylesheet" href="./explore.css?v=a0affa2a49" />
     <link rel="stylesheet" href="./encounters.css?v=atlas-32" />
     <link rel="stylesheet" href="./encounter-view.css?v=inspect-1216a" />
     <link rel="stylesheet" href="./camera.css?v=626b39b866" />
@@ -121,6 +121,7 @@
             <button id="night-prev" aria-label="One hour earlier">−1h</button>
             <button id="night-now" aria-label="Return to current time">Now</button>
             <button id="night-next" aria-label="One hour later">+1h</button>
+            <a id="night-aligns" href="./aligns.html" title="Explore alignments here">Aligns</a>
           </div>
           <time id="night-time" role="status"></time>
         </nav>
@@ -326,9 +327,13 @@
       {
         "imports": {
           "./air-guide.js": "./air-guide.js?v=10ca3f3c14",
+          "./align-engine.js": "./align-engine.js?v=3c82b6a017",
+          "./align-handoff.js": "./align-handoff.js?v=b65f2476fe",
+          "./align-plot.js": "./align-plot.js?v=03d70c748b",
+          "./aligns.js": "./aligns.js?v=84338791bf",
           "./app.js": "./app.js?v=eabb2e8ddb",
           "./astronomy.js": "./astronomy.js?v=a376ab3a5f",
-          "./atlas-destinations.js": "./atlas-destinations.js?v=488343ea55",
+          "./atlas-destinations.js": "./atlas-destinations.js?v=5826eb17bb",
           "./atlas-directory.js": "./atlas-directory.js?v=bb81433947",
           "./atlas-search.js": "./atlas-search.js?v=b850a0c1bb",
           "./atmosphere-data.js": "./atmosphere-data.js?v=29ca30b60e",
@@ -396,7 +401,7 @@
           "./moon-shader.js": "./moon-shader.js?v=31d097a1fb",
           "./native-scroll.js": "./native-scroll.js?v=2047f016ad",
           "./navigation.js": "./navigation.js?v=48bec5fd62",
-          "./night-controls.js": "./night-controls.js?v=705868d195",
+          "./night-controls.js": "./night-controls.js?v=f430f47548",
           "./night-guide.js": "./night-guide.js?v=ecb85898e2",
           "./object-details.js": "./object-details.js?v=9209710fe3",
           "./object-info.js": "./object-info.js?v=8ea7e568c3",

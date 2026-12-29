@@ -32,7 +32,7 @@ try {
       const contents = page.locator('[data-atlas-open="contents"]:visible').first();
       const install = page.getByRole("button", {name:"Install app", exact:true});
       const status = page.locator("#atlas-install-status");
-      for (const path of ["/", "/cosmos.html#night-sky", "/atmosphere.html", "/contents.html"]) {
+      for (const path of ["/", "/cosmos.html#night-sky", "/atmosphere.html", "/aligns.html", "/contents.html"]) {
         await page.goto(url + path);
         const drawer = path !== "/contents.html";
         if (drawer) await contents.tap();

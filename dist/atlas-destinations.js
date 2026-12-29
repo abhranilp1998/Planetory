@@ -51,9 +51,10 @@ export const chapters = [
   },
   {
     title: "Observe from Earth", icon: "night",
-    preview: "Night sky, star chart and meteor showers",
+    preview: "Night Sky, Aligns, star chart and meteor showers",
     entries: [
       entry("Night Sky", deepSky("night-sky"), "local sky horizon"),
+      entry("Aligns", "./aligns.html", "alignments planets moon close approach appulse conjunction calendar"),
       entry("Star Chart", deepSky("star-chart"), "constellations map"),
       entry("Meteor showers", explorer("phenomena"), "meteors phenomena"),
     ],

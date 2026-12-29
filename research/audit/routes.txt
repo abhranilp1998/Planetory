@@ -328,6 +328,7 @@
 ./#/system/toi-700
 ./#/system/trappist-1
 ./#/systems
+./aligns.html
 ./assets/textures/credits.html
 ./atmosphere.html
 ./atmosphere.html#exosphere

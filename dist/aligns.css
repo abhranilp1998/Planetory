@@ -1,0 +1,193 @@
+.aligns {
+  --gold:#ffd49a; --muted:#a9b6c9; --line:#a9c4ef28; --mint:#8edaca;
+  background:radial-gradient(ellipse at 65% 8%,#121e32 0,transparent 55%),#070a10;
+  min-height:100vh; font-size:14px;
+}
+.aligns * {box-sizing:border-box}
+.aligns .atlas-mast {background:#090d14}
+.aligns .atlas-mast a[aria-current] {color:var(--gold); border-bottom:2px solid}
+.aligns :is(main,dialog:not(.atlas-dialog)) :where(button,select,input:not([type=range],[type=checkbox])) {
+  font:inherit; background:#111926; border:1px solid var(--line); color:inherit;
+  border-radius:10px; min-height:42px; padding:8px 13px;
+}
+.aligns :where(main,dialog:not(.atlas-dialog)) button {display:inline-flex; align-items:center; justify-content:center; gap:8px; touch-action:manipulation}
+.aligns select {cursor:pointer; min-width:0}
+.aligns :is(main,dialog:not(.atlas-dialog)) button:is(:hover,[aria-pressed=true]):not(:disabled) {
+  color:var(--gold); border-color:#ffd49a91; background-color:#29241f;
+}
+.aligns :disabled {cursor:default; opacity:.55}
+.aligns main {max-width:1390px; margin:0 auto; padding:0 clamp(14px,4vw,54px) 44px}
+.aligns :is(h1,h2,h3,p) {margin:0}
+.aligns :is(h1,h2) {font:normal 52px/1.03 Atlas Serif, Georgia, serif; letter-spacing:-.015em}
+.aligns h3 {font:500 17px/1.45 Atlas Sans, sans-serif}
+.intro,.headline,.guide-title,.range,.caption,.months,.actions {display:flex; align-items:center; gap:10px}
+.intro {padding:22px 0}
+.intro h1 {font-size:clamp(50px,5.2vw,72px); margin-right:auto}
+.intro #find {color:var(--gold); border-color:#ffd49a65; background-color:#211c18}
+.intro #place {color:var(--mint)}
+#help {width:42px;padding:0;border-radius:50%}
+.layout {display:grid; grid-template-columns:minmax(328px,32%) minmax(0,1fr); gap:clamp(15px,2.2vw,32px); align-items:start}
+.browser,#event,#notice {
+  border:1px solid var(--line); border-radius:20px; background:#0d131e;
+  box-shadow:0 18px 45px #02030838; overflow:hidden
+}
+.browser {padding:14px; position:sticky; top:12px}
+.tabs {background:#080d15; padding:4px; border-radius:12px; display:flex; gap:4px}
+.tabs button {flex:1; border-color:transparent; background:none; color:var(--muted); padding:6px 8px}
+.tabs button[aria-pressed=true] {font-weight:550}
+.filters {display:flex; gap:8px; flex-wrap:wrap; margin-top:14px}
+.filters select {flex:1; font-size:13px; padding-inline:7px}
+.filters label {display:flex; width:100%; gap:7px; align-items:center; color:#c6d1df; font-size:13px; cursor:pointer; padding:5px 2px}
+.filters input {accent-color:var(--gold); width:16px; height:16px; margin:0}
+#selection {color:var(--gold); display:flex; gap:6px; align-items:center; padding-top:10px}
+#selection button {margin-left:auto; flex:none; font-size:13px}
+.range {font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted); justify-content:space-between; padding:12px 4px}
+#results,.window-list {overflow:auto; scrollbar-color:#4e5b6d transparent; scrollbar-width:thin; overscroll-behavior:auto}
+#results {max-height:max(310px,calc(100dvh - 430px)); display:grid; gap:4px}
+#month:not([hidden]) ~ #results {max-height:245px}
+#results button {
+  position:relative; border:1px solid transparent; background:transparent; padding:14px 9px;
+  text-align:left; display:grid; gap:11px; grid-template-columns:41px 1fr auto; width:100%;
+}
+#results button:focus-visible,.window-list button:focus-visible {outline-offset:-3px}
+#results button[aria-pressed=true] {background:linear-gradient(105deg,#342a21,#1f1e20); border-color:#ffc98070}
+#results button[aria-pressed=true]::before {content:""; position:absolute; width:3px; height:30px; background:var(--gold); border-radius:8px; left:0}
+.date {text-align:center; font:500 10px Atlas Sans,sans-serif; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+.date b {display:block; font:30px/1 Atlas Serif,Georgia,serif; letter-spacing:0; color:#efe7db; margin-bottom:3px}
+.summary {border-left:1px solid #afc8f13b; padding-left:12px}
+.summary strong {display:block; font-size:15px; font-weight:540}
+.summary small {display:block; font-size:12px; margin-top:5px; color:var(--muted)}
+.aligns .good {color:var(--mint)}
+.gap {color:#e7c699; font-size:13px; font-variant-numeric:tabular-nums}
+#extend,#all-days,#return,#explain {font-size:13px; color:var(--gold); border:0; background:transparent}
+#extend,#all-days {width:100%; margin-top:4px}
+.months {gap:4px; padding-top:8px}
+.months select {flex:1; padding-inline:4px; font-size:13px}
+.months button {font-size:24px; width:40px; padding:0}
+#mo {flex:1.5}
+#grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; text-align:center}
+#grid span {color:var(--muted); padding:10px 0; font-size:12px}
+#grid button {background:none; position:relative; padding:3px; min-height:37px; border-color:transparent}
+#grid .has-event::after {position:absolute; content:""; width:4px; height:4px; background:var(--gold); border-radius:8px; bottom:2px}
+#grid .today {border-color:var(--mint)}
+#grid button[aria-pressed=true] {background:#352a20; border-color:var(--gold)}
+#notice {padding:40px; color:var(--muted)}
+#detail {min-width:0; scroll-margin:10px}
+#return {display:none}
+.feature {
+  position:relative; isolation:isolate;
+  background:radial-gradient(ellipse at 72% 36%,#203b5a8c,transparent 61%),linear-gradient(30deg,#0a101c,#0c182d 50%,#0a111e);
+}
+.feature::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(#09101de0,transparent 35%,transparent 60%,#090f1afa 90%), url("./assets/textures/stars.webp") center / cover;
+  mix-blend-mode:screen; opacity:.65;
+}
+.headline {align-items:flex-start; justify-content:space-between; padding:clamp(16px,2.2vw,30px) clamp(16px,2.4vw,34px) 0}
+.kicker {font-size:11px; font-weight:580; letter-spacing:.13em; text-transform:uppercase; color:var(--gold)}
+#title {font-size:clamp(37px,4.1vw,61px); margin:8px 0 6px; text-wrap:balance}
+#quality {color:#c3cddd; font-size:14px}
+.ticker {flex:none; text-align:right; padding-top:3px}
+.ticker .kicker {color:var(--mint)}
+#timer {display:block; font-size:clamp(18px,1.7vw,24px); font-weight:450; font-variant-numeric:tabular-nums; margin-top:6px}
+#plot {width:100%; height:clamp(215px,29vh,325px); display:block; margin:3px auto}
+.scrub,.guide {padding:0 clamp(16px,2.4vw,34px) 18px}
+.caption {justify-content:space-between; font-size:12px; color:#bbc9db}
+#distance {color:#ffe0b2; text-align:right}
+#slider {display:block; width:100%; accent-color:var(--gold); height:34px; margin:0; cursor:pointer}
+#times {display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+#times button {display:flex; flex-wrap:wrap; gap:5px; padding:8px 4px; font-variant-numeric:tabular-nums; font-size:13px; background-color:#0a101bcc}
+#times small {display:block; width:100%; color:var(--muted); font-size:12px}
+.guide {border-top:1px solid var(--line); padding-top:20px}
+.guide-title {justify-content:space-between; flex-wrap:wrap}
+#moment {font-size:20px; font-variant-numeric:tabular-nums; margin-top:4px}
+#preview,#next,#coordinates button {min-height:45px; background:var(--gold); color:#21170f; font-weight:600; border:none}
+#preview:hover,#next:hover,#coordinates button:hover {background:#ffdfb6; color:#180f09}
+#directions {display:flex; flex-wrap:wrap; margin-top:14px; gap:6px 19px; color:#d4dcea; font-size:13px}
+#directions strong {font-weight:550}
+#circumstances:not(:empty),#preview-error {color:var(--gold); line-height:1.55; margin-top:8px}
+#windows,#facts {border-top:1px solid var(--line); margin-top:18px; padding-top:15px; color:var(--muted)}
+#windows h3 {margin-bottom:10px; color:var(--atlas-ink)}
+.window-list {max-height:186px; display:grid; gap:5px}
+.window-list button {font-size:14px; color:#e5ebf4; justify-content:space-between; font-variant-numeric:tabular-nums}
+.window-list small {color:var(--gold)}
+.guide p {margin-top:10px; font-size:13px; line-height:1.6}
+#facts button {font-size:13px; color:#ebe6db; text-align:left}
+#facts summary {cursor:pointer; padding:12px 0 5px}
+#explain {padding-inline:0}
+.aligns dialog:not(.atlas-dialog) {
+  width:min(520px,94vw); max-height:90dvh; overflow:auto; border-radius:20px; background:#101826;
+  color:#f3f0e8; padding:24px; border:1px solid #abc3e147;
+}
+.aligns dialog::backdrop {background:#03070dcf}
+.aligns dialog:not(.atlas-dialog) :is(h2,h3) {margin:8px 0 12px}
+.aligns dialog:not(.atlas-dialog) h2 {font-size:37px; padding-right:32px}
+.aligns dialog:not(.atlas-dialog) p {line-height:1.65; color:#bdc9dc; margin:10px 0 16px}
+.aligns dialog a {color:var(--gold)}
+.aligns .close {position:absolute; top:15px; right:15px; width:42px; font-size:25px}
+#cities,#bodies,#coordinates {display:grid; gap:7px; grid-template-columns:repeat(3,minmax(0,1fr)); padding:10px 0}
+#bodies button,#cities button {padding:6px}
+#locate {width:100%; margin:4px 0 14px}
+#coordinates {grid-template-columns:1fr 1fr}
+#coordinates input {width:100%; display:block; font-size:16px; margin:5px 0}
+#coordinates button {grid-column:1/-1}
+.actions {justify-content:flex-end; flex-wrap:wrap}
+@media (max-width:1050px) {
+  .aligns main {padding-inline:16px}
+  .layout {grid-template-columns:310px minmax(0,1fr)}
+  .browser {padding:10px}
+  #results button {gap:7px; padding-inline:4px}
+  .summary strong {font-size:14px}
+  .headline {flex-wrap:wrap}
+  .ticker {display:flex; gap:10px; align-items:center}
+  #timer {margin:0}
+}
+@media (max-width:800px) {
+  .aligns main {max-width:680px; padding-inline:12px}
+  .layout {display:block}
+  .browser {position:static; margin-bottom:14px}
+  #results {max-height:211px}
+  #results button {padding:10px; gap:13px}
+  .filters label {width:auto}
+  .filters {margin-top:8px}
+  .range {padding:6px}
+  #return {display:flex; margin:4px auto}
+  #plot {height:221px}
+  #timer {font-size:19px}
+  .intro {padding:14px 0; flex-wrap:wrap; gap:7px}
+  #times button {flex-direction:column; flex-wrap:nowrap; gap:2px}
+  .aligns .atlas-mast {flex-wrap:wrap; gap:3px 10px; padding:7px 14px}
+  .aligns .atlas-mast nav {width:100%; order:3; justify-content:space-between; gap:8px}
+  .aligns .atlas-mast nav a {padding:9px 0}
+  .aligns .atlas-mast button {font-size:13px}
+}
+@media (max-width:510px) {
+  .intro h1 {font-size:42px}
+  .intro button {padding:6px 8px; font-size:13px; gap:4px}
+  #help {width:32px; min-height:32px}
+  #place i {display:none}
+  #results {max-height:148px}
+  .filters label {width:100%; padding:1px 3px}
+  .tabs button {min-height:38px}
+  #extend {min-height:32px}
+  #title {font-size:40px}
+  #quality {font-size:13px}
+  .headline {gap:8px}
+  .caption {font-size:11px}
+  #preview {width:100%}
+  .window-list button {font-size:13px; text-align:left}
+  #times {gap:4px}
+  #times button {font-size:12px}
+  .aligns dialog:not(.atlas-dialog) {padding:16px}
+  #bodies button,#cities button {font-size:13px; padding:5px 2px}
+  .actions button {padding:7px}
+}
+@media (max-width:374px) {
+  .intro h1 {font-size:35px}
+  .intro {gap:4px}
+  #find i {display:none}
+  #results button {gap:4px; padding-inline:2px}
+  .summary {padding-left:7px}
+  .summary small {font-size:11px}
+  .gap {font-size:12px}
+}

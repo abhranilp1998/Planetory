@@ -66,6 +66,44 @@ button:disabled {
   opacity: 0.35;
   cursor: default;
 }
+#night-aligns {
+  display: grid;
+  place-items: center;
+  min-height: 41px;
+  padding-inline: 14px;
+  font-size: 14px;
+  color: var(--accent);
+  background: #ffdb9e12;
+  border-radius: 24px;
+}
+#night-aligns:hover { background: #ffdb9e24 }
+#sky-title .alignment-with {
+  margin-left: 8px;
+  font: 500 13px/1.2 Geist, system-ui, sans-serif;
+  letter-spacing: 0;
+  color: #93ece0;
+  white-space: nowrap;
+}
+#sky-stage.night .map-pin.night-companion::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid #93ece0;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #060b11;
+  pointer-events: none;
+}
+@media (max-width: 730px), (max-height: 559px) {
+  #night-aligns { padding-inline: 10px; font-size: 13px }
+}
+@media (max-width: 380px), (min-width: 550px) and (max-width: 730px) and (max-height: 559px) {
+  #night-tools .night-row button { padding-inline: 6px; min-width: 43px; font-size: 12px }
+  #night-tools #night-place { margin-right: 0; gap: 4px }
+  #night-aligns { padding-inline: 8px; font-size: 12px }
+}
 i[data-icon] {
   display: inline-flex;
   align-items: center;

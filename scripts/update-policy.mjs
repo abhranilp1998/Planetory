@@ -14,7 +14,7 @@ if (!existsSync(index) || readFileSync(index, "utf8") !== output)
   writeFileSync(index, output);
 
 // A dynamic search and a direct visit must see the same catalog revision.
-// Keep all four maps identical, including modules added by later features.
+// Keep all maps identical, including modules added by later features.
 const dist = new URL("../dist/", import.meta.url);
 const imports = Object.fromEntries(readdirSync(dist).filter(name => name.endsWith(".js")).sort()
   .map(name => ["./" + name, "./" + name + "?v=0000000000"]));
@@ -22,6 +22,7 @@ const shared = JSON.stringify({imports}, null, 2).replaceAll("\n", "\n      ");
 
 for (const file of [
   "index.html",
+  "aligns.html",
   "cosmos.html",
   "contents.html",
   "atmosphere.html",
@@ -52,6 +53,7 @@ for (const file of [
     "form-action 'none'",
     "object-src 'none'",
     hash ? `script-src 'self' 'sha256-${hash}'` : hasLocalScript ? "script-src 'self'" : "script-src 'none'",
+    ...(file === "aligns.html" ? ["worker-src 'self'"] : []),
     "style-src 'self'",
     "img-src 'self'" + (file === "atmosphere.html" ? " https://tiles.maps.eox.at" : ""),
     "font-src 'self'",
